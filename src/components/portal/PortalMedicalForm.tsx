@@ -87,7 +87,7 @@ function buildMedicalFields(
 ): MedicalFormFields {
   const m = medicalRecord || ({} as Partial<MedicalRecordDTO>);
   return {
-    bloodType: m.bloodType || 'O+',
+    bloodType: m.bloodType || '',
     heightCm: m.heightCm !== null && m.heightCm !== undefined ? String(m.heightCm) : '',
     weightKg: m.weightKg !== null && m.weightKg !== undefined ? String(m.weightKg) : '',
     emergencyContactName: m.emergencyContactName || participant.guardianName || '',
@@ -197,6 +197,15 @@ export function PortalMedicalForm({
     e.preventDefault();
     setErrorMsg(null);
     setSuccessMsg(null);
+
+    if (!fields.bloodType) {
+      const msg =
+        'Debes seleccionar el grupo sanguíneo del participante (o "Desconocido / No informado").';
+      setErrorMsg(msg);
+      toast.error(msg, 'Grupo sanguíneo requerido');
+      scrollToError();
+      return;
+    }
 
     if (!fields.emergencyTreatmentConsent) {
       const msg =
@@ -720,6 +729,7 @@ export function PortalMedicalForm({
                   onChange={(e) => updateField('bloodType', e.target.value)}
                   className={`${INPUT_CLASS} font-bold`}
                 >
+                  <option value="">Seleccionar grupo sanguíneo...</option>
                   <option value="O+">O Rh+ (O Positivo)</option>
                   <option value="O-">O Rh- (O Negativo)</option>
                   <option value="A+">A Rh+ (A Positivo)</option>

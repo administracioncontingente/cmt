@@ -6,7 +6,10 @@ import {
   resolveAuthorizedEventId,
 } from '@/lib/auth';
 import { apiErrorResponse } from '@/lib/apiUtils';
-import { getGoogleOAuthConfig } from '@/lib/googleWorkspace';
+import {
+  getGoogleOAuthConfig,
+  revokeGoogleToken,
+} from '@/lib/googleWorkspace';
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
@@ -117,6 +120,25 @@ export async function DELETE(req: NextRequest) {
         { status: 403 }
       );
     }
+
+    const accountsToDelete = await prisma.emailAccount.findMany({
+      where: {
+        eventId,
+        provider: 'GOOGLE',
+        ...(accountId ? { id: accountId } : {}),
+      },
+      select: { accessToken: true, refreshToken: true },
+    });
+
+    await Promise.all(
+      accountsToDelete.map(async (acc) => {
+        if (acc.refreshToken) {
+          await revokeGoogleToken(acc.refreshToken);
+        } else if (acc.accessToken) {
+          await revokeGoogleToken(acc.accessToken);
+        }
+      })
+    );
 
     await prisma.emailAccount.deleteMany({
       where: {

@@ -197,6 +197,7 @@ export async function POST(req: NextRequest) {
       branch,
       comments,
       source: rawMode === 'GROUP_SPLIT' ? 'PORTAL_GROUP_FORM' : 'PORTAL_FORM',
+      verificationStatus: 'PENDING_REVIEW',
       allocations,
     });
 
@@ -204,6 +205,7 @@ export async function POST(req: NextRequest) {
       {
         success: true,
         mode: rawMode,
+        verificationStatus: recorded.verificationStatus,
         reference: transactionReference,
         paymentDate: paymentDate.toISOString(),
         totalAmount: recorded.totalAmount,

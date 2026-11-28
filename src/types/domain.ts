@@ -136,6 +136,10 @@ export interface PaymentDTO {
   filloutSubmissionId?: string | null;
   source?: string | null;
   notes?: string | null;
+  verificationStatus?: string | null;
+  verifiedById?: string | null;
+  verifiedAt?: string | Date | null;
+  rejectionReason?: string | null;
   registeredById?: string | null;
   registeredBy?: {
     id?: string;
@@ -431,6 +435,9 @@ export interface PaymentsLedgerSummaryDTO {
   portalCount?: number;
   withReceiptCount: number;
   last30DaysAmount: number;
+  pendingReviewCount?: number;
+  pendingReviewAmount?: number;
+  rejectedCount?: number;
   sourceCounts: Record<string, number>;
 }
 

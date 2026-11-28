@@ -4,6 +4,14 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PROD_SEED !== 'true') {
+    throw new Error('Ejecución bloqueada en producción. Define ALLOW_PROD_SEED=true explícitamente si corresponde.');
+  }
+  const seedPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (!seedPassword || seedPassword.length < 12) {
+    throw new Error('Define SEED_ADMIN_PASSWORD (mínimo 12 caracteres) en el entorno antes de ejecutar este script.');
+  }
+
   console.log('🌱 Starting database seed with valid Chilean RUTs...');
 
   // 1. Clean existing records
@@ -14,7 +22,7 @@ async function main() {
   await prisma.user.deleteMany();
 
   // 2. Create Admin User
-  const passwordHash = await bcrypt.hash('admin123', 10);
+  const passwordHash = await bcrypt.hash(seedPassword, 12);
   const admin = await prisma.user.create({
     data: {
       email: 'admin@agsch.cl',
@@ -23,7 +31,7 @@ async function main() {
       role: 'ADMIN',
     },
   });
-  console.log('👤 Admin user created: admin@agsch.cl (pass: admin123)');
+  console.log('👤 Admin user created: admin@agsch.cl');
 
   // 3. Create Payment Plans
   const planJoven = await prisma.paymentPlan.create({

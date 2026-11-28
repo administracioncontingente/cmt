@@ -51,6 +51,9 @@ export async function GET(req: NextRequest) {
           portalCount: 0,
           withReceiptCount: 0,
           last30DaysAmount: 0,
+          pendingReviewCount: 0,
+          pendingReviewAmount: 0,
+          rejectedCount: 0,
           sourceCounts: {},
         },
         currency: 'USD',
@@ -66,6 +69,7 @@ export async function GET(req: NextRequest) {
     const source = searchParams.get('source')?.trim().toUpperCase() || '';
     const method = searchParams.get('method')?.trim().toUpperCase() || '';
     const hasReceipt = searchParams.get('hasReceipt')?.trim().toUpperCase() || '';
+    const verificationStatus = searchParams.get('verificationStatus')?.trim().toUpperCase() || '';
     const rawDateFrom = searchParams.get('dateFrom')?.trim() || '';
     const rawDateTo = searchParams.get('dateTo')?.trim() || '';
 
@@ -73,6 +77,12 @@ export async function GET(req: NextRequest) {
       participant: { eventId: activeEventId },
     };
     const andConditions: Prisma.PaymentWhereInput[] = [baseEventWhere];
+
+    if (verificationStatus && verificationStatus !== 'ALL') {
+      if (['APPROVED', 'PENDING_REVIEW', 'REJECTED'].includes(verificationStatus)) {
+        andConditions.push({ verificationStatus });
+      }
+    }
 
     if (source && source !== 'ALL') {
       if (source === 'MANUAL') {
@@ -174,6 +184,7 @@ export async function GET(req: NextRequest) {
           source: true,
           receiptUrl: true,
           paymentDate: true,
+          verificationStatus: true,
         },
       }),
     ]);
@@ -184,10 +195,25 @@ export async function GET(req: NextRequest) {
     let portalCount = 0;
     let withReceiptCount = 0;
     let last30DaysAmountRaw = 0;
+    let pendingReviewCount = 0;
+    let pendingReviewAmountRaw = 0;
+    let rejectedCount = 0;
     const sourceCounts: Record<string, number> = {};
 
     for (const p of allEventPayments) {
-      totalAmountRaw += p.amount;
+      const vStatus = (p.verificationStatus || 'APPROVED').toUpperCase();
+      if (vStatus === 'PENDING_REVIEW') {
+        pendingReviewCount++;
+        pendingReviewAmountRaw += p.amount;
+      } else if (vStatus === 'REJECTED') {
+        rejectedCount++;
+      } else {
+        totalAmountRaw += p.amount;
+        if (new Date(p.paymentDate).getTime() >= thirtyDaysAgoMs) {
+          last30DaysAmountRaw += p.amount;
+        }
+      }
+
       const src = p.source || 'MANUAL';
       sourceCounts[src] = (sourceCounts[src] || 0) + 1;
       if (src === 'FILLOUT_MAIN' || src === 'FILLOUT_SUBFORM') {
@@ -198,9 +224,6 @@ export async function GET(req: NextRequest) {
       }
       if (p.receiptUrl && p.receiptUrl.trim() !== '') {
         withReceiptCount++;
-      }
-      if (new Date(p.paymentDate).getTime() >= thirtyDaysAgoMs) {
-        last30DaysAmountRaw += p.amount;
       }
     }
 
@@ -219,6 +242,9 @@ export async function GET(req: NextRequest) {
         portalCount,
         withReceiptCount,
         last30DaysAmount: round2(last30DaysAmountRaw),
+        pendingReviewCount,
+        pendingReviewAmount: round2(pendingReviewAmountRaw),
+        rejectedCount,
         sourceCounts,
       },
       currency: eventInfo?.currency || 'USD',

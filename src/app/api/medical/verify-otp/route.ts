@@ -12,8 +12,6 @@ export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as {
       challengeToken?: unknown;
-      participantId?: unknown;
-      email?: unknown;
       code?: unknown;
     };
 
@@ -21,47 +19,46 @@ export async function POST(req: NextRequest) {
     const challengeToken =
       typeof body.challengeToken === 'string' ? body.challengeToken.trim() : '';
 
-    let resolvedParticipantId =
-      typeof body.participantId === 'string' ? body.participantId.trim() : '';
-    let resolvedEmail = typeof body.email === 'string' ? body.email.trim() : '';
-
-    if (challengeToken) {
-      const challengePayload = await verifyOtpChallengeToken(challengeToken);
-      if (!challengePayload) {
-        return NextResponse.json(
-          {
-            error:
-              'El desafío de verificación es inválido o ha expirado. Solicita un nuevo código.',
-          },
-          { status: 401 }
-        );
-      }
-      resolvedParticipantId = challengePayload.participantId;
-      resolvedEmail = challengePayload.email;
-    }
-
-    if (!resolvedParticipantId || !resolvedEmail || !code) {
+    if (!challengeToken || !code) {
       return NextResponse.json(
         {
           error:
-            'Parámetros incompletos (challengeToken o participantId/email y code son requeridos)',
+            'Parámetros incompletos (challengeToken y código de 6 dígitos son requeridos)',
         },
         { status: 400 }
       );
     }
 
-    const isValid = await verifyMedicalCode({
-      participantId: resolvedParticipantId,
-      email: resolvedEmail,
-      code,
-    });
-
-    if (!isValid) {
+    const challengePayload = await verifyOtpChallengeToken(challengeToken);
+    if (!challengePayload) {
       return NextResponse.json(
-        { error: 'Código de verificación incorrecto o expirado. Solicita uno nuevo.' },
+        {
+          error:
+            'El desafío de verificación es inválido o ha expirado. Solicita un nuevo código.',
+        },
         { status: 401 }
       );
     }
+
+    const verification = await verifyMedicalCode({
+      challengeId: challengePayload.challengeId,
+      participantId: challengePayload.participantId,
+      code,
+    });
+
+    if (!verification.valid || !verification.email) {
+      return NextResponse.json(
+        {
+          error: verification.locked
+            ? 'Se superó el máximo de intentos. Solicita un nuevo código.'
+            : 'Código de verificación incorrecto o expirado. Solicita uno nuevo.',
+        },
+        { status: verification.locked ? 429 : 401 }
+      );
+    }
+
+    const resolvedParticipantId = challengePayload.participantId;
+    const resolvedEmail = verification.email;
 
     const participant = await prisma.participant.findUnique({
       where: { id: resolvedParticipantId },

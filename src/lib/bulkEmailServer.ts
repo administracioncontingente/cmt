@@ -103,6 +103,7 @@ export const BULK_PARTICIPANT_SELECT = {
       amount: true,
       paymentDate: true,
       paymentMethod: true,
+      verificationStatus: true,
     },
   },
 } as const;
@@ -134,6 +135,7 @@ export interface BulkParticipantRecord {
     amount: number;
     paymentDate: Date;
     paymentMethod: string;
+    verificationStatus: string;
   }>;
 }
 

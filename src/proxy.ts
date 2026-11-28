@@ -35,12 +35,24 @@ async function verifyJwt(token: string): Promise<JWTPayload | null> {
 }
 
 /**
+ * Checks whether a decoded JWT payload represents an authenticated staff session.
+ */
+function isValidStaffPayload(payload: JWTPayload | null): boolean {
+  return (
+    payload !== null &&
+    payload.scope === 'STAFF_SESSION' &&
+    typeof payload.id === 'string' &&
+    payload.id.trim().length > 0
+  );
+}
+
+/**
  * Checks whether the request carries a valid admin/staff or scoped participant session for receipts.
  */
 async function isAuthorizedForReceipt(req: NextRequest): Promise<boolean> {
   const adminToken = req.cookies.get(SESSION_COOKIE_NAME)?.value;
   const adminPayload = adminToken ? await verifyJwt(adminToken) : null;
-  if (adminPayload && adminPayload.scope !== 'PARTICIPANT_PORTAL') {
+  if (isValidStaffPayload(adminPayload)) {
     return true;
   }
 
@@ -86,7 +98,8 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (await verifyJwt(token)) {
+  const staffPayload = await verifyJwt(token);
+  if (isValidStaffPayload(staffPayload)) {
     return NextResponse.next();
   }
 
@@ -95,7 +108,13 @@ export async function proxy(req: NextRequest) {
   }
   const loginUrl = new URL('/login', req.url);
   const response = NextResponse.redirect(loginUrl);
-  response.cookies.set(SESSION_COOKIE_NAME, '', { maxAge: 0, path: '/' });
+  response.cookies.set(SESSION_COOKIE_NAME, '', {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    maxAge: 0,
+    path: '/',
+  });
   return response;
 }
 

@@ -21,6 +21,7 @@ import {
   Droplet,
   Pill,
   AlertTriangle,
+  CheckCircle2,
   FileText,
   Ticket,
   Pencil,
@@ -28,6 +29,8 @@ import {
   ChevronUp,
   Layers,
   Shirt,
+  Syringe,
+  XCircle,
 } from 'lucide-react';
 import { formatCurrency, FinancialSummary } from '@/lib/finance';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -142,10 +145,14 @@ export function ParticipantDetailModal({
   const [paymentError, setPaymentError] = useState<string | null>(null);
   const [deletingPaymentId, setDeletingPaymentId] = useState<string | null>(null);
   const [paymentToDeleteId, setPaymentToDeleteId] = useState<string | null>(null);
+  const [verifyingPaymentId, setVerifyingPaymentId] = useState<string | null>(null);
+  const [rejectingPaymentId, setRejectingPaymentId] = useState<string | null>(null);
+  const [rejectionReasonInput, setRejectionReasonInput] = useState('');
 
   const canManageFinance = !permissions || permissions.canManageFinance;
-  const isBusy = submittingPayment || deletingPaymentId !== null;
-  const isConfirmOpen = paymentToDeleteId !== null;
+  const isBusy =
+    submittingPayment || deletingPaymentId !== null || verifyingPaymentId !== null;
+  const isConfirmOpen = paymentToDeleteId !== null || rejectingPaymentId !== null;
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -272,6 +279,43 @@ export function ParticipantDetailModal({
       toast.error(err instanceof Error ? err.message : 'Error al anular el abono');
     } finally {
       setDeletingPaymentId(null);
+    }
+  };
+
+  const handleVerifyPayment = async (
+    targetId: string,
+    action: 'APPROVE' | 'REJECT',
+    reason?: string
+  ) => {
+    try {
+      setVerifyingPaymentId(targetId);
+      const res = await fetch(`/api/payments/${targetId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action,
+          ...(action === 'REJECT' ? { rejectionReason: reason } : {}),
+        }),
+      });
+      const resData = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        throw new Error(resData.error || 'No se pudo actualizar el estado del abono');
+      }
+
+      const refreshed = await loadDetail(participantId);
+      setData(refreshed);
+      setRejectingPaymentId(null);
+      setRejectionReasonInput('');
+      onParticipantUpdated();
+      toast.success(
+        action === 'APPROVE'
+          ? 'Comprobante aprobado y saldo actualizado'
+          : 'Comprobante rechazado'
+      );
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error al validar comprobante');
+    } finally {
+      setVerifyingPaymentId(null);
     }
   };
 
@@ -502,7 +546,8 @@ export function ParticipantDetailModal({
           >
             <Heart className="w-4 h-4 text-red-600" />
             Ficha Médica
-            {data.medicalRecord?.completionStatus === 'COMPLETED' ? (
+            {data.medicalRecord?.completionStatus === 'COMPLETED' ||
+            data.medicalRecord?.completionStatus === 'VERIFIED' ? (
               <span className="w-2 h-2 rounded-full bg-emerald-500" title="Ficha completada" />
             ) : (
               <span className="w-2 h-2 rounded-full bg-amber-500" title="Ficha pendiente" />
@@ -906,10 +951,28 @@ export function ParticipantDetailModal({
                     {data.payments.map((p: PaymentDTO) => {
                       const isNegative = p.amount < 0;
                       const sourceMeta = getPaymentSourceMeta(p.source);
+                      const vStatus = (p.verificationStatus || 'APPROVED').toUpperCase();
+                      const isPendingReview = vStatus === 'PENDING_REVIEW';
+                      const vBadge = isPendingReview
+                        ? {
+                            label: 'Pendiente validación',
+                            className: 'bg-amber-50 text-amber-900 border-amber-300',
+                          }
+                        : vStatus === 'REJECTED'
+                          ? {
+                              label: 'Rechazado',
+                              className: 'bg-red-50 text-red-700 border-red-200',
+                            }
+                          : {
+                              label: 'Aprobado',
+                              className: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                            };
                       return (
                         <div
                           key={p.id}
-                          className="bg-white border border-slate-200 rounded-xl p-3 flex items-center justify-between hover:border-[#FEB135] transition-colors shadow-2xs"
+                          className={`bg-white border rounded-xl p-3 flex items-center justify-between hover:border-[#FEB135] transition-colors shadow-2xs ${
+                            isPendingReview ? 'border-amber-300 bg-amber-50/30' : 'border-slate-200'
+                          }`}
                         >
                           <div className="flex items-center gap-3">
                             <div
@@ -925,10 +988,19 @@ export function ParticipantDetailModal({
                               <div className="flex flex-wrap items-center gap-2">
                                 <span
                                   className={`font-black text-sm font-mono ${
-                                    isNegative ? 'text-red-700' : 'text-[#001558]'
+                                    vStatus === 'REJECTED'
+                                      ? 'text-slate-400 line-through'
+                                      : isNegative
+                                        ? 'text-red-700'
+                                        : 'text-[#001558]'
                                   }`}
                                 >
                                   {isNegative ? formatCurrency(p.amount, currency) : `+${formatCurrency(p.amount, currency)}`}
+                                </span>
+                                <span
+                                  className={`text-[10px] px-1.5 py-0.5 rounded font-semibold border ${vBadge.className}`}
+                                >
+                                  {vBadge.label}
                                 </span>
                                 <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#EEF2FF] text-[#001558] font-semibold border border-[#001558]/20">
                                   {p.paymentMethod}
@@ -954,6 +1026,11 @@ export function ParticipantDetailModal({
                                   })}
                                 </span>
                                 {p.notes && <span>• {p.notes}</span>}
+                                {p.rejectionReason && (
+                                  <span className="text-red-700 font-semibold">
+                                    • Rechazo: {p.rejectionReason}
+                                  </span>
+                                )}
                                 {p.receiptUrl && (
                                   <a
                                     href={p.receiptUrl}
@@ -978,19 +1055,53 @@ export function ParticipantDetailModal({
                           </div>
 
                           {canManageFinance && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeletePayment(p.id)}
-                              disabled={deletingPaymentId === p.id}
-                              title="Anular abono"
-                              className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                            >
-                              {deletingPaymentId === p.id ? (
-                                <Loader2 className="w-4 h-4 animate-spin text-red-600" />
-                              ) : (
-                                <Trash2 className="w-4 h-4" />
+                            <div className="flex items-center gap-1 shrink-0">
+                              {isPendingReview && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={verifyingPaymentId === p.id}
+                                    onClick={() => void handleVerifyPayment(p.id, 'APPROVE')}
+                                    title="Aprobar comprobante"
+                                    aria-label="Aprobar comprobante"
+                                    className="p-1.5 text-emerald-700 hover:bg-emerald-50 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    {verifyingPaymentId === p.id ? (
+                                      <Loader2 className="w-4 h-4 animate-spin" />
+                                    ) : (
+                                      <CheckCircle2 className="w-4 h-4" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={verifyingPaymentId === p.id}
+                                    onClick={() => {
+                                      setRejectionReasonInput('');
+                                      setRejectingPaymentId(p.id);
+                                    }}
+                                    title="Rechazar comprobante"
+                                    aria-label="Rechazar comprobante"
+                                    className="p-1.5 text-amber-700 hover:bg-amber-50 rounded-lg transition-colors cursor-pointer"
+                                  >
+                                    <XCircle className="w-4 h-4" />
+                                  </button>
+                                </>
                               )}
-                            </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeletePayment(p.id)}
+                                disabled={deletingPaymentId === p.id}
+                                title="Anular abono"
+                                aria-label="Anular abono"
+                                className="p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                              >
+                                {deletingPaymentId === p.id ? (
+                                  <Loader2 className="w-4 h-4 animate-spin text-red-600" />
+                                ) : (
+                                  <Trash2 className="w-4 h-4" />
+                                )}
+                              </button>
+                            </div>
                           )}
                         </div>
                       );
@@ -1300,7 +1411,11 @@ export function ParticipantDetailModal({
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <h3 className="font-bold text-[#001558] text-sm">Ficha Médica Oficial</h3>
-                      {data.medicalRecord?.completionStatus === 'COMPLETED' ? (
+                      {data.medicalRecord?.completionStatus === 'VERIFIED' ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          ✓ Verificada por Salud
+                        </span>
+                      ) : data.medicalRecord?.completionStatus === 'COMPLETED' ? (
                         <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
                           ✓ Completada y Traducida
                         </span>
@@ -1311,7 +1426,8 @@ export function ParticipantDetailModal({
                       )}
                     </div>
                     <p className="text-[11px] text-slate-600 mt-0.5">
-                      {data.medicalRecord?.completionStatus === 'COMPLETED'
+                      {data.medicalRecord?.completionStatus === 'COMPLETED' ||
+                      data.medicalRecord?.completionStatus === 'VERIFIED'
                         ? `Declarada por ${data.medicalRecord.declaredByName || 'Apoderado'} el ${
                             data.medicalRecord.declaredAt
                               ? new Date(data.medicalRecord.declaredAt).toLocaleDateString('es-CL')
@@ -1491,6 +1607,92 @@ export function ParticipantDetailModal({
                           : data.medicalRecord.dietaryRestrictionsES || data.dietaryRestrictions || 'Normal'}
                       </p>
                     </div>
+                  </div>
+
+                  {/* Alertas de seguridad, contacto de emergencia, seguro y consentimiento */}
+                  {(data.medicalRecord.carriesEpiPen ||
+                    data.medicalRecord.requiresColdChainMedication) && (
+                    <div className="flex flex-wrap gap-2">
+                      {data.medicalRecord.carriesEpiPen && (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-[#001558] text-xs font-extrabold">
+                          <Syringe className="w-3.5 h-3.5 text-red-600" />
+                          Porta Autoinyector EpiPen
+                        </span>
+                      )}
+                      {data.medicalRecord.requiresColdChainMedication && (
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-300 text-sky-900 text-xs font-bold">
+                          ❄️ Medicación requiere cadena de frío (2-8°C)
+                        </span>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+                      <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
+                        <Phone className="w-3 h-3 text-emerald-600" />
+                        Contacto de Emergencia Médico
+                      </span>
+                      <p className="font-bold text-slate-800">
+                        {data.medicalRecord.emergencyContactName ||
+                          data.guardianName ||
+                          'No informado'}{' '}
+                        {(data.medicalRecord.emergencyContactRelation ||
+                          data.guardianRelationship) && (
+                          <span className="text-slate-500 font-normal">
+                            ({data.medicalRecord.emergencyContactRelation || data.guardianRelationship})
+                          </span>
+                        )}
+                      </p>
+                      <p className="font-mono text-[#001558]">
+                        {data.medicalRecord.emergencyContactPhone ||
+                          data.guardianPhone ||
+                          'Sin teléfono'}
+                      </p>
+                    </div>
+
+                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+                      <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
+                        <Shield className="w-3 h-3 text-[#FEB135]" />
+                        Seguro Internacional / Póliza
+                      </span>
+                      <p className="font-bold text-slate-800">
+                        {data.medicalRecord.insuranceCompany || 'No informado'}
+                      </p>
+                      <p className="text-slate-600">
+                        Póliza:{' '}
+                        <span className="font-mono font-semibold text-slate-800">
+                          {data.medicalRecord.insurancePolicyNumber || 'No informada'}
+                        </span>
+                        {data.medicalRecord.insuranceEmergencyPhone && (
+                          <span> • Tel: {data.medicalRecord.insuranceEmergencyPhone}</span>
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`rounded-xl p-3 border text-xs flex items-center gap-2 ${
+                      data.medicalRecord.emergencyTreatmentConsent
+                        ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                        : 'bg-amber-50 border-amber-300 text-amber-900'
+                    }`}
+                  >
+                    {data.medicalRecord.emergencyTreatmentConsent ? (
+                      <>
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span className="font-semibold">
+                          Consentimiento de atención médica de emergencia firmado.
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                        <span className="font-semibold">
+                          Consentimiento de emergencia aún no firmado por apoderado/participante.
+                        </span>
+                      </>
+                    )}
                   </div>
                 </>
               ) : (
@@ -1684,6 +1886,64 @@ export function ParticipantDetailModal({
         onCancel={() => setPaymentToDeleteId(null)}
         onConfirm={confirmDeletePayment}
       />
+
+      {rejectingPaymentId && (
+        <div
+          className="fixed inset-0 z-[60] bg-[#001558]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Rechazar comprobante de pago"
+        >
+          <div className="bg-white border border-slate-200 border-t-4 border-t-red-600 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4">
+            <h3 className="text-base font-extrabold text-[#001558]">
+              Motivo del rechazo
+            </h3>
+            <div>
+              <label
+                htmlFor="detail-payment-reject-reason"
+                className="block text-xs font-bold text-slate-700 mb-1"
+              >
+                Indica el motivo del rechazo <span className="text-red-600">*</span>
+              </label>
+              <textarea
+                id="detail-payment-reject-reason"
+                rows={3}
+                value={rejectionReasonInput}
+                onChange={(e) => setRejectionReasonInput(e.target.value)}
+                placeholder="Ej: Comprobante duplicado o ilegible..."
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:border-[#001558] focus:outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={verifyingPaymentId !== null}
+                onClick={() => {
+                  setRejectingPaymentId(null);
+                  setRejectionReasonInput('');
+                }}
+                className="px-3.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={verifyingPaymentId !== null || !rejectionReasonInput.trim()}
+                onClick={() =>
+                  void handleVerifyPayment(
+                    rejectingPaymentId,
+                    'REJECT',
+                    rejectionReasonInput.trim()
+                  )
+                }
+                className="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+              >
+                Confirmar rechazo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

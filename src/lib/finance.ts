@@ -13,6 +13,7 @@ export interface PaymentInfo {
   paymentMethod: string;
   transactionReference?: string | null;
   notes?: string | null;
+  verificationStatus?: string | null;
 }
 
 export interface InstallmentBreakdown {
@@ -73,7 +74,10 @@ export function calculateFinancialSummary(
       sortedInstallments.reduce((sum, item) => sum + item.amount, 0)
   );
 
-  const totalPaid = round2(payments.reduce((sum, p) => sum + p.amount, 0));
+  const approvedPayments = payments.filter(
+    (p) => !p.verificationStatus || p.verificationStatus === 'APPROVED'
+  );
+  const totalPaid = round2(approvedPayments.reduce((sum, p) => sum + p.amount, 0));
   const balanceRemaining = round2(Math.max(0, totalRequired - totalPaid));
   const isFullyPaid = totalRequired === 0 ? true : totalPaid >= totalRequired;
 
@@ -210,7 +214,7 @@ export function computeSheetSyncFields(params: {
     totalPaidSheet: financial.totalPaid,
     debtFinalUSD: financial.balanceRemaining,
     debtToDateUSD: financial.overdueAmount,
-    overpaymentUSD: Math.max(0, financial.totalPaid - target),
+    overpaymentUSD: round2(Math.max(0, financial.totalPaid - target)),
     financialStatusSheet,
     financial,
   };

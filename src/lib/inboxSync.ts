@@ -108,7 +108,12 @@ export async function ingestEmailMessage(
   );
 
   const message = await prisma.emailMessage.upsert({
-    where: { googleMessageId: data.googleMessageId },
+    where: {
+      eventId_googleMessageId: {
+        eventId,
+        googleMessageId: data.googleMessageId,
+      },
+    },
     update: {
       googleThreadId: data.googleThreadId,
       senderEmail: data.senderEmail,

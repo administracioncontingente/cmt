@@ -271,6 +271,8 @@ export interface DirectPaymentRecordItem {
   amount: number;
 }
 
+export type PaymentVerificationStatus = 'APPROVED' | 'PENDING_REVIEW' | 'REJECTED';
+
 export interface RecordDirectPaymentsParams {
   eventId: string;
   mode: 'INDIVIDUAL' | 'GROUP_SPLIT';
@@ -285,6 +287,7 @@ export interface RecordDirectPaymentsParams {
   branch?: string | null;
   comments?: string | null;
   source: DirectPaymentSource;
+  verificationStatus?: 'APPROVED' | 'PENDING_REVIEW';
   registeredById?: string | null;
   allocations?: GroupAllocationInputDTO[];
 }
@@ -292,6 +295,7 @@ export interface RecordDirectPaymentsParams {
 export interface RecordDirectPaymentsResult {
   createdCount: number;
   totalAmount: number;
+  verificationStatus: 'APPROVED' | 'PENDING_REVIEW';
   receiptUrl: string | null;
   receiptFileName: string | null;
   items: DirectPaymentRecordItem[];
@@ -304,6 +308,8 @@ export interface RecordDirectPaymentsResult {
 export async function recordDirectPayments(
   params: RecordDirectPaymentsParams
 ): Promise<RecordDirectPaymentsResult> {
+  const verificationStatus: 'APPROVED' | 'PENDING_REVIEW' =
+    params.verificationStatus === 'PENDING_REVIEW' ? 'PENDING_REVIEW' : 'APPROVED';
   const totalAmount = round2(params.amount);
   if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
     throw new PaymentValidationError('El monto total del pago debe ser mayor a 0', 400);
@@ -402,6 +408,7 @@ export async function recordDirectPayments(
           transactionReference,
           receiptUrl: finalReceiptUrl,
           source: params.source,
+          verificationStatus,
           notes,
           registeredById: params.registeredById ?? null,
         },
@@ -420,6 +427,7 @@ export async function recordDirectPayments(
     return {
       createdCount: 1,
       totalAmount,
+      verificationStatus,
       receiptUrl: txResult.receiptUrl,
       receiptFileName: txResult.receiptFileName,
       items: [
@@ -608,6 +616,7 @@ export async function recordDirectPayments(
           transactionReference,
           receiptUrl: finalReceiptUrl,
           source: params.source,
+          verificationStatus,
           notes: perRowNotes.length > 0 ? perRowNotes.join(' • ') : null,
           registeredById: params.registeredById ?? null,
         },
@@ -635,11 +644,12 @@ export async function recordDirectPayments(
       receiptFileName: storedReceipt?.fileName || null,
       items: createdItems,
     };
-  });
+  }, { timeout: 20000, maxWait: 10000 });
 
   return {
     createdCount: txResult.items.length,
     totalAmount,
+    verificationStatus,
     receiptUrl: txResult.receiptUrl,
     receiptFileName: txResult.receiptFileName,
     items: txResult.items,

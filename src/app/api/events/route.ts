@@ -5,7 +5,7 @@ import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
 
 export async function GET() {
   const user = await getCurrentUser();
-  if (!user) {
+  if (!user?.id) {
     return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
   }
 
@@ -16,12 +16,7 @@ export async function GET() {
     // Si es SUPER_ADMIN ve todos los eventos, si no, solo en los que tiene membresía
     const allowedEventIds = isSuperAdmin
       ? []
-      : (
-          await prisma.eventMembership.findMany({
-            where: { userId: user.id },
-            select: { eventId: true },
-          })
-        ).map((m) => m.eventId);
+      : (user.eventRoles || []).map((m) => m.eventId);
 
     const events = await prisma.event.findMany({
       where: {

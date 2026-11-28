@@ -3,6 +3,7 @@ import { SignJWT, jwtVerify } from 'jose';
 import { prisma } from '@/lib/prisma';
 import { getJwtSecret } from '@/lib/jwtConfig';
 import { ingestEmailMessage, type SyncedMessageData } from '@/lib/inboxSync';
+import { decryptSecret, encryptSecret } from '@/lib/tokenCrypto';
 
 export const GOOGLE_OAUTH_STATE_COOKIE = 'agsch_google_oauth_state';
 
@@ -177,16 +178,19 @@ export async function getValidGoogleAccessToken(accountId: string): Promise<{
     throw new Error('Cuenta de Google Workspace no encontrada');
   }
 
+  const decryptedAccessToken = decryptSecret(account.accessToken);
+  const decryptedRefreshToken = decryptSecret(account.refreshToken);
+
   const nowPlusBuffer = new Date(Date.now() + 90 * 1000);
   if (
-    account.accessToken &&
+    decryptedAccessToken &&
     account.tokenExpiry &&
     account.tokenExpiry > nowPlusBuffer
   ) {
-    return { accessToken: account.accessToken, email: account.email };
+    return { accessToken: decryptedAccessToken, email: account.email };
   }
 
-  if (!account.refreshToken) {
+  if (!decryptedRefreshToken) {
     throw new Error(
       'El token expiró y no hay refresh token guardado. Vuelve a conectar la cuenta de Google Workspace.'
     );
@@ -203,7 +207,7 @@ export async function getValidGoogleAccessToken(accountId: string): Promise<{
   const body = new URLSearchParams({
     client_id: clientId,
     client_secret: clientSecret,
-    refresh_token: account.refreshToken,
+    refresh_token: decryptedRefreshToken,
     grant_type: 'refresh_token',
   });
 
@@ -211,6 +215,7 @@ export async function getValidGoogleAccessToken(accountId: string): Promise<{
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
+    signal: AbortSignal.timeout(8000),
   });
 
   const data = (await res.json().catch(() => ({}))) as {
@@ -241,13 +246,34 @@ export async function getValidGoogleAccessToken(accountId: string): Promise<{
   await prisma.emailAccount.update({
     where: { id: account.id },
     data: {
-      accessToken: data.access_token,
+      accessToken: encryptSecret(data.access_token),
+      refreshToken: encryptSecret(decryptedRefreshToken),
       tokenExpiry: newExpiry,
       lastError: null,
     },
   });
 
   return { accessToken: data.access_token, email: account.email };
+}
+
+/**
+ * Best-effort revocation of a Google OAuth token when disconnecting an account.
+ */
+export async function revokeGoogleToken(storedToken: string | null | undefined): Promise<void> {
+  const token = decryptSecret(storedToken);
+  if (!token) return;
+  try {
+    await fetch(
+      `https://oauth2.googleapis.com/revoke?token=${encodeURIComponent(token)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        signal: AbortSignal.timeout(5000),
+      }
+    );
+  } catch (err) {
+    console.warn('[GoogleOAuth] Revocación best-effort omitida:', err);
+  }
 }
 
 interface GmailMessagePart {
@@ -649,34 +675,33 @@ export async function sendEmailViaGoogleWorkspace(params: {
   error?: string;
   rateLimited?: boolean;
 }> {
-  const account = await prisma.emailAccount.findFirst({
-    where: {
-      provider: 'GOOGLE',
-      refreshToken: { not: null },
-      ...(params.eventId ? { eventId: params.eventId } : {}),
-    },
-    orderBy: { updatedAt: 'desc' },
-    select: { id: true, email: true },
-  });
+  const account = params.eventId
+    ? await prisma.emailAccount.findFirst({
+        where: {
+          provider: 'GOOGLE',
+          refreshToken: { not: null },
+          eventId: params.eventId,
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { id: true, email: true },
+      })
+    : await prisma.emailAccount.findFirst({
+        where: {
+          provider: 'GOOGLE',
+          refreshToken: { not: null },
+          event: { isDefault: true },
+        },
+        orderBy: { updatedAt: 'desc' },
+        select: { id: true, email: true },
+      });
 
-  const fallbackAccount =
-    account ??
-    (await prisma.emailAccount.findFirst({
-      where: {
-        provider: 'GOOGLE',
-        refreshToken: { not: null },
-      },
-      orderBy: { updatedAt: 'desc' },
-      select: { id: true, email: true },
-    }));
-
-  if (!fallbackAccount) {
+  if (!account) {
     return { delivered: false, error: 'NO_GOOGLE_ACCOUNT' };
   }
 
   try {
     const { accessToken, email: fromEmail } = await getValidGoogleAccessToken(
-      fallbackAccount.id
+      account.id
     );
 
     const boundary = `agsch_${crypto.randomBytes(12).toString('hex')}`;

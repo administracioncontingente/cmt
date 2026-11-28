@@ -108,7 +108,6 @@ export async function POST(req: NextRequest) {
     if (!target) {
       return NextResponse.json({
         success: true,
-        emailDelivered: false,
         message: NEUTRAL_SUCCESS_MESSAGE,
       });
     }
@@ -146,14 +145,11 @@ export async function POST(req: NextRequest) {
     });
 
     const previewAllowed =
-      !mailResult.delivered &&
-      (process.env.NODE_ENV !== 'production' ||
-        process.env.ALLOW_MAGIC_LINK_PREVIEW === 'true');
+      !mailResult.delivered && process.env.NODE_ENV !== 'production';
 
     return NextResponse.json({
       success: true,
       message: NEUTRAL_SUCCESS_MESSAGE,
-      emailDelivered: mailResult.delivered,
       ...(previewAllowed ? { previewUrl: accessUrl } : {}),
     });
   } catch (error: unknown) {

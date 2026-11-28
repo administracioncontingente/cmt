@@ -46,6 +46,7 @@ model Event {
 
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
+  nextTicketSeq Int              @default(0)
 
   // Relaciones
   memberships   EventMembership[]
@@ -320,14 +321,15 @@ model MedicalRecord {
 }
 
 model MedicalVerificationCode {
-  id            String    @id @default(cuid())
-  participantId String
-  email         String
-  code          String    // Código OTP de 6 dígitos
-  expiresAt     DateTime
-  usedAt        DateTime?
-  ipAddress     String?
-  createdAt     DateTime  @default(now())
+  id             String    @id @default(cuid())
+  participantId  String
+  email          String
+  code           String    // Hash SHA-256 del código OTP de 6 dígitos
+  expiresAt      DateTime
+  usedAt         DateTime?
+  failedAttempts Int       @default(0)
+  ipAddress      String?
+  createdAt      DateTime  @default(now())
 
   @@index([participantId, email])
 }
@@ -348,6 +350,10 @@ model Payment {
   filloutSubmissionId  String?      @unique // ID único de envío en Fillout para idempotencia del webhook
   source               String?      @default("MANUAL") // MANUAL, CSV_SHEET, FILLOUT_MAIN, FILLOUT_SUBFORM
   notes                String?
+  verificationStatus   String       @default("APPROVED") // APPROVED, PENDING_REVIEW, REJECTED
+  verifiedById         String?
+  verifiedAt           DateTime?
+  rejectionReason      String?
   registeredById       String?
   registeredBy         User?        @relation(fields: [registeredById], references: [id], onDelete: SetNull)
   createdAt            DateTime     @default(now())
@@ -355,6 +361,7 @@ model Payment {
 
   @@index([participantId])
   @@index([transactionReference])
+  @@index([verificationStatus])
 }
 
 model PaymentReceipt {
@@ -401,7 +408,7 @@ model EmailMessage {
   account         EmailAccount? @relation(fields: [accountId], references: [id], onDelete: SetNull)
 
   // Datos específicos de Google / Gmail
-  googleMessageId String?       @unique // ID del mensaje en Gmail
+  googleMessageId String?               // ID del mensaje en Gmail
   googleThreadId  String?               // ID del hilo de conversación en Gmail
 
   senderEmail     String
@@ -427,6 +434,7 @@ model EmailMessage {
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
+  @@unique([eventId, googleMessageId])
   @@index([eventId])
   @@index([googleThreadId])
   @@index([participantId])

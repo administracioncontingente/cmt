@@ -1,6 +1,8 @@
+import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
+import { encryptSecret } from '@/lib/tokenCrypto';
 import {
   GOOGLE_OAUTH_STATE_COOKIE,
   exchangeGoogleCodeForTokens,
@@ -50,11 +52,15 @@ export async function GET(req: NextRequest) {
   }
 
   const parsedState = await verifyGoogleOAuthState(stateParam);
-  if (
-    !parsedState ||
-    parsedState.nonce !== cookieNonce ||
-    parsedState.userId !== user.id
-  ) {
+  const noncesMatch =
+    parsedState !== null &&
+    parsedState.nonce.length === cookieNonce.length &&
+    crypto.timingSafeEqual(
+      Buffer.from(parsedState.nonce, 'utf8'),
+      Buffer.from(cookieNonce, 'utf8')
+    );
+
+  if (!parsedState || !noncesMatch || parsedState.userId !== user.id) {
     return redirectWithError(
       req,
       'Verificación de seguridad OAuth inválida. Intenta nuevamente.'
@@ -96,6 +102,13 @@ export async function GET(req: NextRequest) {
       select: { refreshToken: true },
     });
 
+    const encryptedAccessToken = encryptSecret(tokens.accessToken);
+    const encryptedRefreshToken = tokens.refreshToken
+      ? encryptSecret(tokens.refreshToken)
+      : existing?.refreshToken
+        ? encryptSecret(existing.refreshToken)
+        : null;
+
     await prisma.emailAccount.upsert({
       where: {
         eventId_email: {
@@ -105,8 +118,8 @@ export async function GET(req: NextRequest) {
       },
       update: {
         provider: 'GOOGLE',
-        accessToken: tokens.accessToken,
-        refreshToken: tokens.refreshToken || existing?.refreshToken || null,
+        accessToken: encryptedAccessToken,
+        refreshToken: encryptedRefreshToken,
         tokenExpiry: tokens.expiresAt,
         syncStatus: 'SUCCESS',
         lastError: null,
@@ -115,8 +128,8 @@ export async function GET(req: NextRequest) {
         eventId: parsedState.eventId,
         email,
         provider: 'GOOGLE',
-        accessToken: tokens.accessToken,
-        refreshToken: tokens.refreshToken,
+        accessToken: encryptedAccessToken,
+        refreshToken: encryptedRefreshToken,
         tokenExpiry: tokens.expiresAt,
         syncStatus: 'SUCCESS',
       },

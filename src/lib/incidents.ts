@@ -39,28 +39,54 @@ export function isValidIncidentStatus(value: string): value is IncidentStatus {
 }
 
 /**
- * Generates the next sequential ticket number for an event using the event code prefix.
+ * Generates the next sequential ticket number for an event using an atomic event counter.
+ * Avoids lexicographic sorting collisions once ticket numbers cross #1000.
  */
 export async function generateUniqueTicketNumber(eventId: string): Promise<string> {
-  const event = await prisma.event.findUnique({
-    where: { id: eventId },
-    select: { code: true },
+  return await prisma.$transaction(async (tx) => {
+    const event = await tx.event.findUnique({
+      where: { id: eventId },
+      select: { code: true, nextTicketSeq: true },
+    });
+
+    const prefixKey = event?.code?.trim() || String(new Date().getFullYear());
+    const prefix = `INC-${prefixKey}-`;
+
+    let seq: number;
+    if (!event || event.nextTicketSeq === 0) {
+      const existingTickets = await tx.incident.findMany({
+        where: { ticketNumber: { startsWith: prefix } },
+        select: { ticketNumber: true },
+      });
+      let maxNum = 0;
+      for (const row of existingTickets) {
+        const suffix = row.ticketNumber.slice(prefix.length);
+        if (/^\d+$/.test(suffix)) {
+          const n = Number.parseInt(suffix, 10);
+          if (Number.isFinite(n) && n > maxNum) {
+            maxNum = n;
+          }
+        }
+      }
+      seq = maxNum + 1;
+      if (event) {
+        await tx.event.update({
+          where: { id: eventId },
+          data: { nextTicketSeq: seq },
+          select: { id: true },
+        });
+      }
+    } else {
+      const updated = await tx.event.update({
+        where: { id: eventId },
+        data: { nextTicketSeq: { increment: 1 } },
+        select: { nextTicketSeq: true },
+      });
+      seq = updated.nextTicketSeq;
+    }
+
+    return `${prefix}${String(seq).padStart(3, '0')}`;
   });
-
-  const prefixKey = event?.code?.trim() || String(new Date().getFullYear());
-  const prefix = `INC-${prefixKey}-`;
-
-  const latest = await prisma.incident.findFirst({
-    where: { ticketNumber: { startsWith: prefix } },
-    orderBy: { ticketNumber: 'desc' },
-    select: { ticketNumber: true },
-  });
-
-  const suffix = latest?.ticketNumber ? latest.ticketNumber.slice(prefix.length) : '';
-  const lastNumeric = parseInt(suffix, 10);
-  const nextNumeric = Number.isFinite(lastNumeric) && lastNumeric >= 0 ? lastNumeric + 1 : 1;
-
-  return `${prefix}${String(nextNumeric).padStart(3, '0')}`;
 }
 
 /**

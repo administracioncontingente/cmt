@@ -137,6 +137,14 @@ function readCsv(filePath) {
 }
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PROD_SEED !== 'true') {
+    throw new Error('Ejecución bloqueada en producción. Define ALLOW_PROD_SEED=true explícitamente si corresponde.');
+  }
+  const seedPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (!seedPassword || seedPassword.length < 12) {
+    throw new Error('Define SEED_ADMIN_PASSWORD (mínimo 12 caracteres) en el entorno antes de ejecutar este script.');
+  }
+
   console.log('🚀 Iniciando importación de la Base Real del Contingente AGSCH (Polonia 2027)...');
 
   // 1. Limpieza de datos anteriores (manteniendo usuario admin)
@@ -151,7 +159,7 @@ async function main() {
     create: {
       email: 'admin@agsch.cl',
       name: 'Comisionado de Contingente',
-      passwordHash: await bcrypt.hash('admin123', 10),
+      passwordHash: await bcrypt.hash(seedPassword, 12),
       role: 'ADMIN',
     },
   });

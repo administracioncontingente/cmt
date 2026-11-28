@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { cleanRut, formatRut } from '@/lib/rut';
 import {
+  checkMedicalOtpCooldown,
   createMedicalVerificationCode,
   createOtpChallengeToken,
 } from '@/lib/medicalAuth';
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
       },
       select: {
         id: true,
+        eventId: true,
         rut: true,
         firstName: true,
         lastName: true,
@@ -40,6 +42,11 @@ export async function POST(req: NextRequest) {
         guardianEmail: true,
         guardianName: true,
         contingentRole: true,
+        event: {
+          select: {
+            name: true,
+          },
+        },
       },
     });
 
@@ -97,33 +104,50 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const inCooldown = await checkMedicalOtpCooldown(participant.id);
+    if (inCooldown) {
+      return NextResponse.json(
+        {
+          error:
+            'Por seguridad debes esperar 45 segundos antes de solicitar un nuevo código.',
+        },
+        { status: 429 }
+      );
+    }
+
     // Generar OTP y enviar correo
     const clientIp =
       req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
-    const { code, expiresAt } = await createMedicalVerificationCode({
+    const { challengeId, code, expiresAt } = await createMedicalVerificationCode({
       participantId: participant.id,
       email: targetEmail,
+      eventId: participant.eventId,
+      eventName: participant.event?.name || 'AGSCH Eventos',
       ipAddress: clientIp,
     });
 
     const challengeToken = await createOtpChallengeToken({
+      challengeId,
       participantId: participant.id,
-      email: targetEmail,
       scope: 'MEDICAL_OTP_CHALLENGE',
     });
 
-    // Enmascarar el correo para privacidad (ej: j***z@gmail.com)
+    // Enmascarar el correo y nombre para privacidad
     const [localPart, domainPart] = targetEmail.split('@');
     const maskedLocal =
       localPart.length > 2
         ? `${localPart[0]}***${localPart[localPart.length - 1]}`
         : `${localPart[0] || ''}***`;
     const maskedEmail = `${maskedLocal}@${domainPart || ''}`;
+    const maskedLast = participant.lastName?.trim()
+      ? `${participant.lastName.trim().charAt(0)}***`
+      : '';
+    const maskedName = `${participant.firstName} ${maskedLast}`.trim();
 
     return NextResponse.json({
       success: true,
       participantId: participant.id,
-      participantName: `${participant.firstName} ${participant.lastName}`,
+      participantName: maskedName,
       maskedEmail,
       challengeToken,
       targetRole,

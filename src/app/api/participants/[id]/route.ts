@@ -72,7 +72,14 @@ export async function GET(
       );
     }
 
-    if (participant.eventId && !getEventPermissions(user, participant.eventId).canView) {
+    if (!participant.eventId) {
+      if (user.role !== 'SUPER_ADMIN') {
+        return NextResponse.json(
+          { error: 'No tienes acceso a participantes sin evento asignado' },
+          { status: 403 }
+        );
+      }
+    } else if (!getEventPermissions(user, participant.eventId).canView) {
       return NextResponse.json(
         { error: 'No tienes acceso a este evento' },
         { status: 403 }

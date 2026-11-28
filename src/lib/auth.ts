@@ -40,7 +40,7 @@ export interface UserSession {
 }
 
 export async function createSessionToken(payload: UserSession): Promise<string> {
-  return await new SignJWT({ ...payload })
+  return await new SignJWT({ ...payload, scope: 'STAFF_SESSION' })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
     .setExpirationTime('7d')
@@ -50,12 +50,25 @@ export async function createSessionToken(payload: UserSession): Promise<string> 
 export async function verifySessionToken(token: string): Promise<UserSession | null> {
   try {
     const { payload } = await jwtVerify(token, getJwtSecret());
+    if (
+      payload.scope !== 'STAFF_SESSION' ||
+      typeof payload.id !== 'string' ||
+      !payload.id.trim() ||
+      typeof payload.email !== 'string' ||
+      !payload.email.trim() ||
+      typeof payload.role !== 'string' ||
+      !payload.role.trim()
+    ) {
+      return null;
+    }
     return {
-      id: payload.id as string,
-      email: payload.email as string,
-      name: payload.name as string,
-      role: payload.role as string,
-      eventRoles: (payload.eventRoles as EventRoleInfo[]) || [],
+      id: payload.id,
+      email: payload.email,
+      name: typeof payload.name === 'string' ? payload.name : '',
+      role: payload.role,
+      eventRoles: Array.isArray(payload.eventRoles)
+        ? (payload.eventRoles as EventRoleInfo[])
+        : [],
     };
   } catch {
     return null;
@@ -68,9 +81,9 @@ export async function getCurrentUser(): Promise<UserSession | null> {
   if (!token) return null;
 
   const session = await verifySessionToken(token);
-  if (!session) return null;
+  if (!session?.id) return null;
 
-  // Refresh roles from database to keep permissions always up to date
+  // Refresh roles from database to keep permissions always up to date (fail-closed)
   try {
     const dbUser = await prisma.user.findUnique({
       where: { id: session.id },
@@ -110,8 +123,9 @@ export async function getCurrentUser(): Promise<UserSession | null> {
       role: dbUser.role,
       eventRoles,
     };
-  } catch {
-    return session;
+  } catch (err) {
+    console.error('[Auth] Error consultando usuario:', err);
+    return null;
   }
 }
 

@@ -104,6 +104,7 @@ export async function GET(req: NextRequest) {
           select: { totalAmount: true },
         },
         payments: {
+          where: { verificationStatus: 'APPROVED' },
           select: { amount: true },
         },
         medicalRecord: {

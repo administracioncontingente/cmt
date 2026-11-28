@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import {
   AlertTriangle,
   Phone,
   PhoneOff,
+  RefreshCw,
   Shield,
   Heart,
   Droplet,
@@ -17,15 +18,37 @@ import {
   Printer,
   Loader2,
 } from 'lucide-react';
+import { BLOOD_TYPES_MAP } from '@/lib/medicalTranslation';
 import type { ParticipantDTO, MedicalRecordDTO } from '@/types/domain';
+
+interface EmergencyParticipantDTO extends ParticipantDTO {
+  event?: {
+    name?: string | null;
+    shortName?: string | null;
+    contactPhone?: string | null;
+  } | null;
+}
 
 interface EmergencyMedicalResponse {
   success: boolean;
-  participant: ParticipantDTO;
+  participant: EmergencyParticipantDTO;
   medicalRecord: MedicalRecordDTO;
   qrEmergencyUrl?: string;
   qrDataUrl?: string;
   error?: string;
+}
+
+function calculateAgeYears(birthDate?: string | Date | null): number | null {
+  if (!birthDate) return null;
+  const parsed = new Date(birthDate);
+  if (Number.isNaN(parsed.getTime())) return null;
+  const now = new Date();
+  let age = now.getUTCFullYear() - parsed.getUTCFullYear();
+  const monthDiff = now.getUTCMonth() - parsed.getUTCMonth();
+  if (monthDiff < 0 || (monthDiff === 0 && now.getUTCDate() < parsed.getUTCDate())) {
+    age--;
+  }
+  return age >= 0 && age < 120 ? age : null;
 }
 
 function normalizeTelHref(phone?: string | null): string | null {
@@ -45,6 +68,11 @@ function MedicalContent() {
   const [error, setError] = useState<string | null>(null);
   const [data, setData] = useState<EmergencyMedicalResponse | null>(null);
   const [lang, setLang] = useState<'en' | 'pl' | 'es'>('en'); // Default English for international paramedics
+  const [reloadTick, setReloadTick] = useState(0);
+
+  const handleRetry = useCallback(() => {
+    setReloadTick((prev) => prev + 1);
+  }, []);
 
   useEffect(() => {
     if (!code) return;
@@ -83,7 +111,7 @@ function MedicalContent() {
       cancelled = true;
       controller.abort();
     };
-  }, [code]);
+  }, [code, reloadTick]);
 
   if (loading) {
     return (
@@ -100,15 +128,23 @@ function MedicalContent() {
   if (error || !data) {
     return (
       <div className="min-h-screen bg-[#F5F6F8] flex flex-col items-center justify-center p-4 text-center">
-        <div className="bg-white border-2 border-red-300 rounded-2xl p-6 max-w-md w-full shadow-lg">
-          <AlertTriangle className="w-12 h-12 text-red-600 mx-auto mb-3" />
+        <div className="bg-white border-2 border-red-300 rounded-2xl p-6 max-w-md w-full shadow-lg space-y-3">
+          <AlertTriangle className="w-12 h-12 text-red-600 mx-auto" />
           <h2 className="text-[#001558] font-black text-lg">Medical Record Error</h2>
-          <p className="text-red-700 text-xs font-semibold mt-2">
+          <p className="text-red-700 text-xs font-semibold">
             {error || 'Invalid or expired medical QR code'}
           </p>
-          <p className="text-slate-500 text-[11px] mt-1">
+          <p className="text-slate-500 text-[11px]">
             Nie znaleziono danych medycznych / Ficha no encontrada
           </p>
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Retry / Ponów / Reintentar</span>
+          </button>
         </div>
       </div>
     );
@@ -128,22 +164,25 @@ function MedicalContent() {
       rutPassport: 'RUT / Passport ID',
       contingentRole: 'Contingent Role',
       genderBirth: 'Gender / Birth',
-      notReported: 'N/R',
+      notReported: 'Not reported',
       notSpecified: 'N/A',
+      ageUnit: 'yrs',
+      unitPatrol: 'Unit / Patrol',
+      contingentEmergency: 'Contingent Emergency Phone',
       heightLabel: 'Height',
       weightLabel: 'Weight',
       heightNotReported: 'Height N/R',
       weightNotReported: 'Weight N/R',
       emergencyContact: 'Emergency Contact Person',
-      defaultContactName: 'Guardian / Emergency Contact',
+      defaultContactName: 'Guardian / Emergency Contact (N/R)',
       relationship: 'Relationship',
-      defaultRelationship: 'Parent / Guardian',
+      defaultRelationship: 'Not reported',
       callEmergencyAction: 'Call Emergency',
       noPhoneRegistered: 'No Phone Registered',
       travelInsurance: 'International Travel Insurance',
-      defaultInsuranceCompany: 'Assistance / Travel Insurance Policy',
+      defaultInsuranceCompany: 'Not reported',
       policyNumber: 'Policy Number',
-      defaultPolicyNumber: 'AGSCH Contingent Group Policy',
+      defaultPolicyNumber: 'Not reported',
       insuranceEmergencyLine: 'Insurance Emergency Line',
       chronicConditions: 'Chronic Medical Conditions',
       currentMedications: 'Current Daily Medications',
@@ -154,6 +193,8 @@ function MedicalContent() {
       devices: 'Medical Devices & Implants',
       physicalLimits: 'Physical & Water Activity Limitations',
       consent: 'Emergency Medical Treatment Authorization Granted',
+      consentPendingTitle: 'WARNING: Medical Declaration NOT Completed or Signed',
+      consentPendingDesc: 'Guardian has not yet signed emergency medical treatment authorization.',
       print: 'Print Medical Sheet',
       verified: 'Medical declaration recorded & signed by guardian',
       guardianFallback: 'Guardian',
@@ -172,22 +213,25 @@ function MedicalContent() {
       rutPassport: 'RUT / Nr Paszportu',
       contingentRole: 'Rola w Kontyngencie',
       genderBirth: 'Płeć / Data ur.',
-      notReported: 'B/D',
+      notReported: 'Nie podano',
       notSpecified: 'B/D',
+      ageUnit: 'lat',
+      unitPatrol: 'Jednostka / Patrol',
+      contingentEmergency: 'Telefon Alarmowy Kontyngentu',
       heightLabel: 'Wzrost',
       weightLabel: 'Waga',
       heightNotReported: 'Wzrost: B/D',
       weightNotReported: 'Waga: B/D',
       emergencyContact: 'Osoba do Kontaktu w Nagłych Wypadkach',
-      defaultContactName: 'Opiekun / Kontakt Alarmowy',
+      defaultContactName: 'Opiekun / Kontakt Alarmowy (B/D)',
       relationship: 'Relacja',
-      defaultRelationship: 'Rodzic / Opiekun',
+      defaultRelationship: 'Nie podano',
       callEmergencyAction: 'Zadzwoń teraz',
       noPhoneRegistered: 'Brak zarejestrowanego numeru',
       travelInsurance: 'Międzynarodowe Ubezpieczenie Podróżne',
-      defaultInsuranceCompany: 'Polisa Ubezpieczenia Podróżnego',
+      defaultInsuranceCompany: 'Nie podano',
       policyNumber: 'Numer Polisy',
-      defaultPolicyNumber: 'Polisa Grupowa Kontyngentu AGSCH',
+      defaultPolicyNumber: 'Nie podano',
       insuranceEmergencyLine: 'Linia Alarmowa Ubezpieczyciela',
       chronicConditions: 'Choroby Przewlekłe',
       currentMedications: 'Aktualnie Przyjmowane Leki',
@@ -198,6 +242,8 @@ function MedicalContent() {
       devices: 'Urządzenia Medyczne i Protezy',
       physicalLimits: 'Ograniczenia Aktywności Fizycznej i Wodnej',
       consent: 'Zgoda na Ratunkowe Leczenie Medyczne podczas Wydarzenia',
+      consentPendingTitle: 'UWAGA: Karta Medyczna NIE została jeszcze podpisana',
+      consentPendingDesc: 'Opiekun prawny nie podpisał jeszcze zgody na leczenie ratunkowe.',
       print: 'Drukuj Kartę Medyczną',
       verified: 'Deklaracja medyczna podpisana przez opiekuna',
       guardianFallback: 'Opiekun',
@@ -216,22 +262,25 @@ function MedicalContent() {
       rutPassport: 'RUT / Pasaporte',
       contingentRole: 'Rol en el Contingente',
       genderBirth: 'Género / Nacimiento',
-      notReported: 'N/R',
+      notReported: 'No informado',
       notSpecified: 'N/A',
+      ageUnit: 'años',
+      unitPatrol: 'Unidad / Patrulla',
+      contingentEmergency: 'Teléfono Emergencia Contingente',
       heightLabel: 'Estatura',
       weightLabel: 'Peso',
       heightNotReported: 'Estatura N/R',
       weightNotReported: 'Peso N/R',
       emergencyContact: 'Contacto de Emergencia',
-      defaultContactName: 'Apoderado / Contacto de Emergencia',
+      defaultContactName: 'Apoderado / Contacto (No informado)',
       relationship: 'Parentesco',
-      defaultRelationship: 'Padre / Apoderado',
+      defaultRelationship: 'No informado',
       callEmergencyAction: 'Llamar a Emergencia',
       noPhoneRegistered: 'Sin teléfono registrado',
       travelInsurance: 'Seguro de Asistencia en Viaje',
-      defaultInsuranceCompany: 'Seguro de Asistencia en Viaje',
+      defaultInsuranceCompany: 'No informado',
       policyNumber: 'N° de Póliza',
-      defaultPolicyNumber: 'Póliza Grupal Contingente AGSCH',
+      defaultPolicyNumber: 'No informado',
       insuranceEmergencyLine: 'Línea de Emergencia del Seguro',
       chronicConditions: 'Condiciones Médicas Crónicas',
       currentMedications: 'Medicamentos Habituales',
@@ -242,6 +291,8 @@ function MedicalContent() {
       devices: 'Dispositivos Médicos e Implantes',
       physicalLimits: 'Limitaciones Físicas y Acuáticas',
       consent: 'Consentimiento para Tratamiento Médico de Emergencia en el Evento',
+      consentPendingTitle: 'ATENCIÓN: Ficha médica aún no completada ni firmada',
+      consentPendingDesc: 'El apoderado o participante aún no firma la declaración ni autorización médica de emergencia.',
       print: 'Imprimir Ficha',
       verified: 'Declaración médica completada y firmada por apoderado',
       guardianFallback: 'Apoderado',
@@ -292,10 +343,10 @@ function MedicalContent() {
 
   const getVaccinations = () => {
     if (lang === 'pl')
-      return medicalRecord.vaccinationRecordsPL || medicalRecord.vaccinationRecordsES || 'Szczepienia aktualne';
+      return medicalRecord.vaccinationRecordsPL || medicalRecord.vaccinationRecordsES || t.notReported;
     if (lang === 'en')
-      return medicalRecord.vaccinationRecordsEN || medicalRecord.vaccinationRecordsES || 'Vaccinations up to date';
-    return medicalRecord.vaccinationRecordsES || 'Vacunas al día';
+      return medicalRecord.vaccinationRecordsEN || medicalRecord.vaccinationRecordsES || t.notReported;
+    return medicalRecord.vaccinationRecordsES || t.notReported;
   };
 
   const getSurgeries = () => {
@@ -326,24 +377,56 @@ function MedicalContent() {
       return (
         medicalRecord.physicalLimitationsPL ||
         medicalRecord.physicalLimitationsES ||
-        'Brak ograniczeń / Pełna zdolność'
+        t.notReported
       );
     if (lang === 'en')
       return (
         medicalRecord.physicalLimitationsEN ||
         medicalRecord.physicalLimitationsES ||
-        'Full physical capacity / No limitations'
+        t.notReported
       );
-    return medicalRecord.physicalLimitationsES || 'Capacidad física completa sin limitaciones';
+    return medicalRecord.physicalLimitationsES || t.notReported;
   };
+
+  const ageYears = calculateAgeYears(participant.birthDate);
+  const rawBloodType = medicalRecord.bloodType?.trim() || '';
+  const bloodTypeDisplay = rawBloodType
+    ? BLOOD_TYPES_MAP[rawBloodType]?.[lang] || rawBloodType
+    : t.notReported;
+  const isBloodTypeKnown = Boolean(rawBloodType && rawBloodType !== 'DESCONOCIDO');
+
+  const hasAllergyNote = Boolean(medicalRecord.allergiesES?.trim());
+  const hasChronicAlert =
+    Boolean(medicalRecord.hasChronicConditions) ||
+    Boolean(medicalRecord.chronicConditionsES?.trim());
+  const hasMedicationAlert =
+    Boolean(medicalRecord.takesRegularMedication) ||
+    Boolean(medicalRecord.currentMedicationsES?.trim());
 
   const hasCriticalAlerts =
     Boolean(medicalRecord.hasSevereAllergies) ||
+    hasAllergyNote ||
     Boolean(medicalRecord.carriesEpiPen) ||
-    Boolean(medicalRecord.requiresColdChainMedication);
+    Boolean(medicalRecord.requiresColdChainMedication) ||
+    hasChronicAlert ||
+    hasMedicationAlert;
+
+  const isConsentSigned =
+    medicalRecord.emergencyTreatmentConsent === true &&
+    (medicalRecord.completionStatus === 'COMPLETED' ||
+      medicalRecord.completionStatus === 'VERIFIED');
+
+  const eventEmergencyPhone = participant.event?.contactPhone?.trim() || '';
+  const eventEmergencyTelHref = normalizeTelHref(eventEmergencyPhone);
+  const unitPatrolText = [participant.unitName, participant.patrolName]
+    .filter((v): v is string => Boolean(v && v.trim()))
+    .join(' / ');
 
   return (
-    <div className="min-h-screen bg-[#F5F6F8] text-slate-800 p-3 sm:p-6 print:bg-white print:text-black print:p-0">
+    <div
+      lang={lang}
+      className="min-h-screen bg-[#F5F6F8] text-slate-800 p-3 sm:p-6 print:bg-white print:text-black print:p-0"
+    >
       <div className="max-w-4xl mx-auto space-y-4">
         {/* Top Header / Language Switcher */}
         <header className="flex flex-wrap items-center justify-between gap-3 bg-[#001558] border-b-4 border-b-[#FEB135] rounded-2xl p-4 shadow-md text-white print:rounded-none print:shadow-none">
@@ -357,7 +440,7 @@ function MedicalContent() {
                   {t.emergencyTitle}
                 </span>
                 <span className="px-2 py-0.5 rounded text-[10px] font-black bg-[#FEB135] text-[#001558] uppercase">
-                  {t.eventBadge}
+                  {participant.event?.shortName || participant.event?.name || t.eventBadge}
                 </span>
               </div>
               <p className="text-xs text-slate-200">{t.subtitle}</p>
@@ -407,7 +490,7 @@ function MedicalContent() {
           </div>
         </header>
 
-        {/* Critical Alerts Banner (Severe Allergies / EpiPen / Cold Chain) */}
+        {/* Critical Alerts Banner (Allergies / EpiPen / Chronic Conditions / Daily Meds / Cold Chain) */}
         {hasCriticalAlerts && (
           <section
             aria-label={t.criticalAlert}
@@ -418,7 +501,7 @@ function MedicalContent() {
               <span>{t.criticalAlert}</span>
             </div>
             <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
-              {medicalRecord.hasSevereAllergies && (
+              {(medicalRecord.hasSevereAllergies || hasAllergyNote) && (
                 <div className="bg-white p-3.5 rounded-xl border-2 border-red-300 text-red-900 font-bold shadow-2xs">
                   <span className="block text-[10px] uppercase tracking-wider text-red-700 mb-1">
                     {t.allergies}
@@ -430,6 +513,22 @@ function MedicalContent() {
                 <div className="bg-[#FFFBF0] p-3.5 rounded-xl border-2 border-[#FEB135] text-[#001558] font-black flex items-center gap-2.5 shadow-2xs">
                   <Syringe className="w-5 h-5 text-red-600 shrink-0" />
                   <span>{t.epipen}</span>
+                </div>
+              )}
+              {hasChronicAlert && (
+                <div className="bg-white p-3.5 rounded-xl border-2 border-amber-400 text-[#001558] font-bold shadow-2xs">
+                  <span className="block text-[10px] uppercase tracking-wider text-amber-800 mb-1">
+                    {t.chronicConditions}
+                  </span>
+                  <span>{getConditions()}</span>
+                </div>
+              )}
+              {hasMedicationAlert && (
+                <div className="bg-white p-3.5 rounded-xl border-2 border-indigo-300 text-[#001558] font-bold shadow-2xs">
+                  <span className="block text-[10px] uppercase tracking-wider text-indigo-800 mb-1">
+                    {t.currentMedications}
+                  </span>
+                  <span>{getMedications()}</span>
                 </div>
               )}
               {medicalRecord.requiresColdChainMedication && (
@@ -448,10 +547,13 @@ function MedicalContent() {
             <span className="text-[11px] font-black text-red-800 uppercase tracking-wider mb-1">
               {t.bloodType}
             </span>
-            <div className="flex items-center gap-2 text-4xl font-black text-red-700 leading-none py-1">
+            <div className="flex items-center gap-2 text-2xl sm:text-3xl font-black text-red-700 leading-tight py-1">
               <Droplet className="w-7 h-7 text-red-600 fill-red-600 shrink-0" />
-              <span>{medicalRecord.bloodType || t.notReported}</span>
+              <span>{isBloodTypeKnown ? rawBloodType : bloodTypeDisplay}</span>
             </div>
+            {isBloodTypeKnown && (
+              <span className="text-[11px] font-bold text-red-900">{bloodTypeDisplay}</span>
+            )}
             <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-800 font-bold mt-2">
               <span className="px-2.5 py-0.5 rounded-lg bg-white border border-red-200">
                 {medicalRecord.heightCm
@@ -500,10 +602,37 @@ function MedicalContent() {
                 <span className="font-medium text-slate-800">
                   {participant.gender || t.notReported} •{' '}
                   {participant.birthDate
-                    ? new Date(participant.birthDate).toLocaleDateString(dateLocale)
+                    ? `${new Date(participant.birthDate).toLocaleDateString(dateLocale)}${ageYears !== null ? ` (${ageYears} ${t.ageUnit})` : ''}`
                     : t.notReported}
                 </span>
               </div>
+              {unitPatrolText && (
+                <div className="bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200 col-span-2 sm:col-span-2">
+                  <span className="text-slate-500 block text-[10px] uppercase font-bold">
+                    {t.unitPatrol}
+                  </span>
+                  <span className="font-bold text-[#001558]">{unitPatrolText}</span>
+                </div>
+              )}
+              {eventEmergencyPhone && (
+                <div className="bg-[#FFFBF0] p-2.5 rounded-xl border border-[#FEB135]/60 col-span-2 sm:col-span-1">
+                  <span className="text-[#001558] block text-[10px] uppercase font-bold">
+                    {t.contingentEmergency}
+                  </span>
+                  {eventEmergencyTelHref ? (
+                    <a
+                      href={eventEmergencyTelHref}
+                      className="font-mono font-black text-[#001558] hover:underline"
+                    >
+                      {eventEmergencyPhone}
+                    </a>
+                  ) : (
+                    <span className="font-mono font-bold text-[#001558]">
+                      {eventEmergencyPhone}
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </section>
@@ -687,20 +816,36 @@ function MedicalContent() {
         </section>
 
         {/* Legal Consent & Verification Footer */}
-        <footer className="bg-white border border-slate-200 rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs shadow-xs print:shadow-none print:border-slate-300 print:break-inside-avoid">
-          <div className="flex items-center gap-2.5 text-emerald-700">
-            <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
-            <div>
-              <p className="font-bold text-[#001558]">{t.consent}</p>
-              <p className="text-[11px] text-slate-600">
-                {t.verified} ({medicalRecord.declaredByName || t.guardianFallback} •{' '}
-                {medicalRecord.declaredAt
-                  ? new Date(medicalRecord.declaredAt).toLocaleDateString(dateLocale)
-                  : t.activeStatus}
-                )
-              </p>
+        <footer
+          className={`rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs shadow-xs print:shadow-none print:break-inside-avoid border ${
+            isConsentSigned
+              ? 'bg-white border-slate-200 print:border-slate-300'
+              : 'bg-amber-50 border-2 border-amber-400'
+          }`}
+        >
+          {isConsentSigned ? (
+            <div className="flex items-center gap-2.5 text-emerald-700">
+              <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-600" />
+              <div>
+                <p className="font-bold text-[#001558]">{t.consent}</p>
+                <p className="text-[11px] text-slate-600">
+                  {t.verified} ({medicalRecord.declaredByName || t.guardianFallback} •{' '}
+                  {medicalRecord.declaredAt
+                    ? new Date(medicalRecord.declaredAt).toLocaleDateString(dateLocale)
+                    : t.activeStatus}
+                  )
+                </p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="flex items-center gap-2.5 text-amber-900">
+              <AlertTriangle className="w-5 h-5 shrink-0 text-amber-600" />
+              <div>
+                <p className="font-black text-amber-950">{t.consentPendingTitle}</p>
+                <p className="text-[11px] text-amber-900">{t.consentPendingDesc}</p>
+              </div>
+            </div>
+          )}
 
           {qrDataUrl && (
             <div className="flex items-center gap-3 shrink-0">

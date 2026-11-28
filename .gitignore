@@ -39,3 +39,11 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local databases, PII datasets & diagnostic scripts
+*.db
+*.db-journal
+*.sqlite*
+/data/
+scripts/find_supabase_region.mjs
+scripts/test_db_connection.mjs

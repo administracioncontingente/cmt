@@ -28,7 +28,14 @@ export async function GET(
             patrolName: true,
             guardianName: true,
             guardianPhone: true,
-            guardianEmail: true,
+            guardianRelationship: true,
+            event: {
+              select: {
+                name: true,
+                shortName: true,
+                contactPhone: true,
+              },
+            },
           },
         },
       },
@@ -37,7 +44,13 @@ export async function GET(
     if (!medicalRecord) {
       return NextResponse.json(
         { error: 'Ficha médica no encontrada o código QR no válido.' },
-        { status: 404 }
+        {
+          status: 404,
+          headers: {
+            'Cache-Control': 'no-store, private',
+            'Referrer-Policy': 'no-referrer',
+          },
+        }
       );
     }
 
@@ -46,13 +59,30 @@ export async function GET(
       medicalRecord.qrAccessCode
     );
 
-    return NextResponse.json({
-      success: true,
-      participant: medicalRecord.participant,
-      medicalRecord,
-      qrEmergencyUrl,
-      qrDataUrl,
-    });
+    const {
+      participant: participantInfo,
+      lastUpdatedIp: _omittedIp,
+      declaredByRut: _omittedRut,
+      ...sanitizedMedicalRecord
+    } = medicalRecord;
+    void _omittedIp;
+    void _omittedRut;
+
+    return NextResponse.json(
+      {
+        success: true,
+        participant: participantInfo,
+        medicalRecord: sanitizedMedicalRecord,
+        qrEmergencyUrl,
+        qrDataUrl,
+      },
+      {
+        headers: {
+          'Cache-Control': 'no-store, private',
+          'Referrer-Policy': 'no-referrer',
+        },
+      }
+    );
   } catch (error: unknown) {
     return apiErrorResponse(error, 'Error al procesar consulta de emergencia');
   }

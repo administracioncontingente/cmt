@@ -2,9 +2,12 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
+  AlertTriangle,
   CalendarClock,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Copy,
   CreditCard,
   ExternalLink,
@@ -19,10 +22,12 @@ import {
   TrendingUp,
   Users,
   Wallet,
+  XCircle,
 } from 'lucide-react';
 import { AppShell, useAppShell } from '@/components/AppShell';
 import { ParticipantDetailModal } from '@/components/ParticipantDetailModal';
 import { DirectPaymentModal } from '@/components/DirectPaymentModal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatCurrency } from '@/lib/finance';
 import type {
@@ -71,6 +76,36 @@ const RECEIPT_OPTIONS = [
   { value: 'WITH', label: 'Con comprobante' },
   { value: 'WITHOUT', label: 'Sin comprobante' },
 ] as const;
+
+const VERIFICATION_OPTIONS = [
+  { value: 'ALL', label: 'Todos los estados' },
+  { value: 'PENDING_REVIEW', label: 'Pendientes de validación' },
+  { value: 'APPROVED', label: 'Aprobados' },
+  { value: 'REJECTED', label: 'Rechazados' },
+] as const;
+
+function getVerificationBadge(status?: string | null): {
+  label: string;
+  className: string;
+} {
+  const normalized = (status || 'APPROVED').toUpperCase();
+  if (normalized === 'PENDING_REVIEW') {
+    return {
+      label: 'Pendiente',
+      className: 'bg-amber-50 text-amber-900 border-amber-300',
+    };
+  }
+  if (normalized === 'REJECTED') {
+    return {
+      label: 'Rechazado',
+      className: 'bg-red-50 text-red-700 border-red-200',
+    };
+  }
+  return {
+    label: 'Aprobado',
+    className: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  };
+}
 
 function getSourceBadge(source?: string | null): {
   label: string;
@@ -190,8 +225,17 @@ function FinanzasWorkspace() {
   const [sourceFilter, setSourceFilter] = useState('ALL');
   const [methodFilter, setMethodFilter] = useState('ALL');
   const [receiptFilter, setReceiptFilter] = useState('ALL');
+  const [verificationFilter, setVerificationFilter] = useState('ALL');
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
+
+  // Verification actions
+  const [paymentToApprove, setPaymentToApprove] =
+    useState<PaymentLedgerItemDTO | null>(null);
+  const [paymentToReject, setPaymentToReject] =
+    useState<PaymentLedgerItemDTO | null>(null);
+  const [rejectionReason, setRejectionReason] = useState('');
+  const [verifyingPayment, setVerifyingPayment] = useState(false);
 
   // Plans state
   const [plans, setPlans] = useState<PaymentPlanDTO[]>([]);
@@ -228,6 +272,8 @@ function FinanzasWorkspace() {
         if (sourceFilter !== 'ALL') params.set('source', sourceFilter);
         if (methodFilter !== 'ALL') params.set('method', methodFilter);
         if (receiptFilter !== 'ALL') params.set('hasReceipt', receiptFilter);
+        if (verificationFilter !== 'ALL')
+          params.set('verificationStatus', verificationFilter);
         if (dateFrom) params.set('dateFrom', dateFrom);
         if (dateTo) params.set('dateTo', dateTo);
 
@@ -281,6 +327,7 @@ function FinanzasWorkspace() {
     sourceFilter,
     methodFilter,
     receiptFilter,
+    verificationFilter,
     dateFrom,
     dateTo,
     eventVersion,
@@ -345,6 +392,7 @@ function FinanzasWorkspace() {
     setSourceFilter('ALL');
     setMethodFilter('ALL');
     setReceiptFilter('ALL');
+    setVerificationFilter('ALL');
     setDateFrom('');
     setDateTo('');
     setPage(1);
@@ -354,6 +402,50 @@ function FinanzasWorkspace() {
     setReloadTick((t) => t + 1);
     void refreshStats();
   }, [refreshStats]);
+
+  const handleConfirmVerify = useCallback(
+    async (
+      paymentId: string,
+      action: 'APPROVE' | 'REJECT',
+      reason?: string
+    ) => {
+      try {
+        setVerifyingPayment(true);
+        const res = await fetch(`/api/payments/${paymentId}`, {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action,
+            ...(action === 'REJECT' ? { rejectionReason: reason } : {}),
+          }),
+        });
+        const resBody = (await res.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(
+            resBody.error || 'No se pudo actualizar el estado del comprobante'
+          );
+        }
+        toast.success(
+          action === 'APPROVE'
+            ? 'Comprobante aprobado y saldo actualizado'
+            : 'Comprobante rechazado y registrado en historial'
+        );
+        setPaymentToApprove(null);
+        setPaymentToReject(null);
+        setRejectionReason('');
+        handleReload();
+      } catch (err: unknown) {
+        toast.error(
+          err instanceof Error ? err.message : 'Error validando comprobante'
+        );
+      } finally {
+        setVerifyingPayment(false);
+      }
+    },
+    [handleReload, toast]
+  );
 
   const portalPath = activeEvent?.code
     ? `/pagos/${encodeURIComponent(activeEvent.code)}`
@@ -379,6 +471,7 @@ function FinanzasWorkspace() {
     sourceFilter !== 'ALL' ||
     methodFilter !== 'ALL' ||
     receiptFilter !== 'ALL' ||
+    verificationFilter !== 'ALL' ||
     Boolean(dateFrom) ||
     Boolean(dateTo);
 
@@ -491,6 +584,32 @@ function FinanzasWorkspace() {
       {/* TAB 1: LEDGER DE PAGOS */}
       {activeTab === 'ledger' && (
         <div className="space-y-5">
+          {(summary.pendingReviewCount ?? 0) > 0 && (
+            <div className="bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-3">
+                <Clock className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-sm font-extrabold text-[#001558]">
+                    {summary.pendingReviewCount} comprobante(s) enviado(s) desde portales web pendiente(s) de validación
+                  </p>
+                  <p className="text-xs text-slate-700">
+                    Por seguridad, estos montos ({formatCurrency(summary.pendingReviewAmount ?? 0, effectiveCurrency)}) no se acreditan al saldo hasta ser aprobados por Tesorería.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setVerificationFilter('PENDING_REVIEW');
+                  setPage(1);
+                }}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold shrink-0 cursor-pointer"
+              >
+                Revisar pendientes ({summary.pendingReviewCount})
+              </button>
+            </div>
+          )}
+
           {/* 4 KPI Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
@@ -568,7 +687,7 @@ function FinanzasWorkspace() {
 
           {/* Filter Bar */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs space-y-3">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
               {/* Search */}
               <div className="sm:col-span-2 relative">
                 <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
@@ -626,6 +745,23 @@ function FinanzasWorkspace() {
                 className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
               >
                 {RECEIPT_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+
+              {/* Verification Status */}
+              <select
+                aria-label="Filtrar por estado de validación"
+                value={verificationFilter}
+                onChange={(e) => {
+                  setVerificationFilter(e.target.value);
+                  setPage(1);
+                }}
+                className="bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 font-medium focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
+              >
+                {VERIFICATION_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value}>
                     {opt.label}
                   </option>
@@ -730,13 +866,20 @@ function FinanzasWorkspace() {
                         <th className="py-3 px-4">Método</th>
                         <th className="py-3 px-4">N° Operación / Fillout</th>
                         <th className="py-3 px-4">Origen</th>
+                        <th className="py-3 px-4">Estado</th>
                         <th className="py-3 px-4">Comprobante</th>
                         <th className="py-3 px-4">Notas / Registrado por</th>
+                        <th className="py-3 px-4 text-right">Validación</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 text-xs">
                       {payments.map((p) => {
                         const sourceBadge = getSourceBadge(p.source);
+                        const verificationBadge = getVerificationBadge(
+                          p.verificationStatus
+                        );
+                        const isPendingReview =
+                          p.verificationStatus === 'PENDING_REVIEW';
                         const isNegative = p.amount < 0;
                         const refText =
                           p.transactionReference || p.filloutSubmissionId;
@@ -744,7 +887,9 @@ function FinanzasWorkspace() {
                         return (
                           <tr
                             key={p.id}
-                            className="hover:bg-[#FFFBF0]/60 transition-colors align-top"
+                            className={`hover:bg-[#FFFBF0]/60 transition-colors align-top ${
+                              isPendingReview ? 'bg-amber-50/40' : ''
+                            }`}
                           >
                             <td className="py-3.5 px-4 whitespace-nowrap font-semibold text-slate-700">
                               {new Date(p.paymentDate).toLocaleDateString(
@@ -807,6 +952,14 @@ function FinanzasWorkspace() {
                             </td>
 
                             <td className="py-3.5 px-4 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[10px] font-bold ${verificationBadge.className}`}
+                              >
+                                {verificationBadge.label}
+                              </span>
+                            </td>
+
+                            <td className="py-3.5 px-4 whitespace-nowrap">
                               {p.receiptUrl ? (
                                 <a
                                   href={p.receiptUrl}
@@ -830,13 +983,52 @@ function FinanzasWorkspace() {
                                   {p.notes}
                                 </p>
                               )}
+                              {p.rejectionReason && (
+                                <p className="text-[11px] text-red-700 font-semibold mt-0.5">
+                                  Motivo rechazo: {p.rejectionReason}
+                                </p>
+                              )}
                               {p.registeredBy?.name && (
                                 <p className="text-[11px] text-slate-500 mt-0.5">
                                   Por: {p.registeredBy.name}
                                 </p>
                               )}
-                              {!p.notes && !p.registeredBy?.name && (
-                                <span className="text-slate-400">—</span>
+                              {!p.notes &&
+                                !p.rejectionReason &&
+                                !p.registeredBy?.name && (
+                                  <span className="text-slate-400">—</span>
+                                )}
+                            </td>
+
+                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                              {isPendingReview && permissions?.canManageFinance ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setPaymentToApprove(p)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                                    title="Aprobar comprobante y acreditar al saldo"
+                                  >
+                                    <CheckCircle2 className="w-3 h-3" />
+                                    Aprobar
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setRejectionReason('');
+                                      setPaymentToReject(p);
+                                    }}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-bold cursor-pointer"
+                                    title="Rechazar comprobante"
+                                  >
+                                    <XCircle className="w-3 h-3" />
+                                    Rechazar
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="text-[11px] text-slate-400">
+                                  —
+                                </span>
                               )}
                             </td>
                           </tr>
@@ -850,12 +1042,22 @@ function FinanzasWorkspace() {
                 <div className="md:hidden divide-y divide-slate-200">
                   {payments.map((p) => {
                     const sourceBadge = getSourceBadge(p.source);
+                    const verificationBadge = getVerificationBadge(
+                      p.verificationStatus
+                    );
+                    const isPendingReview =
+                      p.verificationStatus === 'PENDING_REVIEW';
                     const isNegative = p.amount < 0;
                     const refText =
                       p.transactionReference || p.filloutSubmissionId;
 
                     return (
-                      <div key={p.id} className="p-4 space-y-2.5">
+                      <div
+                        key={p.id}
+                        className={`p-4 space-y-2.5 ${
+                          isPendingReview ? 'bg-amber-50/40' : ''
+                        }`}
+                      >
                         <div className="flex items-start justify-between gap-2">
                           <button
                             type="button"
@@ -898,6 +1100,11 @@ function FinanzasWorkspace() {
                           >
                             {sourceBadge.label}
                           </span>
+                          <span
+                            className={`px-2 py-0.5 rounded border font-bold ${verificationBadge.className}`}
+                          >
+                            {verificationBadge.label}
+                          </span>
                           {refText && (
                             <span
                               title={refText}
@@ -919,17 +1126,43 @@ function FinanzasWorkspace() {
                           </div>
                         )}
 
-                        {p.receiptUrl && (
-                          <div className="pt-1">
-                            <a
-                              href={p.receiptUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 text-xs font-bold"
-                            >
-                              <span>Ver Comprobante</span>
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
+                        {(p.receiptUrl ||
+                          (isPendingReview && permissions?.canManageFinance)) && (
+                          <div className="pt-1 flex flex-wrap items-center gap-2">
+                            {p.receiptUrl && (
+                              <a
+                                href={p.receiptUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 text-xs font-bold"
+                              >
+                                <span>Ver Comprobante</span>
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                            {isPendingReview && permissions?.canManageFinance && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => setPaymentToApprove(p)}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+                                >
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  Aprobar
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setRejectionReason('');
+                                    setPaymentToReject(p);
+                                  }}
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 text-xs font-bold cursor-pointer"
+                                >
+                                  <XCircle className="w-3.5 h-3.5" />
+                                  Rechazar
+                                </button>
+                              </>
+                            )}
                           </div>
                         )}
                       </div>
@@ -1124,6 +1357,105 @@ function FinanzasWorkspace() {
         onClose={() => setShowDirectPaymentModal(false)}
         onSuccess={handleReload}
       />
+
+      {/* Approve Payment Confirm Dialog */}
+      <ConfirmDialog
+        isOpen={paymentToApprove !== null}
+        title="Aprobar comprobante de pago"
+        description={
+          paymentToApprove
+            ? `¿Confirmas aprobar el abono de ${formatCurrency(paymentToApprove.amount, effectiveCurrency)} para ${paymentToApprove.participant.firstName} ${paymentToApprove.participant.lastName}? Esto acreditará el monto al saldo del participante.`
+            : ''
+        }
+        confirmLabel="Sí, aprobar abono"
+        cancelLabel="Cancelar"
+        variant="primary"
+        loading={verifyingPayment}
+        onCancel={() => {
+          if (!verifyingPayment) setPaymentToApprove(null);
+        }}
+        onConfirm={() => {
+          if (paymentToApprove) {
+            void handleConfirmVerify(paymentToApprove.id, 'APPROVE');
+          }
+        }}
+      />
+
+      {/* Reject Payment Reason Modal */}
+      {paymentToReject && (
+        <div
+          className="fixed inset-0 z-50 bg-[#001558]/50 backdrop-blur-xs flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Rechazar comprobante de pago"
+        >
+          <div className="bg-white border border-slate-200 border-t-4 border-t-red-600 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base font-extrabold text-[#001558]">
+                  Rechazar comprobante de pago
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">
+                  {paymentToReject.participant.firstName}{' '}
+                  {paymentToReject.participant.lastName} •{' '}
+                  {formatCurrency(paymentToReject.amount, effectiveCurrency)}
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="finanzas-rejection-reason"
+                className="block text-xs font-bold text-slate-700"
+              >
+                Motivo del rechazo <span className="text-red-600">*</span>
+              </label>
+              <textarea
+                id="finanzas-rejection-reason"
+                rows={3}
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                placeholder="Ej: Comprobante ilegible, transferencia duplicada o monto no coincide con cartola bancaria..."
+                className="w-full border border-slate-300 rounded-xl px-3 py-2 text-xs text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+              <button
+                type="button"
+                disabled={verifyingPayment}
+                onClick={() => {
+                  setPaymentToReject(null);
+                  setRejectionReason('');
+                }}
+                className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                disabled={verifyingPayment || !rejectionReason.trim()}
+                onClick={() =>
+                  void handleConfirmVerify(
+                    paymentToReject.id,
+                    'REJECT',
+                    rejectionReason.trim()
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold disabled:opacity-50 cursor-pointer"
+              >
+                {verifyingPayment && (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                )}
+                Confirmar rechazo
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

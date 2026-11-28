@@ -739,12 +739,12 @@ export default function PagosPortalPage() {
                   <span className="text-[11px] font-black uppercase tracking-wider text-emerald-700">
                     {receiptResult.mode === 'GROUP_EXCEL'
                       ? 'Nómina Grupal Derivada a Tesorería'
-                      : 'Comprobante Acreditado en Sistema'}
+                      : 'Comprobante Recibido — Pendiente de Validación por Tesorería'}
                   </span>
                   <h1 className="text-xl sm:text-2xl font-black text-[#001558]">
                     {receiptResult.mode === 'GROUP_EXCEL'
                       ? `Caso CRM ${receiptResult.ticketNumber}`
-                      : `¡${receiptResult.createdCount} pago(s) registrado(s)!`}
+                      : `¡${receiptResult.createdCount} comprobante(s) en revisión!`}
                   </h1>
                   <p className="text-xs text-slate-600 mt-0.5">
                     {receiptResult.eventName} • Comprobante N°{' '}

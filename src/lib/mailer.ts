@@ -38,6 +38,10 @@ function logMagicLinkToConsole(params: {
   accessUrl: string;
   expiresMinutes: number;
 }): void {
+  if (process.env.NODE_ENV === 'production') {
+    console.warn('[AGSCH Mailer] No se pudo entregar magic link por proveedor externo.');
+    return;
+  }
   const logMessage = `
 ======================================================
 📧 [AGSCH] ENLACE MÁGICO - PORTAL DEL PARTICIPANTE
@@ -189,6 +193,7 @@ export async function sendMagicLinkEmail(
         html,
         text,
       }),
+      signal: AbortSignal.timeout(8000),
     });
 
     if (res.ok) {
@@ -211,5 +216,125 @@ export async function sendMagicLinkEmail(
     accessUrl: params.accessUrl.trim(),
     expiresMinutes,
   });
+  return { delivered: false, provider: 'console' };
+}
+
+/**
+ * Sends a 6-digit medical OTP verification email via Google Workspace or Resend.
+ * Never prints plaintext OTP codes when running in production.
+ */
+export async function sendMedicalOtpEmail(params: {
+  toEmail: string;
+  code: string;
+  eventId?: string | null;
+  eventName?: string;
+}): Promise<{ delivered: boolean; provider: 'google' | 'resend' | 'console' }> {
+  const cleanEventName =
+    (params.eventName || 'AGSCH Eventos').replace(/[\r\n]+/g, ' ').trim() || 'AGSCH Eventos';
+  const safeCode = escapeHtml(params.code.trim());
+  const safeEvent = escapeHtml(cleanEventName);
+  const subject = `Código de verificación Ficha Médica (${params.code.trim()}) • ${cleanEventName}`;
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml(subject)}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#F5F6F8;font-family:'Nunito Sans',Arial,Helvetica,sans-serif;color:#1E293B;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F5F6F8;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:520px;background-color:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E2E8F0;">
+            <tr>
+              <td style="background-color:#001558;padding:20px 28px;border-bottom:4px solid #FEB135;">
+                <p style="margin:0;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#FEB135;font-weight:700;">
+                  Asociación de Guías y Scouts de Chile
+                </p>
+                <h1 style="margin:6px 0 0 0;font-size:18px;line-height:1.3;color:#FFFFFF;font-weight:700;">
+                  Verificación Ficha Médica • ${safeEvent}
+                </h1>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px;">
+                <p style="margin:0 0 16px 0;font-size:15px;line-height:1.5;color:#334155;">
+                  Usa el siguiente código de validación para acceder y firmar la <strong>Ficha Médica Oficial</strong>:
+                </p>
+                <div style="margin:0 0 20px 0;padding:16px;text-align:center;background-color:#FFFBF0;border:2px solid #FEB135;border-radius:10px;">
+                  <span style="font-family:monospace;font-size:28px;font-weight:900;letter-spacing:0.25em;color:#001558;">
+                    ${safeCode}
+                  </span>
+                </div>
+                <p style="margin:0;font-size:13px;line-height:1.5;color:#64748B;">
+                  Este código es válido por <strong>15 minutos</strong> y tiene un máximo de 5 intentos. Si no solicitaste esta verificación, ignora este mensaje.
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  const text = [
+    `AGSCH — Verificación Ficha Médica (${cleanEventName})`,
+    '',
+    `Tu código de verificación es: ${params.code.trim()}`,
+    'Válido por 15 minutos (máximo 5 intentos).',
+  ].join('\n');
+
+  const googleResult = await sendEmailViaGoogleWorkspace({
+    eventId: params.eventId,
+    toEmail: params.toEmail,
+    subject,
+    html,
+    text,
+  });
+  if (googleResult.delivered) {
+    return { delivered: true, provider: 'google' };
+  }
+
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (apiKey) {
+    const from = process.env.MAIL_FROM?.trim() || 'AGSCH Eventos <onboarding@resend.dev>';
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from,
+          to: [params.toEmail],
+          subject,
+          html,
+          text,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        return { delivered: true, provider: 'resend' };
+      }
+      const errorBody = await res.text().catch(() => '');
+      console.error(
+        `[AGSCH Mailer] Error enviando OTP médico con Resend (HTTP ${res.status}): ${errorBody.slice(0, 200)}`
+      );
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Error de red desconocido';
+      console.error(`[AGSCH Mailer] Excepción enviando OTP médico con Resend: ${message}`);
+    }
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(
+      `\n[AGSCH DEV] OTP Médico para ${params.toEmail}: ${params.code}\n`
+    );
+  } else {
+    console.warn('[AGSCH Mailer] No se pudo entregar código OTP médico.');
+  }
   return { delivered: false, provider: 'console' };
 }

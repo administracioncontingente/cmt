@@ -692,12 +692,12 @@ function PortalPaymentSection({
               <span className="text-[11px] font-black uppercase tracking-wider text-emerald-700">
                 {isExcel
                   ? 'Nómina Grupal Derivada a Tesorería'
-                  : 'Comprobante Acreditado en tu Cuenta'}
+                  : 'Comprobante Recibido — Pendiente de Validación por Tesorería'}
               </span>
               <h2 className="text-xl sm:text-2xl font-black text-[#001558]">
                 {isExcel
                   ? `Caso CRM ${receiptResult.ticketNumber || ''}`
-                  : `¡${receiptResult.createdCount || 1} abono(s) registrado(s)!`}
+                  : `¡${receiptResult.createdCount || 1} comprobante(s) enviado(s) a revisión!`}
               </h2>
               <p className="text-xs text-slate-600 mt-0.5">
                 {event?.name || 'Evento AGSCH'} • Comprobante N°{' '}
@@ -2885,6 +2885,24 @@ export default function PortalParticipantePage() {
                   {participant.payments.map((p: PaymentDTO) => {
                     const isNegative = p.amount < 0;
                     const sourceMeta = getPaymentSourceMeta(p.source);
+                    const vStatus = (p.verificationStatus || 'APPROVED').toUpperCase();
+                    const statusBadge =
+                      vStatus === 'PENDING_REVIEW'
+                        ? {
+                            label: 'En revisión',
+                            className:
+                              'bg-amber-50 text-amber-900 border-amber-300',
+                          }
+                        : vStatus === 'REJECTED'
+                          ? {
+                              label: 'Rechazado',
+                              className: 'bg-red-50 text-red-700 border-red-200',
+                            }
+                          : {
+                              label: 'Aprobado',
+                              className:
+                                'bg-emerald-50 text-emerald-800 border-emerald-200',
+                            };
                     return (
                       <div
                         key={p.id}
@@ -2894,12 +2912,21 @@ export default function PortalParticipantePage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <span
                               className={`font-mono font-black text-base ${
-                                isNegative ? 'text-red-700' : 'text-[#001558]'
+                                vStatus === 'REJECTED'
+                                  ? 'text-slate-400 line-through'
+                                  : isNegative
+                                    ? 'text-red-700'
+                                    : 'text-[#001558]'
                               }`}
                             >
                               {isNegative
                                 ? formatCurrency(p.amount, currency)
                                 : `+${formatCurrency(p.amount, currency)}`}
+                            </span>
+                            <span
+                              className={`text-[10px] px-2 py-0.5 rounded font-bold border ${statusBadge.className}`}
+                            >
+                              {statusBadge.label}
                             </span>
                             <span className="text-[10px] px-2 py-0.5 rounded bg-white text-[#001558] font-bold border border-[#001558]/20">
                               {p.paymentMethod}
@@ -2919,6 +2946,16 @@ export default function PortalParticipantePage() {
                             <span>{formatSafeDate(p.paymentDate, 'short')}</span>
                             {p.notes && <span>• {p.notes}</span>}
                           </div>
+                          {vStatus === 'PENDING_REVIEW' && (
+                            <p className="text-[11px] text-amber-800 font-semibold">
+                              Pendiente de validación por Tesorería (se descontará de tu saldo al aprobarse).
+                            </p>
+                          )}
+                          {vStatus === 'REJECTED' && p.rejectionReason && (
+                            <p className="text-[11px] text-red-700 font-semibold">
+                              Motivo: {p.rejectionReason}
+                            </p>
+                          )}
                         </div>
 
                         {p.receiptUrl && (

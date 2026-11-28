@@ -97,7 +97,6 @@ export default function FichaMedicaPage() {
   const [otpCode, setOtpCode] = useState('');
   const [verifyingOtp, setVerifyingOtp] = useState(false);
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
-  const [participantId, setParticipantId] = useState('');
   const [participantName, setParticipantName] = useState('');
   const [maskedEmail, setMaskedEmail] = useState('');
   const [debugOtp, setDebugOtp] = useState<string | null>(null);
@@ -115,7 +114,7 @@ export default function FichaMedicaPage() {
   const [saveSuccessMsg, setSaveSuccessMsg] = useState<string | null>(null);
 
   // Campos del formulario médico (en español)
-  const [bloodType, setBloodType] = useState('O+');
+  const [bloodType, setBloodType] = useState('');
   const [heightCm, setHeightCm] = useState('');
   const [weightKg, setWeightKg] = useState('');
 
@@ -141,7 +140,7 @@ export default function FichaMedicaPage() {
 
   const [dietaryRestrictionsES, setDietaryRestrictionsES] = useState('');
 
-  const [tetanusLastDoseYear, setTetanusLastDoseYear] = useState('2024');
+  const [tetanusLastDoseYear, setTetanusLastDoseYear] = useState('');
   const [vaccinationRecordsES, setVaccinationRecordsES] = useState('');
 
   const [pastSurgeriesInjuriesES, setPastSurgeriesInjuriesES] = useState('');
@@ -186,7 +185,6 @@ export default function FichaMedicaPage() {
       }
 
       setChallengeToken(data.challengeToken || null);
-      setParticipantId(data.participantId);
       setParticipantName(data.participantName);
       setMaskedEmail(data.maskedEmail);
       setDebugOtp(data.debugCode || null);
@@ -216,15 +214,16 @@ export default function FichaMedicaPage() {
       return;
     }
 
+    if (!challengeToken) {
+      const msg = 'La sesión de verificación expiró. Solicita un nuevo código.';
+      setOtpError(msg);
+      toast.error(msg, 'Verificación requerida');
+      return;
+    }
+
     try {
       setVerifyingOtp(true);
-      const payload = challengeToken
-        ? { challengeToken, code: otpCode.trim() }
-        : {
-            participantId,
-            email: emailInput || maskedEmail,
-            code: otpCode.trim(),
-          };
+      const payload = { challengeToken, code: otpCode.trim() };
 
       const res = await fetch('/api/medical/verify-otp', {
         method: 'POST',
@@ -247,22 +246,22 @@ export default function FichaMedicaPage() {
       const m: Partial<MedicalRecordDTO> = data.medicalRecord || {};
       const p: Partial<ParticipantDTO> = data.participant || {};
 
-      setBloodType(m.bloodType || 'O+');
+      setBloodType(m.bloodType || '');
       setHeightCm(m.heightCm ? String(m.heightCm) : '');
       setWeightKg(m.weightKg ? String(m.weightKg) : '');
 
       setEmergencyContactName(m.emergencyContactName || p.guardianName || '');
       setEmergencyContactPhone(m.emergencyContactPhone || p.guardianPhone || '');
       setEmergencyContactEmail(m.emergencyContactEmail || p.guardianEmail || '');
-      setEmergencyContactRelation(m.emergencyContactRelation || p.guardianRelationship || 'Padre/Madre');
+      setEmergencyContactRelation(m.emergencyContactRelation || p.guardianRelationship || '');
 
-      setInsuranceCompany(m.insuranceCompany || 'Seguro de Asistencia en Viaje / Evento');
+      setInsuranceCompany(m.insuranceCompany || '');
       setInsurancePolicyNumber(m.insurancePolicyNumber || '');
-      setInsuranceEmergencyPhone(m.insuranceEmergencyPhone || '+56 2 2999 0000');
+      setInsuranceEmergencyPhone(m.insuranceEmergencyPhone || '');
 
       setHasSevereAllergies(Boolean(m.hasSevereAllergies));
       setCarriesEpiPen(Boolean(m.carriesEpiPen));
-      setAllergiesES(m.allergiesES || p.medicalNotes || '');
+      setAllergiesES(m.allergiesES || '');
 
       setHasChronicConditions(Boolean(m.hasChronicConditions));
       setChronicConditionsES(m.chronicConditionsES || '');
@@ -273,18 +272,14 @@ export default function FichaMedicaPage() {
 
       setDietaryRestrictionsES(m.dietaryRestrictionsES || p.dietaryRestrictions || '');
 
-      setTetanusLastDoseYear(m.tetanusLastDoseYear || '2024');
-      setVaccinationRecordsES(
-        m.vaccinationRecordsES || 'Vacunación completa según calendario nacional. Antitetánica al día.'
-      );
+      setTetanusLastDoseYear(m.tetanusLastDoseYear || '');
+      setVaccinationRecordsES(m.vaccinationRecordsES || '');
 
       setPastSurgeriesInjuriesES(m.pastSurgeriesInjuriesES || '');
       setDevicesImplantsES(m.devicesImplantsES || '');
-      setPhysicalLimitationsES(
-        m.physicalLimitationsES || 'Sabe nadar. Capacidad física óptima para actividades de campismo.'
-      );
+      setPhysicalLimitationsES(m.physicalLimitationsES || '');
 
-      setEmergencyTreatmentConsent(m.emergencyTreatmentConsent ?? true);
+      setEmergencyTreatmentConsent(Boolean(m.emergencyTreatmentConsent));
       setDeclaredByName(m.declaredByName || p.guardianName || '');
       setDeclaredByRut(m.declaredByRut || '');
       setDeclaredByRole(m.declaredByRole || 'APODERADO');
@@ -309,6 +304,15 @@ export default function FichaMedicaPage() {
     if (!participant) return;
     setSaveSuccessMsg(null);
     setOtpError(null);
+
+    if (!bloodType) {
+      const msg =
+        'Debes seleccionar el grupo sanguíneo del participante (o "Desconocido / No informado").';
+      setOtpError(msg);
+      toast.error(msg, 'Grupo sanguíneo requerido');
+      scrollToErrorAlert();
+      return;
+    }
 
     if (!emergencyTreatmentConsent) {
       const msg =
@@ -722,14 +726,17 @@ export default function FichaMedicaPage() {
                     <span className="text-slate-400 text-[10px] block uppercase font-bold">Estado Ficha</span>
                     <span
                       className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold border ${
-                        medicalRecord?.completionStatus === 'COMPLETED'
+                        medicalRecord?.completionStatus === 'COMPLETED' ||
+                        medicalRecord?.completionStatus === 'VERIFIED'
                           ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                           : 'bg-amber-50 text-amber-800 border-amber-200'
                       }`}
                     >
-                      {medicalRecord?.completionStatus === 'COMPLETED'
-                        ? 'Completada y Traducida'
-                        : 'Pendiente de Completar'}
+                      {medicalRecord?.completionStatus === 'VERIFIED'
+                        ? 'Verificada por Equipo Médico'
+                        : medicalRecord?.completionStatus === 'COMPLETED'
+                          ? 'Completada y Traducida'
+                          : 'Pendiente de Completar'}
                     </span>
                   </div>
                 </div>
@@ -956,6 +963,7 @@ export default function FichaMedicaPage() {
                         onChange={(e) => setBloodType(e.target.value)}
                         className={`${inputClassName} font-bold`}
                       >
+                        <option value="">Seleccionar grupo sanguíneo...</option>
                         <option value="O+">O Rh+ (O Positivo)</option>
                         <option value="O-">O Rh- (O Negativo)</option>
                         <option value="A+">A Rh+ (A Positivo)</option>

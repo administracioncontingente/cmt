@@ -138,6 +138,7 @@ export async function GET(req: NextRequest) {
               amount: true,
               paymentDate: true,
               paymentMethod: true,
+              verificationStatus: true,
             },
           },
           medicalRecord: { select: { completionStatus: true } },
@@ -477,6 +478,19 @@ export async function POST(req: NextRequest) {
     }
 
     // Batch send
+    if (campaignId) {
+      const campaign = await prisma.bulkEmailCampaign.findUnique({
+        where: { id: campaignId },
+        select: { id: true, eventId: true },
+      });
+      if (!campaign || campaign.eventId !== eventId) {
+        return NextResponse.json(
+          { error: 'La campaña indicada no existe o no pertenece al evento activo.' },
+          { status: 403 }
+        );
+      }
+    }
+
     const rawIds = Array.isArray(body.participantIds) ? body.participantIds : [];
     const participantIds = rawIds
       .filter((id): id is string => typeof id === 'string' && id.trim().length > 0)

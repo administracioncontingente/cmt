@@ -4,6 +4,14 @@ import bcrypt from 'bcryptjs';
 const prisma = new PrismaClient();
 
 async function main() {
+  if (process.env.NODE_ENV === 'production' && process.env.ALLOW_PROD_SEED !== 'true') {
+    throw new Error('Ejecución bloqueada en producción. Define ALLOW_PROD_SEED=true explícitamente si corresponde.');
+  }
+  const seedPassword = process.env.SEED_ADMIN_PASSWORD?.trim();
+  if (!seedPassword || seedPassword.length < 12) {
+    throw new Error('Define SEED_ADMIN_PASSWORD (mínimo 12 caracteres) en el entorno antes de ejecutar este script.');
+  }
+
   console.log('🌐 Inicializando Sistema Multi-Evento AGSCH...');
 
   // 1. Crear Evento Oficial 1: WSJ Polonia 2027 (Principal)
@@ -132,7 +140,7 @@ async function main() {
   console.log(`✓ ${updatedParticipants.count} participantes vinculados a WSJ-2027`);
 
   // 5. Configurar Super Administradores y Miembros de Equipo por Evento
-  const passwordHash = await bcrypt.hash('admin123', 10);
+  const passwordHash = await bcrypt.hash(seedPassword, 12);
 
   // A. Super Administrador Global
   const adminGlobal = await prisma.user.upsert({
