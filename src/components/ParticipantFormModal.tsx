@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useId, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { X, UserPlus, Save, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { formatRut, cleanRut, validateRut } from '@/lib/rut';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import type { EventSummary, ParticipantDTO } from '@/types/domain';
 
 export interface ParticipantFormModalProps {
@@ -24,6 +25,7 @@ export function ParticipantFormModal({
 }: ParticipantFormModalProps) {
   const { toast } = useToast();
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
   const isEditing = !!initialData;
 
   const [rut, setRut] = useState(initialData?.rut || '');
@@ -41,9 +43,14 @@ export function ParticipantFormModal({
       : ''
   );
   const [gender, setGender] = useState(initialData?.gender || 'Masculino');
-  const [contingentRole, setContingentRole] = useState(
-    initialData?.contingentRole || 'Participante'
-  );
+  const rawRole = initialData?.contingentRole?.trim() || 'Participante';
+  const normalizedInitialRole =
+    rawRole.toUpperCase() === 'DIRIGENTE' || rawRole.toUpperCase() === 'EDUCADOR'
+      ? 'RESPONSABLE'
+      : rawRole.toUpperCase() === 'JOVEN' || rawRole.toUpperCase() === 'PARTICIPANTE'
+        ? 'Participante'
+        : rawRole;
+  const [contingentRole, setContingentRole] = useState(normalizedInitialRole);
   const [status, setStatus] = useState(initialData?.status || 'CONFIRMADO');
   const [targetFeeUSD, setTargetFeeUSD] = useState(
     initialData?.targetFeeUSD !== null && initialData?.targetFeeUSD !== undefined
@@ -83,18 +90,12 @@ export function ParticipantFormModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !loading) {
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [loading, onClose]);
+  useDialogA11y({
+    isOpen: true,
+    onClose,
+    containerRef: dialogRef,
+    disabled: loading,
+  });
 
   const cleanedRut = cleanRut(rut);
   const shouldShowRutFeedback =
@@ -129,12 +130,13 @@ export function ParticipantFormModal({
     const trimmedTargetFee = targetFeeUSD.trim();
     const parsedTargetFee =
       trimmedTargetFee === '' ? null : parseFloat(trimmedTargetFee);
+    const eventCurrency = activeEvent?.currency || 'USD';
     if (
       parsedTargetFee !== null &&
       (Number.isNaN(parsedTargetFee) || parsedTargetFee < 0)
     ) {
       setError(
-        'La Cuota Objetivo Personalizada (USD) debe ser un monto válido mayor o igual a 0'
+        `La Cuota Objetivo Personalizada (${eventCurrency}) debe ser un monto válido mayor o igual a 0`
       );
       return;
     }
@@ -213,10 +215,11 @@ export function ParticipantFormModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
         <div className="px-6 py-4 bg-[#001558] text-white border-b-4 border-b-[#FEB135] flex items-center justify-between">
@@ -269,10 +272,14 @@ export function ParticipantFormModal({
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-rut"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   RUT Chileno*
                 </label>
                 <input
+                  id="pf-rut"
                   type="text"
                   required
                   value={rut}
@@ -310,10 +317,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-first-name"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Nombres*
                 </label>
                 <input
+                  id="pf-first-name"
                   type="text"
                   required
                   value={firstName}
@@ -324,10 +335,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-last-name"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Primer Apellido*
                 </label>
                 <input
+                  id="pf-last-name"
                   type="text"
                   required
                   value={lastName}
@@ -338,10 +353,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-second-last-name"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Segundo Apellido
                 </label>
                 <input
+                  id="pf-second-last-name"
                   type="text"
                   value={secondLastName}
                   onChange={(e) => setSecondLastName(e.target.value)}
@@ -351,10 +370,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-email"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Correo Electrónico*
                 </label>
                 <input
+                  id="pf-email"
                   type="email"
                   required
                   value={email}
@@ -365,10 +388,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-phone"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Teléfono / WhatsApp
                 </label>
                 <input
+                  id="pf-phone"
                   type="text"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
@@ -378,10 +405,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-birth-date"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Fecha de Nacimiento
                 </label>
                 <input
+                  id="pf-birth-date"
                   type="date"
                   value={birthDate}
                   onChange={(e) => setBirthDate(e.target.value)}
@@ -390,10 +421,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-gender"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Género
                 </label>
                 <select
+                  id="pf-gender"
                   value={gender}
                   onChange={(e) => setGender(e.target.value)}
                   className={INPUT_CLASS}
@@ -405,10 +440,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-contingent-role"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Rol en Contingente*
                 </label>
                 <select
+                  id="pf-contingent-role"
                   value={contingentRole}
                   onChange={(e) => setContingentRole(e.target.value)}
                   className="w-full px-3 py-2 bg-[#FFFBF0] border border-[#FEB135] rounded-lg text-[#001558] font-bold focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
@@ -424,10 +463,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-status"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Estado de Inscripción*
                 </label>
                 <select
+                  id="pf-status"
                   value={status}
                   onChange={(e) => setStatus(e.target.value)}
                   className={INPUT_CLASS}
@@ -439,12 +482,16 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
-                  Cuota Objetivo Personalizada (USD)
+                <label
+                  htmlFor="pf-custom-fee"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Cuota Objetivo Personalizada ({activeEvent?.currency || 'USD'})
                 </label>
                 <input
+                  id="pf-custom-fee"
                   type="number"
-                  step="0.01"
+                  step={activeEvent?.currency === 'CLP' ? '1' : '0.01'}
                   min="0"
                   value={targetFeeUSD}
                   onChange={(e) => setTargetFeeUSD(e.target.value)}
@@ -470,10 +517,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-uniform-size"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Talla Indumentaria / Kit
                 </label>
                 <input
+                  id="pf-uniform-size"
                   type="text"
                   value={uniformSize}
                   onChange={(e) => setUniformSize(e.target.value)}
@@ -483,10 +534,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-address"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Dirección
                 </label>
                 <input
+                  id="pf-address"
                   type="text"
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
@@ -496,10 +551,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-commune"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Comuna
                 </label>
                 <input
+                  id="pf-commune"
                   type="text"
                   value={commune}
                   onChange={(e) => setCommune(e.target.value)}
@@ -509,10 +568,14 @@ export function ParticipantFormModal({
               </div>
 
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-city"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Ciudad
                 </label>
                 <input
+                  id="pf-city"
                   type="text"
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
@@ -530,10 +593,14 @@ export function ParticipantFormModal({
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-scout-zone"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Zona Scout
                 </label>
                 <input
+                  id="pf-scout-zone"
                   type="text"
                   value={scoutZone}
                   onChange={(e) => setScoutZone(e.target.value)}
@@ -542,10 +609,14 @@ export function ParticipantFormModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-scout-district"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Distrito Scout
                 </label>
                 <input
+                  id="pf-scout-district"
                   type="text"
                   value={scoutDistrict}
                   onChange={(e) => setScoutDistrict(e.target.value)}
@@ -554,10 +625,14 @@ export function ParticipantFormModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-scout-group"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Grupo Guía y Scout
                 </label>
                 <input
+                  id="pf-scout-group"
                   type="text"
                   value={scoutGroup}
                   onChange={(e) => setScoutGroup(e.target.value)}
@@ -566,10 +641,14 @@ export function ParticipantFormModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-unit-name"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Unidad de Contingente
                 </label>
                 <input
+                  id="pf-unit-name"
                   type="text"
                   value={unitName}
                   onChange={(e) => setUnitName(e.target.value)}
@@ -578,10 +657,14 @@ export function ParticipantFormModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-patrol-name"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Patrulla / Equipo
                 </label>
                 <input
+                  id="pf-patrol-name"
                   type="text"
                   value={patrolName}
                   onChange={(e) => setPatrolName(e.target.value)}
@@ -599,10 +682,14 @@ export function ParticipantFormModal({
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-guardian-name"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Nombre Apoderado
                 </label>
                 <input
+                  id="pf-guardian-name"
                   type="text"
                   value={guardianName}
                   onChange={(e) => setGuardianName(e.target.value)}
@@ -611,10 +698,14 @@ export function ParticipantFormModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-guardian-phone"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Teléfono Apoderado
                 </label>
                 <input
+                  id="pf-guardian-phone"
                   type="text"
                   value={guardianPhone}
                   onChange={(e) => setGuardianPhone(e.target.value)}
@@ -623,10 +714,14 @@ export function ParticipantFormModal({
                 />
               </div>
               <div>
-                <label className="block text-slate-700 mb-1 font-semibold">
+                <label
+                  htmlFor="pf-guardian-email"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
                   Correo Apoderado
                 </label>
                 <input
+                  id="pf-guardian-email"
                   type="email"
                   value={guardianEmail}
                   onChange={(e) => setGuardianEmail(e.target.value)}

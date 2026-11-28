@@ -3,10 +3,13 @@
 @theme {
   --color-agsch-blue-deep: #000c33;
   --color-agsch-blue-primary: #001558;
+  --color-agsch-blue-hover: #0b2370;
   --color-agsch-blue-surface: #031c6a;
+  --color-agsch-blue-tint: #EEF2FF;
   --color-agsch-yellow-primary: #FEB135;
   --color-agsch-yellow-hover: #e59c22;
   --color-agsch-yellow-light: #FFFBF0;
+  --color-agsch-yellow-tint: #FFF8E1;
   --color-agsch-bg-light: #F5F6F8;
   --font-sans: var(--font-nunito-sans), 'Nunito Sans', system-ui, -apple-system, sans-serif;
 }
@@ -46,6 +49,13 @@ select:focus-visible,
 textarea:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid #001558;
+  outline-offset: 2px;
+}
+
+/* High-contrast gold focus ring inside navy institutional surfaces */
+[class*="bg-[#001558]"] :focus-visible,
+[class*="bg-[#001558]"]:focus-visible {
+  outline: 2px solid #FEB135;
   outline-offset: 2px;
 }
 

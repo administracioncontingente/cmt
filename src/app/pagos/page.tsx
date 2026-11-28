@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatCurrency } from '@/lib/finance';
+import { prepareReceiptFileForUpload } from '@/lib/imageCompression';
 import { cleanRut, formatRut, validateRut } from '@/lib/rut';
 import type { PublicEventDTO, PublicParticipantLookupDTO } from '@/types/domain';
 
@@ -56,11 +57,10 @@ interface SubmissionReceipt {
 }
 
 const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
-const ALLOWED_RECEIPT_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];
 const ALLOWED_DETAIL_EXTENSIONS = ['.xlsx', '.xls', '.csv', '.txt', '.pdf'];
 
 const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all';
+  'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all';
 
 function hasAllowedExtension(fileName: string, allowedExts: string[]): boolean {
   const lower = fileName.toLowerCase();
@@ -111,6 +111,9 @@ export default function PagosPortalPage() {
 
   // Receipt file / URL
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+  const [compressingReceipt, setCompressingReceipt] = useState(false);
+  const receiptInputRef = useRef<HTMLInputElement | null>(null);
   const [receiptDragging, setReceiptDragging] = useState(false);
   const [showReceiptUrlInput, setShowReceiptUrlInput] = useState(false);
   const [receiptUrl, setReceiptUrl] = useState('');
@@ -308,23 +311,56 @@ export default function PagosPortalPage() {
     );
   };
 
+  useEffect(() => {
+    return () => {
+      if (receiptPreviewUrl) {
+        URL.revokeObjectURL(receiptPreviewUrl);
+      }
+    };
+  }, [receiptPreviewUrl]);
+
   // File handlers
-  const handlePickReceiptFile = (file: File) => {
-    if (!hasAllowedExtension(file.name, ALLOWED_RECEIPT_EXTENSIONS)) {
+  const handlePickReceiptFile = async (file: File) => {
+    try {
+      setCompressingReceipt(true);
+      const prepared = await prepareReceiptFileForUpload(file);
+      if (receiptPreviewUrl) {
+        URL.revokeObjectURL(receiptPreviewUrl);
+      }
+      const nextPreview = prepared.file.type.startsWith('image/')
+        ? URL.createObjectURL(prepared.file)
+        : null;
+      setReceiptPreviewUrl(nextPreview);
+      setReceiptFile(prepared.file);
+      if (prepared.compressed) {
+        toast.info(
+          `Imagen optimizada a ${Math.max(1, Math.round(prepared.file.size / 1024))} KB para subir sin fallos.`
+        );
+      }
+    } catch (err: unknown) {
       toast.error(
-        'Formato no compatible. Sube una imagen (JPG, PNG, WebP) o PDF.',
+        err instanceof Error
+          ? err.message
+          : 'No se pudo procesar el comprobante seleccionado.',
         'Archivo no válido'
       );
-      return;
+      if (receiptInputRef.current) {
+        receiptInputRef.current.value = '';
+      }
+    } finally {
+      setCompressingReceipt(false);
     }
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      toast.error(
-        'El comprobante supera el tamaño máximo de 4 MB.',
-        'Archivo muy pesado'
-      );
-      return;
+  };
+
+  const handleClearReceiptFile = () => {
+    if (receiptPreviewUrl) {
+      URL.revokeObjectURL(receiptPreviewUrl);
     }
-    setReceiptFile(file);
+    setReceiptPreviewUrl(null);
+    setReceiptFile(null);
+    if (receiptInputRef.current) {
+      receiptInputRef.current.value = '';
+    }
   };
 
   const handlePickDetailFile = (file: File) => {
@@ -707,9 +743,22 @@ export default function PagosPortalPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/portal"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold transition-colors"
+            >
+              <span>Mi Portal</span>
+            </Link>
+            <Link
+              href="/eventos"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-[#F5F6F8] border border-slate-200 text-[#001558] text-xs font-bold transition-colors"
+            >
+              <span>Eventos</span>
+            </Link>
             <Link
               href="/ficha-medica"
+              aria-label="Ficha Médica"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold transition-colors"
             >
               <Heart className="w-3.5 h-3.5" />
@@ -720,7 +769,7 @@ export default function PagosPortalPage() {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#EEF2FF] hover:bg-[#001558] text-[#001558] hover:text-white border border-[#001558]/20 text-xs font-bold transition-colors"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Acceso Equipo</span>
+              <span className="hidden md:inline">Acceso Equipo</span>
             </Link>
           </div>
         </div>
@@ -847,7 +896,7 @@ export default function PagosPortalPage() {
                 Informar Otro Comprobante
               </button>
               <Link
-                href="/login"
+                href="/portal"
                 className="text-xs font-bold text-[#001558] hover:underline"
               >
                 Volver al portal principal
@@ -959,11 +1008,15 @@ export default function PagosPortalPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-start">
                 <div className="sm:col-span-7">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="pagos-payer-rut"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     RUT del Titular / Participante *
                   </label>
                   <div className="flex gap-2">
                     <input
+                      id="pagos-payer-rut"
                       type="text"
                       value={payerRut}
                       onChange={(e) => {
@@ -1046,12 +1099,16 @@ export default function PagosPortalPage() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="pagos-date"
+                    className="block font-bold text-slate-700 mb-1"
+                  >
                     Fecha del Depósito *
                   </label>
                   <div className="relative">
-                    <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" />
+                    <Calendar className="w-4 h-4 text-slate-400 absolute left-3 top-3 pointer-events-none" aria-hidden="true" />
                     <input
+                      id="pagos-date"
                       type="date"
                       required
                       max={todayIso || undefined}
@@ -1063,10 +1120,14 @@ export default function PagosPortalPage() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="pagos-ref"
+                    className="block font-bold text-slate-700 mb-1"
+                  >
                     N° de Comprobante / Operación *
                   </label>
                   <input
+                    id="pagos-ref"
                     type="text"
                     required
                     value={transactionReference}
@@ -1077,31 +1138,39 @@ export default function PagosPortalPage() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="pagos-amount"
+                    className="block font-bold text-slate-700 mb-1"
+                  >
                     Monto Total ({currency}) *
                   </label>
                   <div className="relative">
-                    <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-bold">
+                    <span className="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400 font-bold" aria-hidden="true">
                       $
                     </span>
                     <input
+                      id="pagos-amount"
                       type="number"
-                      step="0.01"
-                      min="0.01"
+                      step={currency === 'CLP' ? '1' : '0.01'}
+                      min={currency === 'CLP' ? '1' : '0.01'}
                       required
                       value={amount}
                       onChange={(e) => setAmount(e.target.value)}
-                      placeholder="150.00"
+                      placeholder={currency === 'CLP' ? '50000' : '150.00'}
                       className={`${INPUT_CLASS} pl-7 font-mono font-bold`}
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="pagos-method"
+                    className="block font-bold text-slate-700 mb-1"
+                  >
                     Método de Pago
                   </label>
                   <select
+                    id="pagos-method"
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value)}
                     className={INPUT_CLASS}
@@ -1115,10 +1184,14 @@ export default function PagosPortalPage() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="pagos-branch"
+                    className="block font-bold text-slate-700 mb-1"
+                  >
                     Banco / Sucursal (Opcional)
                   </label>
                   <input
+                    id="pagos-branch"
                     type="text"
                     value={branch}
                     onChange={(e) => setBranch(e.target.value)}
@@ -1128,10 +1201,14 @@ export default function PagosPortalPage() {
                 </div>
 
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="pagos-comments"
+                    className="block font-bold text-slate-700 mb-1"
+                  >
                     Comentarios Adicionales (Opcional)
                   </label>
                   <input
+                    id="pagos-comments"
                     type="text"
                     value={comments}
                     onChange={(e) => setComments(e.target.value)}
@@ -1144,9 +1221,9 @@ export default function PagosPortalPage() {
               {/* Comprobante File Dropzone */}
               <div className="space-y-2.5 pt-2">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="text-xs font-bold text-slate-700">
+                  <span className="text-xs font-bold text-slate-700">
                     Comprobante de Pago (JPG, PNG, WebP o PDF • Máx. 4 MB) *
-                  </label>
+                  </span>
                   <button
                     type="button"
                     onClick={() => setShowReceiptUrlInput((v) => !v)}
@@ -1169,49 +1246,61 @@ export default function PagosPortalPage() {
                     e.preventDefault();
                     setReceiptDragging(false);
                     const dropped = e.dataTransfer.files?.[0];
-                    if (dropped) handlePickReceiptFile(dropped);
+                    if (dropped) void handlePickReceiptFile(dropped);
                   }}
-                  className={`border-2 border-dashed rounded-2xl p-5 text-center transition-colors ${
+                  className={`border-2 border-dashed rounded-2xl p-5 text-center transition-colors focus-within:ring-2 focus-within:ring-[#001558] focus-within:ring-offset-2 ${
                     receiptDragging
                       ? 'border-[#001558] bg-[#FFFBF0]'
                       : 'border-slate-300 bg-[#F5F6F8] hover:border-[#001558]/70'
                   }`}
                 >
                   <input
+                    ref={receiptInputRef}
                     id="public-receipt-file"
                     type="file"
-                    accept=".jpg,.jpeg,.png,.webp,.pdf"
+                    accept="image/*,.pdf,.heic,.heif"
                     onChange={(e) => {
                       const picked = e.target.files?.[0];
-                      if (picked) handlePickReceiptFile(picked);
+                      if (picked) void handlePickReceiptFile(picked);
                     }}
-                    className="hidden"
+                    className="sr-only"
                   />
                   <label
                     htmlFor="public-receipt-file"
-                    className="cursor-pointer flex flex-col items-center gap-1.5"
+                    className="cursor-pointer flex flex-col items-center gap-2"
                   >
-                    <div className="w-10 h-10 rounded-xl bg-white border border-[#FEB135] text-[#001558] flex items-center justify-center shadow-2xs">
-                      <Upload className="w-5 h-5" />
-                    </div>
+                    {receiptPreviewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={receiptPreviewUrl}
+                        alt="Vista previa del comprobante"
+                        className="max-h-36 rounded-xl border border-slate-200 object-contain bg-white shadow-2xs"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-xl bg-white border border-[#FEB135] text-[#001558] flex items-center justify-center shadow-2xs">
+                        <Upload className="w-5 h-5" />
+                      </div>
+                    )}
                     <p className="text-xs font-bold text-[#001558]">
-                      {receiptFile
-                        ? receiptFile.name
-                        : 'Arrastra aquí tu comprobante o haz clic para seleccionarlo'}
+                      {compressingReceipt
+                        ? 'Optimizando imagen del comprobante...'
+                        : receiptFile
+                          ? receiptFile.name
+                          : 'Tomar foto, elegir de galería o subir PDF'}
                     </p>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[11px] text-slate-600">
                       {receiptFile
                         ? `${Math.max(1, Math.round(receiptFile.size / 1024))} KB listo para subir`
-                        : 'Se almacena de forma privada y vinculada al abono'}
+                        : 'JPG, PNG, HEIC o PDF (se comprime automáticamente si es muy pesado)'}
                     </p>
                   </label>
                   {receiptFile && (
                     <button
                       type="button"
-                      onClick={() => setReceiptFile(null)}
-                      className="mt-2 inline-flex items-center gap-1 text-[11px] text-red-700 font-bold hover:underline cursor-pointer"
+                      onClick={handleClearReceiptFile}
+                      className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-xs text-red-700 font-bold hover:bg-red-100 cursor-pointer"
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 className="w-3.5 h-3.5" />
                       Quitar archivo
                     </button>
                   )}
@@ -1366,10 +1455,14 @@ export default function PagosPortalPage() {
                       >
                         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
                           <div className="sm:col-span-4">
-                            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                            <label
+                              htmlFor={`split-rut-${row.uid}`}
+                              className="block text-[11px] font-bold text-slate-600 mb-1"
+                            >
                               #{idx + 1} RUT Participante *
                             </label>
                             <input
+                              id={`split-rut-${row.uid}`}
                               type="text"
                               value={row.rut}
                               onChange={(e) => {
@@ -1396,13 +1489,17 @@ export default function PagosPortalPage() {
                           </div>
 
                           <div className="sm:col-span-3">
-                            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                            <label
+                              htmlFor={`split-amount-${row.uid}`}
+                              className="block text-[11px] font-bold text-slate-600 mb-1"
+                            >
                               Monto ({currency}) *
                             </label>
                             <input
+                              id={`split-amount-${row.uid}`}
                               type="number"
-                              step="0.01"
-                              min="0.01"
+                              step={currency === 'CLP' ? '1' : '0.01'}
+                              min={currency === 'CLP' ? '1' : '0.01'}
                               value={row.amount}
                               onChange={(e) => {
                                 const val = e.target.value;
@@ -1412,16 +1509,20 @@ export default function PagosPortalPage() {
                                   )
                                 );
                               }}
-                              placeholder="100.00"
+                              placeholder={currency === 'CLP' ? '25000' : '100.00'}
                               className={`${INPUT_CLASS} font-mono font-bold py-2`}
                             />
                           </div>
 
                           <div className="sm:col-span-3">
-                            <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                            <label
+                              htmlFor={`split-group-${row.uid}`}
+                              className="block text-[11px] font-bold text-slate-600 mb-1"
+                            >
                               Grupo / Patrulla (Opcional)
                             </label>
                             <input
+                              id={`split-group-${row.uid}`}
                               type="text"
                               value={row.groupName}
                               onChange={(e) => {
@@ -1460,10 +1561,11 @@ export default function PagosPortalPage() {
                                     prev.filter((r) => r.uid !== row.uid)
                                   )
                                 }
-                                className="p-2 rounded-xl text-slate-400 hover:text-red-700 hover:bg-red-50 cursor-pointer"
+                                aria-label={`Quitar participante #${idx + 1} del desglose`}
+                                className="p-2 rounded-xl text-slate-500 hover:text-red-700 hover:bg-red-50 cursor-pointer"
                                 title="Quitar participante"
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             )}
                           </div>
@@ -1618,10 +1720,14 @@ export default function PagosPortalPage() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                    <label
+                      htmlFor="pagos-detail-notes"
+                      className="block text-xs font-bold text-slate-700 mb-1"
+                    >
                       Listado de Participantes y Montos (opcional si adjuntas Excel)
                     </label>
                     <textarea
+                      id="pagos-detail-notes"
                       rows={3}
                       value={detailNames}
                       onChange={(e) => setDetailNames(e.target.value)}

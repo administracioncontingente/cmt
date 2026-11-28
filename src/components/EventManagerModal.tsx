@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useId } from 'react';
+import React, { useState, useEffect, useCallback, useId, useRef } from 'react';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
   X,
   Users,
@@ -35,6 +36,7 @@ export function EventManagerModal({
 }: EventManagerModalProps) {
   const { toast } = useToast();
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
   const [activeTab, setActiveTab] = useState<'team' | 'newEvent'>('team');
   const [loading, setLoading] = useState(false);
@@ -121,25 +123,12 @@ export function EventManagerModal({
     onClose();
   }, [onClose]);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === 'Escape' &&
-        !loading &&
-        !removingMember &&
-        !memberToRemove
-      ) {
-        handleClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, loading, removingMember, memberToRemove, handleClose]);
+  useDialogA11y({
+    isOpen,
+    onClose: handleClose,
+    containerRef: dialogRef,
+    disabled: loading || removingMember || Boolean(memberToRemove),
+  });
 
   const handleAddMember = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -305,6 +294,7 @@ export function EventManagerModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
@@ -471,7 +461,7 @@ export function EventManagerModal({
                             <div className="text-xs text-slate-500 flex items-center gap-2 truncate">
                               <span>{m.user?.email}</span>
                               {m.title && (
-                                <span className="text-slate-400">
+                                <span className="text-slate-500">
                                   • {m.title}
                                 </span>
                               )}
@@ -494,10 +484,11 @@ export function EventManagerModal({
                               onClick={() =>
                                 handleRemoveMember(m.userId, m.user?.name)
                               }
-                              className="text-slate-400 hover:text-red-700 p-1.5 rounded-lg hover:bg-red-50 transition cursor-pointer"
+                              aria-label={`Remover a ${m.user?.name || 'miembro'} del evento`}
+                              className="text-slate-500 hover:text-red-700 p-1.5 rounded-lg hover:bg-red-50 transition cursor-pointer"
                               title="Remover del evento"
                             >
-                              <Trash2 className="w-4 h-4" />
+                              <Trash2 className="w-4 h-4" aria-hidden="true" />
                             </button>
                           )}
                         </div>
@@ -520,10 +511,14 @@ export function EventManagerModal({
                     className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"
                   >
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="em-member-email"
+                        className="block text-[11px] font-bold text-slate-700 mb-1"
+                      >
                         Correo Electrónico *
                       </label>
                       <input
+                        id="em-member-email"
                         type="email"
                         required
                         placeholder="ejemplo@agsch.cl"
@@ -534,10 +529,14 @@ export function EventManagerModal({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="em-member-name"
+                        className="block text-[11px] font-bold text-slate-700 mb-1"
+                      >
                         Nombre Completo
                       </label>
                       <input
+                        id="em-member-name"
                         type="text"
                         placeholder="Ej: Claudia Morales"
                         value={newMemberName}
@@ -547,10 +546,14 @@ export function EventManagerModal({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="em-member-role"
+                        className="block text-[11px] font-bold text-slate-700 mb-1"
+                      >
                         Rol en este Evento *
                       </label>
                       <select
+                        id="em-member-role"
                         value={newMemberRole}
                         onChange={(e) => setNewMemberRole(e.target.value)}
                         className={INPUT_CLASS}
@@ -572,10 +575,14 @@ export function EventManagerModal({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="em-member-title"
+                        className="block text-[11px] font-bold text-slate-700 mb-1"
+                      >
                         Cargo / Título Oficial
                       </label>
                       <input
+                        id="em-member-title"
                         type="text"
                         placeholder="Ej: Jefa de Unidad Tropa Cóndor"
                         value={newMemberTitle}
@@ -585,10 +592,14 @@ export function EventManagerModal({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="em-member-password"
+                        className="block text-[11px] font-bold text-slate-700 mb-1"
+                      >
                         Contraseña Inicial (si es nuevo)
                       </label>
                       <input
+                        id="em-member-password"
                         type="password"
                         placeholder="Mín. 6 caracteres (si es nuevo)"
                         value={newMemberPassword}
@@ -632,10 +643,14 @@ export function EventManagerModal({
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="em-ev-code"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Código Único * (Ej: MOOT-2029)
                   </label>
                   <input
+                    id="em-ev-code"
                     type="text"
                     required
                     placeholder="JAMBOREE-2031"
@@ -646,10 +661,14 @@ export function EventManagerModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="em-ev-flag"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Bandera / Emoji *
                   </label>
                   <input
+                    id="em-ev-flag"
                     type="text"
                     required
                     placeholder="🇵🇹"
@@ -660,10 +679,14 @@ export function EventManagerModal({
                 </div>
 
                 <div className="sm:col-span-2">
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="em-ev-name"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Nombre Oficial del Evento *
                   </label>
                   <input
+                    id="em-ev-name"
                     type="text"
                     required
                     placeholder="27° World Scout Jamboree • Dinamarca 2031"
@@ -674,10 +697,14 @@ export function EventManagerModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="em-ev-short-name"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Nombre Corto
                   </label>
                   <input
+                    id="em-ev-short-name"
                     type="text"
                     placeholder="Dinamarca 2031"
                     value={newShortName}
@@ -687,10 +714,14 @@ export function EventManagerModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="em-ev-currency"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Moneda de Pago Oficial *
                   </label>
                   <select
+                    id="em-ev-currency"
                     value={newCurrency}
                     onChange={(e) => setNewCurrency(e.target.value)}
                     className={INPUT_CLASS}
@@ -702,10 +733,14 @@ export function EventManagerModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="em-ev-country"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     País Sede
                   </label>
                   <input
+                    id="em-ev-country"
                     type="text"
                     placeholder="Dinamarca"
                     value={newCountry}
@@ -715,10 +750,14 @@ export function EventManagerModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="em-ev-city"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Ciudad / Lugar
                   </label>
                   <input
+                    id="em-ev-city"
                     type="text"
                     placeholder="Copenhague"
                     value={newCity}
@@ -728,10 +767,14 @@ export function EventManagerModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="em-ev-start-date"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Fecha de Inicio
                   </label>
                   <input
+                    id="em-ev-start-date"
                     type="date"
                     value={newStartDate}
                     onChange={(e) => setNewStartDate(e.target.value)}
@@ -740,10 +783,14 @@ export function EventManagerModal({
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                  <label
+                    htmlFor="em-ev-end-date"
+                    className="block text-xs font-bold text-slate-700 mb-1"
+                  >
                     Fecha de Término
                   </label>
                   <input
+                    id="em-ev-end-date"
                     type="date"
                     value={newEndDate}
                     onChange={(e) => setNewEndDate(e.target.value)}

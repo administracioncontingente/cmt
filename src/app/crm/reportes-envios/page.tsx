@@ -198,8 +198,15 @@ function BulkReportsContent() {
     async function init() {
       await Promise.resolve();
       if (cancelled) return;
+      const shouldLoadInitial = Boolean(initialCampaignId) && eventVersion === 0;
+      setSelectedCampaignId(shouldLoadInitial ? initialCampaignId : '');
+      setSelectedCampaign(null);
+      setDeliveries([]);
+      setStatusFilter('ALL');
+      setSearchTerm('');
+      setRetryProgress(null);
       await loadCampaigns();
-      if (initialCampaignId) {
+      if (!cancelled && shouldLoadInitial && initialCampaignId) {
         await loadCampaignDetail(initialCampaignId);
       }
     }
@@ -578,9 +585,10 @@ function BulkReportsContent() {
           {/* Filters */}
           <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row gap-2.5">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" aria-hidden="true" />
               <input
                 type="text"
+                aria-label="Buscar envíos por nombre, RUT, correo o error"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar por nombre, RUT, correo o mensaje de error..."
@@ -589,6 +597,7 @@ function BulkReportsContent() {
             </div>
 
             <select
+              aria-label="Filtrar envíos por estado"
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
               className="sm:w-48 px-3 py-2 bg-[#F5F6F8] border border-slate-200 rounded-xl text-xs font-bold text-[#001558]"

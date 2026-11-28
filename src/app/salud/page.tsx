@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -70,7 +70,20 @@ function SaludWorkspace() {
   const { toast } = useToast();
 
   const [participants, setParticipants] = useState<ParticipantDTO[]>([]);
-  const [page, setPage] = useState(1);
+  const eventVersionRef = useRef(eventVersion);
+  useEffect(() => {
+    eventVersionRef.current = eventVersion;
+  }, [eventVersion]);
+  const [pagination, setPagination] = useState({ page: 1, eventVersion });
+  const page = pagination.eventVersion === eventVersion ? pagination.page : 1;
+  const setPage = useCallback((next: number | ((prev: number) => number)) => {
+    setPagination((prev) => {
+      const currentVer = eventVersionRef.current;
+      const base = prev.eventVersion === currentVer ? prev.page : 1;
+      const raw = typeof next === 'function' ? next(base) : next;
+      return { page: Math.max(1, raw), eventVersion: currentVer };
+    });
+  }, []);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -95,7 +108,7 @@ function SaludWorkspace() {
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, setPage]);
 
   // Fetch participants with medical filter and pagination
   useEffect(() => {
@@ -161,10 +174,13 @@ function SaludWorkspace() {
     };
   }, [page, searchQuery, roleFilter, medicalFilter, eventVersion, reloadTick]);
 
-  const toggleMedicalKpi = useCallback((target: MedicalFilter) => {
-    setMedicalFilter((current) => (current === target ? 'ALL' : target));
-    setPage(1);
-  }, []);
+  const toggleMedicalKpi = useCallback(
+    (target: MedicalFilter) => {
+      setMedicalFilter((current) => (current === target ? 'ALL' : target));
+      setPage(1);
+    },
+    [setPage]
+  );
 
   const handleClearFilters = useCallback(() => {
     setSearchInput('');
@@ -172,7 +188,7 @@ function SaludWorkspace() {
     setRoleFilter('ALL');
     setMedicalFilter('ALL');
     setPage(1);
-  }, []);
+  }, [setPage]);
 
   const handleReload = useCallback(() => {
     setReloadTick((t) => t + 1);
@@ -404,6 +420,7 @@ function SaludWorkspace() {
             <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
             <input
               type="text"
+              aria-label="Buscar participantes por nombre, RUT, grupo o unidad"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               placeholder="Buscar por participante, RUT, grupo o unidad..."
@@ -561,7 +578,7 @@ function SaludWorkspace() {
                               </span>
                             )}
                             {!hasAllergy && !hasEpiPen && !hasColdChain && (
-                              <span className="text-[11px] text-slate-400">
+                              <span className="text-[11px] text-slate-500">
                                 Sin alertas
                               </span>
                             )}
@@ -575,7 +592,7 @@ function SaludWorkspace() {
                               {med.bloodType}
                             </span>
                           ) : (
-                            <span className="text-slate-400">—</span>
+                            <span className="text-slate-500">—</span>
                           )}
                         </td>
 
@@ -594,7 +611,7 @@ function SaludWorkspace() {
                               )}
                             </div>
                           ) : (
-                            <span className="text-slate-400">Sin registrar</span>
+                            <span className="text-slate-500">Sin registrar</span>
                           )}
                         </td>
 

@@ -80,7 +80,7 @@ export default function LoginPage() {
       <div className="w-full max-w-5xl relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Columna Izquierda: Panel Informativo Institucional */}
-          <aside className="lg:col-span-5 bg-[#001558] text-white rounded-3xl border-t-4 border-t-[#FEB135] shadow-xl p-7 sm:p-8 flex flex-col justify-between relative overflow-hidden">
+          <aside className="order-2 lg:order-1 lg:col-span-5 bg-[#001558] text-white rounded-3xl border-t-4 border-t-[#FEB135] shadow-xl p-7 sm:p-8 flex flex-col justify-between relative overflow-hidden">
             <div className="space-y-6">
               <div className="flex items-center justify-between gap-3">
                 <div className="relative w-44 h-12">
@@ -158,7 +158,7 @@ export default function LoginPage() {
           </aside>
 
           {/* Columna Derecha: Logo Oficial a Color + Tarjeta de Inicio de Sesión */}
-          <div className="lg:col-span-7 flex flex-col justify-between gap-4">
+          <div className="order-1 lg:order-2 lg:col-span-7 flex flex-col justify-between gap-4">
             <div className="bg-white border border-slate-200 border-t-4 border-t-[#001558] rounded-3xl shadow-xl p-6 sm:p-8 flex-1 flex flex-col justify-center">
               {/* Branding Oficial a Color */}
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 pb-5 border-b border-slate-200">

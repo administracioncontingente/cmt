@@ -81,6 +81,7 @@ export function Navbar({ user, onEventChange }: NavbarProps) {
               href="/ficha-medica"
               target="_blank"
               rel="noopener noreferrer"
+              aria-label="Abrir portal de Ficha Médica"
               className="hidden md:flex items-center gap-1.5 px-2.5 xl:px-3 py-1.5 rounded-xl bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-xs font-bold transition-colors shadow-xs shrink-0 whitespace-nowrap"
               title="Abrir portal de Ficha Médica Oficial"
             >
@@ -139,6 +140,7 @@ export function Navbar({ user, onEventChange }: NavbarProps) {
                 <Link
                   key={href}
                   href={href}
+                  aria-current={active ? 'page' : undefined}
                   className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold whitespace-nowrap transition-colors shrink-0 ${
                     active
                       ? 'bg-[#EEF2FF] text-[#001558] border-[#001558]/25 shadow-xs'

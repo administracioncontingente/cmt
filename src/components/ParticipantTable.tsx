@@ -152,9 +152,12 @@ export function ParticipantTable({
     name: string;
   } | null>(null);
 
-  const canEditParticipants = !permissions || permissions.canEditParticipants;
-  const canDeleteParticipants =
-    !permissions || permissions.canDeleteParticipants || permissions.isEventAdmin;
+  const canEditParticipants = Boolean(
+    permissions?.canEditParticipants || permissions?.isEventAdmin
+  );
+  const canDeleteParticipants = Boolean(
+    permissions?.canDeleteParticipants || permissions?.isEventAdmin
+  );
 
   const effectiveTotal = totalCount ?? participants.length;
   const effectiveTotalPages = Math.max(1, totalPages);
@@ -441,6 +444,7 @@ export function ParticipantTable({
               </div>
               <input
                 type="text"
+                aria-label="Buscar participantes por RUT, nombre, cupo o grupo"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 placeholder="Buscar RUT, Nombre, Cupo (IST106), Grupo..."
@@ -994,7 +998,8 @@ export function ParticipantTable({
                             }
                             disabled={deletingId === p.id}
                             title="Eliminar participante"
-                            className="p-1.5 text-slate-400 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+                            aria-label={`Eliminar a ${p.firstName} ${p.lastName}`}
+                            className="p-1.5 text-slate-500 hover:text-red-700 hover:bg-red-50 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
                           >
                             {deletingId === p.id ? (
                               <Loader2 className="w-4 h-4 animate-spin text-red-600" />

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
   AlertTriangle,
   CalendarClock,
@@ -212,7 +213,20 @@ function FinanzasWorkspace() {
   const [summary, setSummary] =
     useState<PaymentsLedgerSummaryDTO>(EMPTY_SUMMARY);
   const [ledgerCurrency, setLedgerCurrency] = useState<string>(currency);
-  const [page, setPage] = useState(1);
+  const eventVersionRef = useRef(eventVersion);
+  useEffect(() => {
+    eventVersionRef.current = eventVersion;
+  }, [eventVersion]);
+  const [pagination, setPagination] = useState({ page: 1, eventVersion });
+  const page = pagination.eventVersion === eventVersion ? pagination.page : 1;
+  const setPage = useCallback((next: number | ((prev: number) => number)) => {
+    setPagination((prev) => {
+      const currentVer = eventVersionRef.current;
+      const base = prev.eventVersion === currentVer ? prev.page : 1;
+      const raw = typeof next === 'function' ? next(base) : next;
+      return { page: Math.max(1, raw), eventVersion: currentVer };
+    });
+  }, []);
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [loadingLedger, setLoadingLedger] = useState(true);
@@ -236,6 +250,17 @@ function FinanzasWorkspace() {
     useState<PaymentLedgerItemDTO | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [verifyingPayment, setVerifyingPayment] = useState(false);
+  const rejectDialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y({
+    isOpen: paymentToReject !== null,
+    onClose: () => {
+      setPaymentToReject(null);
+      setRejectionReason('');
+    },
+    containerRef: rejectDialogRef,
+    disabled: verifyingPayment,
+  });
 
   // Plans state
   const [plans, setPlans] = useState<PaymentPlanDTO[]>([]);
@@ -250,7 +275,7 @@ function FinanzasWorkspace() {
       setPage(1);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, setPage]);
 
   // Fetch payments ledger
   useEffect(() => {
@@ -396,7 +421,7 @@ function FinanzasWorkspace() {
     setDateFrom('');
     setDateTo('');
     setPage(1);
-  }, []);
+  }, [setPage]);
 
   const handleReload = useCallback(() => {
     setReloadTick((t) => t + 1);
@@ -506,14 +531,14 @@ function FinanzasWorkspace() {
 
           {/* Local Tabs & Actions */}
           <div className="flex flex-wrap items-center gap-2">
-            {(!permissions || permissions.canManageFinance) && (
+            {Boolean(permissions?.canManageFinance || permissions?.isEventAdmin) && (
               <button
                 type="button"
                 onClick={() => setShowDirectPaymentModal(true)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FEB135] hover:bg-[#e59c22] text-[#001558] text-xs font-extrabold transition-colors shadow-xs cursor-pointer"
               >
-                <PlusCircle className="w-3.5 h-3.5" />
-                <span>+ Registrar Pago / Grupal</span>
+                <PlusCircle className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Registrar Pago / Grupal</span>
               </button>
             )}
 
@@ -569,9 +594,11 @@ function FinanzasWorkspace() {
               type="button"
               onClick={handleReload}
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#FFFBF0] border border-slate-200 hover:border-[#FEB135] text-xs font-bold text-[#001558] transition-colors cursor-pointer"
+              aria-label="Recargar información financiera"
               title="Recargar información financiera"
             >
               <RefreshCw
+                aria-hidden="true"
                 className={`w-3.5 h-3.5 ${
                   loadingLedger || loadingPlans ? 'animate-spin' : ''
                 }`}
@@ -690,9 +717,10 @@ function FinanzasWorkspace() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3">
               {/* Search */}
               <div className="sm:col-span-2 relative">
-                <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" aria-hidden="true" />
                 <input
                   type="text"
+                  aria-label="Buscar pagos por participante, RUT, N° operación o notas"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   placeholder="Buscar participante, RUT, N° operación o notas..."
@@ -939,7 +967,7 @@ function FinanzasWorkspace() {
                                   {truncateId(refText, 16)}
                                 </span>
                               ) : (
-                                <span className="text-slate-400">—</span>
+                                <span className="text-slate-500">—</span>
                               )}
                             </td>
 
@@ -971,7 +999,7 @@ function FinanzasWorkspace() {
                                   <ExternalLink className="w-3 h-3" />
                                 </a>
                               ) : (
-                                <span className="text-slate-400 text-[11px]">
+                                <span className="text-slate-500 text-[11px]">
                                   Sin adjunto
                                 </span>
                               )}
@@ -996,7 +1024,7 @@ function FinanzasWorkspace() {
                               {!p.notes &&
                                 !p.rejectionReason &&
                                 !p.registeredBy?.name && (
-                                  <span className="text-slate-400">—</span>
+                                  <span className="text-slate-500">—</span>
                                 )}
                             </td>
 
@@ -1026,7 +1054,7 @@ function FinanzasWorkspace() {
                                   </button>
                                 </div>
                               ) : (
-                                <span className="text-[11px] text-slate-400">
+                                <span className="text-[11px] text-slate-500">
                                   —
                                 </span>
                               )}
@@ -1383,13 +1411,14 @@ function FinanzasWorkspace() {
 
       {/* Reject Payment Reason Modal */}
       {paymentToReject && (
-        <div
-          className="fixed inset-0 z-50 bg-[#001558]/50 backdrop-blur-xs flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Rechazar comprobante de pago"
-        >
-          <div className="bg-white border border-slate-200 border-t-4 border-t-red-600 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4">
+        <div className="fixed inset-0 z-50 bg-[#001558]/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div
+            ref={rejectDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Rechazar comprobante de pago"
+            className="bg-white border border-slate-200 border-t-4 border-t-red-600 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4"
+          >
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5" />

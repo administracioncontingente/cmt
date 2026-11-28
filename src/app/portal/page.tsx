@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   AlertTriangle,
@@ -41,6 +42,7 @@ import { EventDocumentsList } from '@/components/EventDocumentsList';
 import { PortalSupportTickets } from '@/components/portal/PortalSupportTickets';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatCurrency, type FinancialSummary } from '@/lib/finance';
+import { prepareReceiptFileForUpload } from '@/lib/imageCompression';
 import { getRoleBadgeInfo } from '@/lib/roles';
 import { cleanRut, formatRut, validateRut } from '@/lib/rut';
 import type {
@@ -86,11 +88,10 @@ interface PortalPaymentReceipt {
 }
 
 const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
-const ALLOWED_RECEIPT_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];
 const ALLOWED_DETAIL_EXTENSIONS = ['.xlsx', '.xls', '.csv', '.txt', '.pdf'];
 
 const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all';
+  'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all';
 
 function hasAllowedExtension(fileName: string, allowedExts: string[]): boolean {
   const lower = fileName.toLowerCase();
@@ -236,6 +237,9 @@ function PortalPaymentSection({
   const [comments, setComments] = useState('');
 
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+  const [compressingReceipt, setCompressingReceipt] = useState(false);
+  const receiptInputRef = useRef<HTMLInputElement | null>(null);
   const [receiptDragging, setReceiptDragging] = useState(false);
   const [showReceiptUrlInput, setShowReceiptUrlInput] = useState(false);
   const [receiptUrl, setReceiptUrl] = useState('');
@@ -318,22 +322,55 @@ function PortalPaymentSection({
     [eventCode]
   );
 
-  const handlePickReceiptFile = (file: File) => {
-    if (!hasAllowedExtension(file.name, ALLOWED_RECEIPT_EXTENSIONS)) {
+  useEffect(() => {
+    return () => {
+      if (receiptPreviewUrl) {
+        URL.revokeObjectURL(receiptPreviewUrl);
+      }
+    };
+  }, [receiptPreviewUrl]);
+
+  const handlePickReceiptFile = async (file: File) => {
+    try {
+      setCompressingReceipt(true);
+      const prepared = await prepareReceiptFileForUpload(file);
+      if (receiptPreviewUrl) {
+        URL.revokeObjectURL(receiptPreviewUrl);
+      }
+      const nextPreview = prepared.file.type.startsWith('image/')
+        ? URL.createObjectURL(prepared.file)
+        : null;
+      setReceiptPreviewUrl(nextPreview);
+      setReceiptFile(prepared.file);
+      if (prepared.compressed) {
+        toast.info(
+          `Imagen optimizada a ${Math.max(1, Math.round(prepared.file.size / 1024))} KB para subir sin fallos.`
+        );
+      }
+    } catch (err: unknown) {
       toast.error(
-        'Formato no compatible. Sube una imagen (JPG, PNG, WebP) o PDF.',
+        err instanceof Error
+          ? err.message
+          : 'No se pudo procesar el comprobante seleccionado.',
         'Archivo no válido'
       );
-      return;
+      if (receiptInputRef.current) {
+        receiptInputRef.current.value = '';
+      }
+    } finally {
+      setCompressingReceipt(false);
     }
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      toast.error(
-        'El comprobante supera el tamaño máximo de 4 MB.',
-        'Archivo muy pesado'
-      );
-      return;
+  };
+
+  const handleClearReceiptFile = () => {
+    if (receiptPreviewUrl) {
+      URL.revokeObjectURL(receiptPreviewUrl);
     }
-    setReceiptFile(file);
+    setReceiptPreviewUrl(null);
+    setReceiptFile(null);
+    if (receiptInputRef.current) {
+      receiptInputRef.current.value = '';
+    }
   };
 
   const handlePickDetailFile = (file: File) => {
@@ -930,12 +967,12 @@ function PortalPaymentSection({
               <input
                 id="portal-pay-amount"
                 type="number"
-                step="0.01"
-                min="0.01"
+                step={currency === 'CLP' ? '1' : '0.01'}
+                min={currency === 'CLP' ? '1' : '0.01'}
                 required
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="150.00"
+                placeholder={currency === 'CLP' ? '50000' : '150.00'}
                 className={`${INPUT_CLASS} pl-7 font-mono font-bold`}
               />
             </div>
@@ -1025,49 +1062,61 @@ function PortalPaymentSection({
               e.preventDefault();
               setReceiptDragging(false);
               const dropped = e.dataTransfer.files?.[0];
-              if (dropped) handlePickReceiptFile(dropped);
+              if (dropped) void handlePickReceiptFile(dropped);
             }}
-            className={`border-2 border-dashed rounded-2xl p-5 text-center transition-colors ${
+            className={`border-2 border-dashed rounded-2xl p-5 text-center transition-colors focus-within:ring-2 focus-within:ring-[#001558] focus-within:ring-offset-2 ${
               receiptDragging
                 ? 'border-[#001558] bg-[#FFFBF0]'
                 : 'border-slate-300 bg-[#F5F6F8] hover:border-[#001558]/70'
             }`}
           >
             <input
+              ref={receiptInputRef}
               id="portal-receipt-file"
               type="file"
-              accept=".jpg,.jpeg,.png,.webp,.pdf"
+              accept="image/*,.pdf,.heic,.heif"
               onChange={(e) => {
                 const picked = e.target.files?.[0];
-                if (picked) handlePickReceiptFile(picked);
+                if (picked) void handlePickReceiptFile(picked);
               }}
-              className="hidden"
+              className="sr-only"
             />
             <label
               htmlFor="portal-receipt-file"
-              className="cursor-pointer flex flex-col items-center gap-1.5"
+              className="cursor-pointer flex flex-col items-center gap-2"
             >
-              <div className="w-10 h-10 rounded-xl bg-white border border-[#FEB135] text-[#001558] flex items-center justify-center shadow-2xs">
-                <Upload className="w-5 h-5" />
-              </div>
+              {receiptPreviewUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={receiptPreviewUrl}
+                  alt="Vista previa del comprobante"
+                  className="max-h-36 rounded-xl border border-slate-200 object-contain bg-white shadow-2xs"
+                />
+              ) : (
+                <div className="w-10 h-10 rounded-xl bg-white border border-[#FEB135] text-[#001558] flex items-center justify-center shadow-2xs">
+                  <Upload className="w-5 h-5" />
+                </div>
+              )}
               <p className="text-xs font-bold text-[#001558]">
-                {receiptFile
-                  ? receiptFile.name
-                  : 'Arrastra aquí tu comprobante o haz clic para seleccionarlo'}
+                {compressingReceipt
+                  ? 'Optimizando imagen del comprobante...'
+                  : receiptFile
+                    ? receiptFile.name
+                    : 'Tomar foto, elegir de galería o subir PDF'}
               </p>
-              <p className="text-[11px] text-slate-500">
+              <p className="text-[11px] text-slate-600">
                 {receiptFile
                   ? `${Math.max(1, Math.round(receiptFile.size / 1024))} KB listo para subir`
-                  : 'Se almacena de forma privada en tu historial de pagos'}
+                  : 'JPG, PNG, HEIC o PDF (se comprime automáticamente si es muy pesado)'}
               </p>
             </label>
             {receiptFile && (
               <button
                 type="button"
-                onClick={() => setReceiptFile(null)}
-                className="mt-2 inline-flex items-center gap-1 text-[11px] text-red-700 font-bold hover:underline cursor-pointer"
+                onClick={handleClearReceiptFile}
+                className="mt-2.5 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 text-xs text-red-700 font-bold hover:bg-red-100 cursor-pointer"
               >
-                <Trash2 className="w-3 h-3" />
+                <Trash2 className="w-3.5 h-3.5" />
                 Quitar archivo
               </button>
             )}
@@ -1512,8 +1561,21 @@ function PortalPaymentSection({
   );
 }
 
-export default function PortalParticipantePage() {
+const VALID_PORTAL_TABS: ReadonlySet<PortalTab> = new Set<PortalTab>([
+  'resumen',
+  'pagos',
+  'informar_pago',
+  'kit',
+  'documentos',
+  'soporte',
+  'datos',
+  'medica',
+]);
+
+function PortalParticipanteContent() {
   const { toast } = useToast();
+  const searchParams = useSearchParams();
+  const tabButtonRefs = useRef<Partial<Record<PortalTab, HTMLButtonElement | null>>>({});
 
   const [authState, setAuthState] = useState<
     'loading' | 'unauthenticated' | 'authenticated'
@@ -1522,7 +1584,31 @@ export default function PortalParticipantePage() {
     null
   );
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<PortalTab>('resumen');
+  const [activeTab, setActiveTabState] = useState<PortalTab>(() => {
+    const paramTab = searchParams.get('tab')?.trim() as PortalTab | undefined;
+    return paramTab && VALID_PORTAL_TABS.has(paramTab) ? paramTab : 'resumen';
+  });
+
+  const setActiveTab = useCallback((nextTab: PortalTab) => {
+    setActiveTabState(nextTab);
+    if (typeof window !== 'undefined') {
+      const nextUrl = new URL(window.location.href);
+      if (nextTab === 'resumen') {
+        nextUrl.searchParams.delete('tab');
+      } else {
+        nextUrl.searchParams.set('tab', nextTab);
+      }
+      window.history.replaceState(null, '', `${nextUrl.pathname}${nextUrl.search}`);
+    }
+  }, []);
+
+  useEffect(() => {
+    tabButtonRefs.current[activeTab]?.scrollIntoView({
+      inline: 'center',
+      behavior: 'smooth',
+      block: 'nearest',
+    });
+  }, [activeTab]);
   const [showCalendarPreview, setShowCalendarPreview] = useState(false);
 
   // Unauthenticated login request form state
@@ -2047,7 +2133,12 @@ export default function PortalParticipantePage() {
                         required
                         autoComplete="email"
                         value={emailInput}
-                        onChange={(e) => setEmailInput(e.target.value)}
+                        onChange={(e) => {
+                          setEmailInput(e.target.value);
+                          if (cooldownSeconds > 0) {
+                            setCooldownSeconds(0);
+                          }
+                        }}
                         placeholder="participante@ejemplo.cl o apoderado@ejemplo.cl"
                         className={`${INPUT_CLASS} pl-10`}
                       />
@@ -2106,6 +2197,10 @@ export default function PortalParticipantePage() {
                       </>
                     )}
                   </button>
+                  <p className="text-[11px] text-slate-600 text-center leading-relaxed">
+                    ¿No llegó en 2 minutos? Revisa spam o confirma que sea el correo
+                    registrado en tu inscripción (o consulta con tu dirigente).
+                  </p>
                 </form>
 
                 {/* Enlaces útiles inferiores */}
@@ -2395,6 +2490,9 @@ export default function PortalParticipantePage() {
               return (
                 <button
                   key={tab.id}
+                  ref={(el) => {
+                    tabButtonRefs.current[tab.id] = el;
+                  }}
                   type="button"
                   role="tab"
                   aria-selected={isActive}
@@ -2813,58 +2911,115 @@ export default function PortalParticipantePage() {
                   No hay calendario de cuotas asignado para este participante.
                 </div>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase tracking-wider">
-                        <th className="py-3 px-4">Cuota</th>
-                        <th className="py-3 px-4">Vencimiento</th>
-                        <th className="py-3 px-4 text-right">Monto</th>
-                        <th className="py-3 px-4 text-right">Cubierto</th>
-                        <th className="py-3 px-4 text-right">Pendiente</th>
-                        <th className="py-3 px-4 text-center">Estado</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 text-xs">
-                      {fin.breakdown.map((inst) => (
-                        <tr
-                          key={inst.id}
-                          className="hover:bg-[#FFFBF0]/50 transition-colors"
-                        >
-                          <td className="py-3 px-4">
-                            <span className="font-mono font-black text-[#001558] mr-1.5">
+                <>
+                  {/* Mobile Card View */}
+                  <div className="md:hidden divide-y divide-slate-200">
+                    {fin.breakdown.map((inst) => (
+                      <div key={inst.id} className="py-3.5 space-y-2">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="font-mono font-black text-xs text-[#001558] mr-1.5">
                               #{inst.installmentNumber}
                             </span>
-                            <span className="font-semibold text-slate-800">
+                            <span className="font-bold text-xs text-slate-800">
                               {inst.title}
                             </span>
-                          </td>
-                          <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
-                            {formatSafeDate(inst.dueDate, 'short')}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-semibold text-slate-700 whitespace-nowrap">
-                            {formatCurrency(inst.amount, currency)}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
-                            {formatCurrency(inst.coveredAmount, currency)}
-                          </td>
-                          <td className="py-3 px-4 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
-                            {formatCurrency(inst.remainingAmount, currency)}
-                          </td>
-                          <td className="py-3 px-4 text-center whitespace-nowrap">
-                            <span
-                              className={`inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${getInstallmentBadgeClass(
-                                inst.status
-                              )}`}
-                            >
-                              {inst.status}
+                            <p className="text-[11px] text-slate-600 mt-0.5">
+                              Vence: {formatSafeDate(inst.dueDate, 'short')}
+                            </p>
+                          </div>
+                          <span
+                            className={`inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border shrink-0 ${getInstallmentBadgeClass(
+                              inst.status
+                            )}`}
+                          >
+                            {inst.status}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 bg-[#F5F6F8] rounded-xl p-2.5 text-[11px]">
+                          <div>
+                            <span className="block text-[10px] text-slate-500">
+                              Monto
                             </span>
-                          </td>
+                            <span className="font-mono font-bold text-slate-800">
+                              {formatCurrency(inst.amount, currency)}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-slate-500">
+                              Cubierto
+                            </span>
+                            <span className="font-mono font-bold text-emerald-700">
+                              {formatCurrency(inst.coveredAmount, currency)}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] text-slate-500">
+                              Pendiente
+                            </span>
+                            <span className="font-mono font-bold text-[#001558]">
+                              {formatCurrency(inst.remainingAmount, currency)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Desktop Table */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left border-collapse">
+                      <thead>
+                        <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                          <th className="py-3 px-4">Cuota</th>
+                          <th className="py-3 px-4">Vencimiento</th>
+                          <th className="py-3 px-4 text-right">Monto</th>
+                          <th className="py-3 px-4 text-right">Cubierto</th>
+                          <th className="py-3 px-4 text-right">Pendiente</th>
+                          <th className="py-3 px-4 text-center">Estado</th>
                         </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-xs">
+                        {fin.breakdown.map((inst) => (
+                          <tr
+                            key={inst.id}
+                            className="hover:bg-[#FFFBF0]/50 transition-colors"
+                          >
+                            <td className="py-3 px-4">
+                              <span className="font-mono font-black text-[#001558] mr-1.5">
+                                #{inst.installmentNumber}
+                              </span>
+                              <span className="font-semibold text-slate-800">
+                                {inst.title}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-slate-600 whitespace-nowrap">
+                              {formatSafeDate(inst.dueDate, 'short')}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-semibold text-slate-700 whitespace-nowrap">
+                              {formatCurrency(inst.amount, currency)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
+                              {formatCurrency(inst.coveredAmount, currency)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono font-bold text-slate-800 whitespace-nowrap">
+                              {formatCurrency(inst.remainingAmount, currency)}
+                            </td>
+                            <td className="py-3 px-4 text-center whitespace-nowrap">
+                              <span
+                                className={`inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border ${getInstallmentBadgeClass(
+                                  inst.status
+                                )}`}
+                              >
+                                {inst.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
               )}
             </section>
 
@@ -3069,5 +3224,22 @@ export default function PortalParticipantePage() {
         )}
       </main>
     </div>
+  );
+}
+
+export default function PortalParticipantePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F5F6F8] flex flex-col items-center justify-center p-4 text-center">
+          <Loader2 className="w-10 h-10 text-[#001558] animate-spin mb-3" />
+          <p className="text-sm font-bold text-[#001558]">
+            Cargando Portal del Participante...
+          </p>
+        </div>
+      }
+    >
+      <PortalParticipanteContent />
+    </Suspense>
   );
 }

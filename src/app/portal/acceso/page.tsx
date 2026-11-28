@@ -1,6 +1,6 @@
 'use client';
 
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useState } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -17,69 +17,55 @@ function PortalAccesoContent() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token')?.trim() || '';
 
-  const verifiedStartedRef = useRef(false);
-  const [status, setStatus] = useState<'verifying' | 'success' | 'error'>(
-    'verifying'
+  const [status, setStatus] = useState<'ready' | 'verifying' | 'success' | 'error'>(() =>
+    token ? 'ready' : 'error'
   );
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(() =>
+    token ? null : 'El enlace de acceso no contiene un código de verificación válido.'
+  );
 
-  useEffect(() => {
-    let cancelled = false;
+  const handleConfirmAccess = async () => {
+    if (!token) {
+      setStatus('error');
+      setErrorMessage(
+        'El enlace de acceso no contiene un código de verificación válido.'
+      );
+      return;
+    }
 
-    async function verifyMagicLink() {
-      await Promise.resolve();
-      if (cancelled || verifiedStartedRef.current) return;
-      verifiedStartedRef.current = true;
+    setStatus('verifying');
+    setErrorMessage(null);
 
-      if (!token) {
-        setStatus('error');
-        setErrorMessage(
-          'El enlace de acceso no contiene un código de verificación válido.'
-        );
+    try {
+      const res = await fetch('/api/portal/auth/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+      };
+
+      if (res.ok && data.success) {
+        setStatus('success');
+        router.replace('/portal');
         return;
       }
 
-      try {
-        const res = await fetch('/api/portal/auth/verify', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token }),
-        });
-
-        const data = (await res.json().catch(() => ({}))) as {
-          success?: boolean;
-          error?: string;
-        };
-
-        if (cancelled) return;
-
-        if (res.ok && data.success) {
-          setStatus('success');
-          router.replace('/portal');
-          return;
-        }
-
-        setStatus('error');
-        setErrorMessage(
-          data.error ||
-            'El enlace es inválido, ya fue utilizado o expiró. Solicita un nuevo enlace.'
-        );
-      } catch {
-        if (!cancelled) {
-          setStatus('error');
-          setErrorMessage(
-            'Error de conexión al validar tu enlace de acceso. Inténtalo nuevamente.'
-          );
-        }
-      }
+      setStatus('error');
+      setErrorMessage(
+        data.error ||
+          'El enlace es inválido, ya fue utilizado o expiró. Solicita un nuevo enlace.'
+      );
+    } catch {
+      setStatus('error');
+      setErrorMessage(
+        'Error de conexión al validar tu enlace de acceso. Inténtalo nuevamente.'
+      );
     }
-
-    void verifyMagicLink();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [router, token]);
+  };
 
   return (
     <div className="min-h-screen bg-[#F5F6F8] flex flex-col justify-center items-center px-4 py-10 relative">
@@ -97,6 +83,36 @@ function PortalAccesoContent() {
             className="object-contain"
           />
         </div>
+
+        {status === 'ready' && (
+          <div className="space-y-4 py-2">
+            <div className="w-14 h-14 rounded-2xl bg-[#FFFBF0] border border-[#FEB135] text-[#001558] flex items-center justify-center mx-auto">
+              <ShieldCheck className="w-7 h-7" />
+            </div>
+            <div className="space-y-1.5">
+              <h1 className="text-xl font-black text-[#001558]">
+                Enlace listo para ingresar
+              </h1>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Presiona el botón para iniciar tu sesión segura en el Portal del
+                Participante AGSCH.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleConfirmAccess()}
+              className="w-full inline-flex items-center justify-center gap-2 px-5 py-3.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white font-black text-xs uppercase tracking-wider shadow-md cursor-pointer transition-colors"
+            >
+              Confirmar e Ingresar al Portal
+              <ArrowRight className="w-4 h-4 text-[#FEB135]" />
+            </button>
+            <p className="text-[11px] text-slate-600 bg-[#F5F6F8] border border-slate-200 rounded-xl p-3 leading-relaxed">
+              ¿Abriste este enlace desde Gmail o Outlook en el celular? Si prefieres
+              navegar en Safari o Chrome, usa &ldquo;Abrir en navegador&rdquo; antes
+              de presionar confirmar.
+            </p>
+          </div>
+        )}
 
         {status === 'verifying' && (
           <div className="space-y-3 py-4">

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Image from 'next/image';
+import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import {
   Shield,
@@ -72,6 +73,38 @@ const SECTION_ANCHORS = [
   { href: '#sec-consentimiento', label: 'Consentimiento' },
 ];
 
+function toggleDietaryTag(current: string, tag: string): string {
+  if (tag === 'Dieta normal') {
+    const tokens = current
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return tokens.length === 1 && tokens[0].toLowerCase() === 'dieta normal'
+      ? ''
+      : 'Dieta normal';
+  }
+  const tokens = current
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => Boolean(s) && s.toLowerCase() !== 'dieta normal');
+  const existsIdx = tokens.findIndex(
+    (s) => s.toLowerCase() === tag.toLowerCase()
+  );
+  if (existsIdx >= 0) {
+    tokens.splice(existsIdx, 1);
+  } else {
+    tokens.push(tag);
+  }
+  return tokens.join(', ');
+}
+
+function hasDietaryTag(current: string, tag: string): boolean {
+  return current
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .includes(tag.toLowerCase());
+}
+
 export default function FichaMedicaPage() {
   const params = useParams<{ id?: string }>();
   const { toast } = useToast();
@@ -100,6 +133,15 @@ export default function FichaMedicaPage() {
   const [participantName, setParticipantName] = useState('');
   const [maskedEmail, setMaskedEmail] = useState('');
   const [debugOtp, setDebugOtp] = useState<string | null>(null);
+  const [otpCooldown, setOtpCooldown] = useState(0);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const timer = setInterval(() => {
+      setOtpCooldown((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [otpCooldown]);
 
   // Paso 3: Ficha Médica
   const [editToken, setEditToken] = useState<string | null>(null);
@@ -188,6 +230,7 @@ export default function FichaMedicaPage() {
       setParticipantName(data.participantName);
       setMaskedEmail(data.maskedEmail);
       setDebugOtp(data.debugCode || null);
+      setOtpCooldown(45);
       setStep(2);
       toast.success(
         `Código de verificación enviado a ${data.maskedEmail}`,
@@ -388,7 +431,7 @@ export default function FichaMedicaPage() {
   };
 
   const inputClassName =
-    'w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl px-3 py-2.5';
+    'w-full bg-white border border-slate-300 text-base sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl px-3 py-2.5';
 
   return (
     <div className="min-h-screen bg-[#F5F6F8] text-slate-800 flex flex-col font-sans print:bg-white">
@@ -411,10 +454,22 @@ export default function FichaMedicaPage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full bg-[#EEF2FF] border border-[#001558]/20 text-[#001558] text-xs font-bold flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/portal"
+              className="px-3 py-1.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold transition-colors"
+            >
+              Portal Participante
+            </Link>
+            <Link
+              href="/eventos"
+              className="px-3 py-1.5 rounded-xl bg-[#EEF2FF] hover:bg-[#dfe6ff] border border-[#001558]/20 text-[#001558] text-xs font-bold transition-colors"
+            >
+              Eventos
+            </Link>
+            <span className="hidden md:flex px-3 py-1 rounded-full bg-[#F5F6F8] border border-slate-200 text-[#001558] text-xs font-bold items-center gap-1.5">
               <Shield className="w-3.5 h-3.5 text-[#001558]" />
-              Portal Confidencial de Salud
+              Salud AGSCH
             </span>
           </div>
         </div>
@@ -440,7 +495,7 @@ export default function FichaMedicaPage() {
                       ? 'bg-[#FFFBF0] border-[#FEB135] text-[#001558] shadow-2xs'
                       : isCompleted
                         ? 'bg-emerald-50/70 border-emerald-200 text-emerald-900'
-                        : 'bg-[#F5F6F8] border-slate-200 text-slate-400'
+                        : 'bg-[#F5F6F8] border-slate-200 text-slate-500'
                   }`}
                 >
                   <span
@@ -449,7 +504,7 @@ export default function FichaMedicaPage() {
                         ? 'bg-[#001558] text-[#FEB135]'
                         : isCompleted
                           ? 'bg-emerald-600 text-white'
-                          : 'bg-white border border-slate-300 text-slate-400'
+                          : 'bg-white border border-slate-300 text-slate-600'
                     }`}
                   >
                     {isCompleted ? <CheckCircle2 className="w-4 h-4" /> : item.num}
@@ -494,17 +549,21 @@ export default function FichaMedicaPage() {
 
             <form onSubmit={handleRequestOtp} className="space-y-4 text-xs">
               <div>
-                <label className="block text-[#001558] font-bold uppercase tracking-wider mb-1.5">
+                <label
+                  htmlFor="ficha-auth-rut"
+                  className="block text-[#001558] font-bold uppercase tracking-wider mb-1.5"
+                >
                   RUT del Participante *
                 </label>
                 <input
+                  id="ficha-auth-rut"
                   type="text"
                   placeholder="Ej: 21.345.678-4"
                   value={rutInput}
                   onChange={(e) => setRutInput(e.target.value)}
                   onBlur={() => rutInput && setRutInput(formatRut(rutInput))}
                   required
-                  className={`${inputClassName} font-mono text-sm px-4 py-3`}
+                  className={`${inputClassName} font-mono text-base sm:text-sm px-4 py-3`}
                 />
                 <span className="text-[10px] text-slate-500 mt-1 block">
                   Identificador nacional oficial registrado en la nómina.
@@ -512,17 +571,21 @@ export default function FichaMedicaPage() {
               </div>
 
               <div>
-                <label className="block text-[#001558] font-bold uppercase tracking-wider mb-1.5">
+                <label
+                  htmlFor="ficha-auth-email"
+                  className="block text-[#001558] font-bold uppercase tracking-wider mb-1.5"
+                >
                   Correo del Apoderado o Participante (Opcional)
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                  <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" aria-hidden="true" />
                   <input
+                    id="ficha-auth-email"
                     type="email"
                     placeholder="correo@ejemplo.cl"
                     value={emailInput}
                     onChange={(e) => setEmailInput(e.target.value)}
-                    className={`${inputClassName} pl-10 pr-4 py-3 text-sm`}
+                    className={`${inputClassName} pl-10 pr-4 py-3 text-base sm:text-sm`}
                   />
                 </div>
                 <div className="mt-2 p-2.5 rounded-xl bg-[#FFFBF0] border border-[#FEB135]/40 border-l-4 border-l-[#FEB135] text-[11px] text-[#001558]">
@@ -595,11 +658,17 @@ export default function FichaMedicaPage() {
 
             <form onSubmit={handleVerifyOtp} className="space-y-4 text-xs">
               <div>
-                <label className="block text-[#001558] font-bold uppercase tracking-wider mb-1.5 text-center">
+                <label
+                  htmlFor="ficha-otp-input"
+                  className="block text-[#001558] font-bold uppercase tracking-wider mb-1.5 text-center"
+                >
                   Código de 6 Dígitos
                 </label>
                 <input
+                  id="ficha-otp-input"
                   type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
                   maxLength={6}
                   placeholder="123456"
                   value={otpCode}
@@ -630,7 +699,17 @@ export default function FichaMedicaPage() {
                 )}
               </button>
 
-              <div className="text-center pt-2">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={requestingOtp || otpCooldown > 0}
+                  onClick={(e) => void handleRequestOtp(e as unknown as React.FormEvent)}
+                  className="text-xs font-bold text-[#001558] hover:underline disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {otpCooldown > 0
+                    ? `Reenviar código en ${otpCooldown}s`
+                    : 'Reenviar código'}
+                </button>
                 <button
                   type="button"
                   onClick={() => {
@@ -639,7 +718,7 @@ export default function FichaMedicaPage() {
                   }}
                   className="text-xs text-slate-600 hover:text-[#001558] underline cursor-pointer font-medium"
                 >
-                  ← Volver a ingresar otro RUT o correo
+                  ← Cambiar RUT o correo
                 </button>
               </div>
             </form>
@@ -707,11 +786,11 @@ export default function FichaMedicaPage() {
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs text-slate-600 pt-1">
                   <div>
-                    <span className="text-slate-400 text-[10px] block uppercase font-bold">RUT</span>
+                    <span className="text-slate-500 text-[10px] block uppercase font-bold">RUT</span>
                     <span className="font-mono font-bold text-[#001558]">{participant.rut}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-[10px] block uppercase font-bold">Fecha Nacimiento</span>
+                    <span className="text-slate-500 text-[10px] block uppercase font-bold">Fecha Nacimiento</span>
                     <span className="font-medium text-slate-800">
                       {participant.birthDate
                         ? new Date(participant.birthDate).toLocaleDateString('es-CL')
@@ -719,11 +798,11 @@ export default function FichaMedicaPage() {
                     </span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-[10px] block uppercase font-bold">Grupo Scout</span>
+                    <span className="text-slate-500 text-[10px] block uppercase font-bold">Grupo Scout</span>
                     <span className="font-medium text-slate-800">{participant.scoutGroup || 'N/A'}</span>
                   </div>
                   <div>
-                    <span className="text-slate-400 text-[10px] block uppercase font-bold">Estado Ficha</span>
+                    <span className="text-slate-500 text-[10px] block uppercase font-bold">Estado Ficha</span>
                     <span
                       className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold border ${
                         medicalRecord?.completionStatus === 'COMPLETED' ||
@@ -929,7 +1008,7 @@ export default function FichaMedicaPage() {
                   aria-label="Secciones de la ficha médica"
                   className="bg-white border border-slate-200 rounded-2xl p-2.5 shadow-2xs flex flex-wrap items-center gap-1.5 print:hidden"
                 >
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 px-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-500 px-2">
                     Ir a:
                   </span>
                   {SECTION_ANCHORS.map((sec) => (
@@ -955,10 +1034,14 @@ export default function FichaMedicaPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">
+                      <label
+                        htmlFor="ficha-blood-type"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
                         Grupo Sanguíneo / Factor Rh *
                       </label>
                       <select
+                        id="ficha-blood-type"
                         value={bloodType}
                         onChange={(e) => setBloodType(e.target.value)}
                         className={`${inputClassName} font-bold`}
@@ -977,8 +1060,14 @@ export default function FichaMedicaPage() {
                     </div>
 
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">Estatura (cm)</label>
+                      <label
+                        htmlFor="ficha-height"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
+                        Estatura (cm)
+                      </label>
                       <input
+                        id="ficha-height"
                         type="number"
                         placeholder="Ej: 168"
                         value={heightCm}
@@ -988,8 +1077,14 @@ export default function FichaMedicaPage() {
                     </div>
 
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">Peso (kg)</label>
+                      <label
+                        htmlFor="ficha-weight"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
+                        Peso (kg)
+                      </label>
                       <input
+                        id="ficha-weight"
                         type="number"
                         placeholder="Ej: 62"
                         value={weightKg}
@@ -1006,14 +1101,20 @@ export default function FichaMedicaPage() {
                   className="scroll-mt-24 bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4"
                 >
                   <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-[#001558] font-bold text-xs uppercase tracking-wider">
-                    <Phone className="w-4 h-4 text-[#FEB135]" />
+                    <Phone className="w-4 h-4 text-[#FEB135]" aria-hidden="true" />
                     <span>2. Contacto de Emergencia en Chile (Apoderado / Familiar Directo)</span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">Nombre Completo *</label>
+                      <label
+                        htmlFor="ficha-emg-name"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
+                        Nombre Completo *
+                      </label>
                       <input
+                        id="ficha-emg-name"
                         type="text"
                         value={emergencyContactName}
                         onChange={(e) => setEmergencyContactName(e.target.value)}
@@ -1022,8 +1123,14 @@ export default function FichaMedicaPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">Parentesco / Relación *</label>
+                      <label
+                        htmlFor="ficha-emg-rel"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
+                        Parentesco / Relación *
+                      </label>
                       <input
+                        id="ficha-emg-rel"
                         type="text"
                         placeholder="Madre, Padre, Cónyuge..."
                         value={emergencyContactRelation}
@@ -1033,8 +1140,14 @@ export default function FichaMedicaPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">Teléfono con código de país *</label>
+                      <label
+                        htmlFor="ficha-emg-phone"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
+                        Teléfono con código de país *
+                      </label>
                       <input
+                        id="ficha-emg-phone"
                         type="tel"
                         placeholder="+56 9 1234 5678"
                         value={emergencyContactPhone}
@@ -1044,8 +1157,14 @@ export default function FichaMedicaPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">Correo Electrónico *</label>
+                      <label
+                        htmlFor="ficha-emg-email"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
+                        Correo Electrónico *
+                      </label>
                       <input
+                        id="ficha-emg-email"
                         type="email"
                         value={emergencyContactEmail}
                         onChange={(e) => setEmergencyContactEmail(e.target.value)}
@@ -1062,16 +1181,20 @@ export default function FichaMedicaPage() {
                   className="scroll-mt-24 bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4"
                 >
                   <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-[#001558] font-bold text-xs uppercase tracking-wider">
-                    <ShieldCheck className="w-4 h-4 text-[#FEB135]" />
+                    <ShieldCheck className="w-4 h-4 text-[#FEB135]" aria-hidden="true" />
                     <span>3. Seguro de Asistencia Internacional en Viaje</span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">
+                      <label
+                        htmlFor="ficha-ins-company"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
                         Aseguradora / Convenio
                       </label>
                       <input
+                        id="ficha-ins-company"
                         type="text"
                         placeholder="Seguro de Asistencia en Viaje / Evento"
                         value={insuranceCompany}
@@ -1080,10 +1203,14 @@ export default function FichaMedicaPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">
+                      <label
+                        htmlFor="ficha-ins-policy"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
                         N° de Póliza (si aplica)
                       </label>
                       <input
+                        id="ficha-ins-policy"
                         type="text"
                         placeholder="Póliza Grupal Contingente AGSCH"
                         value={insurancePolicyNumber}
@@ -1092,10 +1219,14 @@ export default function FichaMedicaPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">
+                      <label
+                        htmlFor="ficha-ins-phone"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
                         Teléfono de Asistencia 24/7
                       </label>
                       <input
+                        id="ficha-ins-phone"
                         type="tel"
                         placeholder="+56 2 2999 0000"
                         value={insuranceEmergencyPhone}
@@ -1141,15 +1272,19 @@ export default function FichaMedicaPage() {
                   </div>
 
                   <div className="text-xs space-y-1.5">
-                    <label className="block text-slate-700 font-bold">
+                    <label
+                      htmlFor="ficha-allergies"
+                      className="block text-slate-700 font-bold"
+                    >
                       Detalle de Alergias (Medicamentos, Maní, Mariscos, Picaduras, Látex, etc.)
                     </label>
                     <textarea
+                      id="ficha-allergies"
                       rows={2}
                       placeholder="Ej: Penicilina (shock anafiláctico), Picadura de avispa (porta EpiPen), Maní..."
                       value={allergiesES}
                       onChange={(e) => setAllergiesES(e.target.value)}
-                      className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-3"
+                      className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-3 text-base sm:text-sm"
                     />
                     <span className="text-[10px] text-slate-500 block">
                       Si no tiene ninguna alergia conocida, escribe &quot;Ninguna conocida&quot;.
@@ -1164,7 +1299,7 @@ export default function FichaMedicaPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
                     <div className="flex items-center gap-2 text-[#001558] font-bold text-xs uppercase tracking-wider">
-                      <Heart className="w-4 h-4 text-[#FEB135]" />
+                      <Heart className="w-4 h-4 text-[#FEB135]" aria-hidden="true" />
                       <span>5. Condiciones Médicas Crónicas / Diagnósticos Previos</span>
                     </div>
 
@@ -1180,12 +1315,16 @@ export default function FichaMedicaPage() {
                   </div>
 
                   <div className="text-xs space-y-1.5">
+                    <label htmlFor="ficha-chronic" className="sr-only">
+                      Condiciones médicas crónicas o diagnósticos previos
+                    </label>
                     <textarea
+                      id="ficha-chronic"
                       rows={2}
                       placeholder="Ej: Asma bronquial inducida por ejercicio, Diabetes tipo 1, Celiaquía, Epilepsia..."
                       value={chronicConditionsES}
                       onChange={(e) => setChronicConditionsES(e.target.value)}
-                      className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-3"
+                      className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-3 text-base sm:text-sm"
                     />
                     <span className="text-[10px] text-slate-500 block">
                       Indica cualquier condición que requiera seguimiento o atención por el equipo de salud del evento.
@@ -1225,12 +1364,19 @@ export default function FichaMedicaPage() {
                   </div>
 
                   <div className="text-xs space-y-1.5">
+                    <label
+                      htmlFor="ficha-meds"
+                      className="sr-only"
+                    >
+                      Medicamentos habituales y dosis
+                    </label>
                     <textarea
+                      id="ficha-meds"
                       rows={2}
                       placeholder="Ej: Salbutamol inhalador 2 puffs cada 8 horas en caso de crisis; Insulina glargina 14 unidades en la noche..."
                       value={currentMedicationsES}
                       onChange={(e) => setCurrentMedicationsES(e.target.value)}
-                      className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-3"
+                      className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-3 text-base sm:text-sm"
                     />
                     <span className="text-[10px] text-slate-500 block">
                       Incluye principio activo, dosis exacta, frecuencia y si el participante es autónomo en su administración.
@@ -1241,29 +1387,43 @@ export default function FichaMedicaPage() {
                 {/* 7. Restricciones Alimentarias y Dietas */}
                 <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-xs space-y-4">
                   <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-[#001558] font-bold text-xs uppercase tracking-wider">
-                    <FileText className="w-4 h-4 text-emerald-600" />
+                    <FileText className="w-4 h-4 text-emerald-600" aria-hidden="true" />
                     <span>7. Régimen Alimentario / Intolerancias</span>
                   </div>
 
                   <div className="text-xs space-y-2">
+                    <label htmlFor="ficha-diet" className="sr-only">
+                      Régimen alimentario e intolerancias
+                    </label>
                     <input
+                      id="ficha-diet"
                       type="text"
                       placeholder="Ej: Vegetariano, Vegano, Celíaco estricto (sin gluten), Sin lactosa, Kosher..."
                       value={dietaryRestrictionsES}
                       onChange={(e) => setDietaryRestrictionsES(e.target.value)}
-                      className={`${inputClassName} px-4 py-3 text-xs`}
+                      className={`${inputClassName} px-4 py-3`}
                     />
                     <div className="flex flex-wrap gap-2 pt-1">
-                      {['Vegetariano', 'Vegano', 'Sin gluten (Celíaco)', 'Sin lactosa', 'Dieta normal'].map((d) => (
-                        <button
-                          key={d}
-                          type="button"
-                          onClick={() => setDietaryRestrictionsES(d)}
-                          className="px-2.5 py-1 rounded-lg bg-[#F5F6F8] border border-slate-200 hover:border-[#001558] text-[11px] text-[#001558] font-semibold cursor-pointer transition-colors"
-                        >
-                          + {d}
-                        </button>
-                      ))}
+                      {['Vegetariano', 'Vegano', 'Sin gluten (Celíaco)', 'Sin lactosa', 'Dieta normal'].map((d) => {
+                        const active = hasDietaryTag(dietaryRestrictionsES, d);
+                        return (
+                          <button
+                            key={d}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() =>
+                              setDietaryRestrictionsES((prev) => toggleDietaryTag(prev, d))
+                            }
+                            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                              active
+                                ? 'bg-[#001558] border-[#001558] text-white'
+                                : 'bg-[#F5F6F8] border-slate-200 hover:border-[#001558] text-[#001558]'
+                            }`}
+                          >
+                            {active ? `✓ ${d}` : `+ ${d}`}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -1280,10 +1440,14 @@ export default function FichaMedicaPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">
+                      <label
+                        htmlFor="ficha-tetanus-year"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
                         Año Última Dosis Antitetánica *
                       </label>
                       <input
+                        id="ficha-tetanus-year"
                         type="text"
                         placeholder="Ej: 2024"
                         value={tetanusLastDoseYear}
@@ -1297,15 +1461,19 @@ export default function FichaMedicaPage() {
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="block text-slate-700 font-bold mb-1">
+                      <label
+                        htmlFor="ficha-other-vaccines"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
                         Otras Vacunas Relevantes
                       </label>
                       <input
+                        id="ficha-other-vaccines"
                         type="text"
                         placeholder="Ej: Hepatitis A/B, Tres Vírica (MMR), COVID-19..."
                         value={vaccinationRecordsES}
                         onChange={(e) => setVaccinationRecordsES(e.target.value)}
-                        className={`${inputClassName} text-xs`}
+                        className={inputClassName}
                       />
                     </div>
                   </div>
@@ -1320,33 +1488,51 @@ export default function FichaMedicaPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">Cirugías / Traumas</label>
+                      <label
+                        htmlFor="ficha-surgeries"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
+                        Cirugías / Traumas
+                      </label>
                       <textarea
+                        id="ficha-surgeries"
                         rows={2}
                         placeholder="Ej: Apendicectomía (2022), Fractura de brazo..."
                         value={pastSurgeriesInjuriesES}
                         onChange={(e) => setPastSurgeriesInjuriesES(e.target.value)}
-                        className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-2.5"
+                        className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-2.5 text-base sm:text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">Dispositivos Médicos</label>
+                      <label
+                        htmlFor="ficha-devices"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
+                        Dispositivos Médicos
+                      </label>
                       <textarea
+                        id="ficha-devices"
                         rows={2}
                         placeholder="Ej: Lentes ópticos de repuesto, Frenillos / Brackets, Aparato auditivo..."
                         value={devicesImplantsES}
                         onChange={(e) => setDevicesImplantsES(e.target.value)}
-                        className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-2.5"
+                        className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-2.5 text-base sm:text-sm"
                       />
                     </div>
                     <div>
-                      <label className="block text-slate-700 font-bold mb-1">Capacidad Física y Natación</label>
+                      <label
+                        htmlFor="ficha-physical"
+                        className="block text-slate-700 font-bold mb-1"
+                      >
+                        Capacidad Física y Natación
+                      </label>
                       <textarea
+                        id="ficha-physical"
                         rows={2}
                         placeholder="Ej: Sabe nadar bien, Dificultad para caminatas de más de 10 km..."
                         value={physicalLimitationsES}
                         onChange={(e) => setPhysicalLimitationsES(e.target.value)}
-                        className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-2.5"
+                        className="w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl p-2.5 text-base sm:text-sm"
                       />
                     </div>
                   </div>
@@ -1383,8 +1569,14 @@ export default function FichaMedicaPage() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs pt-2">
                     <div>
-                      <label className="block text-[#001558] font-bold mb-1">Nombre del Declarante *</label>
+                      <label
+                        htmlFor="ficha-declarant-name"
+                        className="block text-[#001558] font-bold mb-1"
+                      >
+                        Nombre del Declarante *
+                      </label>
                       <input
+                        id="ficha-declarant-name"
                         type="text"
                         value={declaredByName}
                         onChange={(e) => setDeclaredByName(e.target.value)}
@@ -1394,8 +1586,14 @@ export default function FichaMedicaPage() {
                     </div>
 
                     <div>
-                      <label className="block text-[#001558] font-bold mb-1">RUT del Declarante *</label>
+                      <label
+                        htmlFor="ficha-declarant-rut"
+                        className="block text-[#001558] font-bold mb-1"
+                      >
+                        RUT del Declarante *
+                      </label>
                       <input
+                        id="ficha-declarant-rut"
                         type="text"
                         placeholder="Ej: 12.345.678-9"
                         value={declaredByRut}
@@ -1406,8 +1604,14 @@ export default function FichaMedicaPage() {
                     </div>
 
                     <div>
-                      <label className="block text-[#001558] font-bold mb-1">Calidad del Declarante *</label>
+                      <label
+                        htmlFor="ficha-declarant-role"
+                        className="block text-[#001558] font-bold mb-1"
+                      >
+                        Calidad del Declarante *
+                      </label>
                       <select
+                        id="ficha-declarant-role"
                         value={declaredByRole}
                         onChange={(e) => setDeclaredByRole(e.target.value)}
                         className={`${inputClassName} font-bold`}

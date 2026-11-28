@@ -31,7 +31,7 @@ interface PortalSupportTicketsProps {
 }
 
 const INPUT_CLASS =
-  'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-xs sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all';
+  'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all';
 
 const PORTAL_SIGNATURE_RE = /\n\n— Enviado desde el Portal del Participante \([^)]*\)$/;
 
@@ -297,7 +297,7 @@ export function PortalSupportTickets({ participantName, eventName }: PortalSuppo
               {PORTAL_TICKET_CATEGORIES.map((c) => (
                 <label
                   key={c.value}
-                  className={`p-3 rounded-xl border cursor-pointer transition-colors ${
+                  className={`p-3 rounded-xl border cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-[#001558] focus-within:ring-offset-1 ${
                     category === c.value
                       ? 'bg-[#EEF2FF] border-[#001558] text-[#001558]'
                       : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'

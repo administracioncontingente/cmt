@@ -23,6 +23,7 @@ export interface AppShellContextValue {
   activeEvent: EventSummary | null;
   permissions: EventPermissions | null;
   statsData: DashboardStatsDTO | null;
+  statsError: string | null;
   currency: string;
   loadingStats: boolean;
   eventVersion: number;
@@ -47,6 +48,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [activeEvent, setActiveEvent] = useState<EventSummary | null>(null);
   const [permissions, setPermissions] = useState<EventPermissions | null>(null);
   const [statsData, setStatsData] = useState<DashboardStatsDTO | null>(null);
+  const [statsError, setStatsError] = useState<string | null>(null);
   const [loadingStats, setLoadingStats] = useState(true);
   const [eventVersion, setEventVersion] = useState(0);
 
@@ -99,9 +101,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           setStatsData(data);
           setActiveEvent(data.event ?? null);
           setPermissions(data.permissions ?? null);
+          setStatsError(null);
+        } else if (!cancelled) {
+          const body = (await res.json().catch(() => ({}))) as { error?: string };
+          setStatsError(body.error || 'No se pudieron cargar las estadísticas del evento');
         }
       } catch (err) {
         console.error('Error fetching stats:', err);
+        if (!cancelled) {
+          setStatsError('Error de conexión al cargar las estadísticas del evento');
+        }
       } finally {
         if (!cancelled) {
           setLoadingStats(false);
@@ -126,9 +135,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           setActiveEvent(data.event);
         }
         setPermissions(data.permissions ?? null);
+        setStatsError(null);
+      } else {
+        const body = (await res.json().catch(() => ({}))) as { error?: string };
+        setStatsError(body.error || 'No se pudieron actualizar las estadísticas del evento');
       }
     } catch (err) {
       console.error('Error refreshing stats:', err);
+      setStatsError('Error de conexión al actualizar las estadísticas del evento');
     } finally {
       setLoadingStats(false);
     }
@@ -151,6 +165,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       activeEvent,
       permissions,
       statsData,
+      statsError,
       currency,
       loadingStats,
       eventVersion,
@@ -161,6 +176,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       activeEvent,
       permissions,
       statsData,
+      statsError,
       currency,
       loadingStats,
       eventVersion,
@@ -179,9 +195,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <AppShellContext.Provider value={contextValue}>
       <div className="min-h-screen bg-[#F5F6F8] text-slate-800 flex flex-col font-sans">
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:px-4 focus:py-2 focus:rounded-xl focus:bg-[#001558] focus:text-white focus:font-bold focus:text-xs focus:shadow-lg"
+        >
+          Ir al contenido principal
+        </a>
         <Navbar user={user} onEventChange={handleEventChange} />
 
-        <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {children}
         </main>
 

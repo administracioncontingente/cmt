@@ -72,7 +72,39 @@ interface SavePortalMedicalResponse {
 }
 
 const INPUT_CLASS =
-  'w-full bg-white border border-slate-300 text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl px-3.5 py-2.5 transition-all';
+  'w-full bg-white border border-slate-300 text-base sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none rounded-xl px-3.5 py-2.5 transition-all';
+
+function toggleDietaryTag(current: string, tag: string): string {
+  if (tag === 'Dieta normal') {
+    const tokens = current
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return tokens.length === 1 && tokens[0].toLowerCase() === 'dieta normal'
+      ? ''
+      : 'Dieta normal';
+  }
+  const tokens = current
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => Boolean(s) && s.toLowerCase() !== 'dieta normal');
+  const existsIdx = tokens.findIndex(
+    (s) => s.toLowerCase() === tag.toLowerCase()
+  );
+  if (existsIdx >= 0) {
+    tokens.splice(existsIdx, 1);
+  } else {
+    tokens.push(tag);
+  }
+  return tokens.join(', ');
+}
+
+function hasDietaryTag(current: string, tag: string): boolean {
+  return current
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .includes(tag.toLowerCase());
+}
 
 function formatDeterministicDate(value?: string | Date | null): string {
   if (!value) return 'No informada';
@@ -331,7 +363,7 @@ export function PortalMedicalForm({
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs text-slate-600 pt-1">
             <div>
-              <span className="text-slate-400 text-[10px] block uppercase font-bold">
+              <span className="text-slate-500 text-[10px] block uppercase font-bold">
                 RUT
               </span>
               <span className="font-mono font-bold text-[#001558]">
@@ -339,7 +371,7 @@ export function PortalMedicalForm({
               </span>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px] block uppercase font-bold">
+              <span className="text-slate-500 text-[10px] block uppercase font-bold">
                 Fecha Nacimiento
               </span>
               <span className="font-medium text-slate-800">
@@ -347,7 +379,7 @@ export function PortalMedicalForm({
               </span>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px] block uppercase font-bold">
+              <span className="text-slate-500 text-[10px] block uppercase font-bold">
                 Grupo Scout
               </span>
               <span className="font-medium text-slate-800">
@@ -355,7 +387,7 @@ export function PortalMedicalForm({
               </span>
             </div>
             <div>
-              <span className="text-slate-400 text-[10px] block uppercase font-bold">
+              <span className="text-slate-500 text-[10px] block uppercase font-bold">
                 Grupo Sanguíneo
               </span>
               <span className="font-black text-red-700">
@@ -1118,16 +1150,29 @@ export function PortalMedicalForm({
                   'Sin gluten (Celíaco)',
                   'Sin lactosa',
                   'Dieta normal',
-                ].map((opt) => (
-                  <button
-                    key={opt}
-                    type="button"
-                    onClick={() => updateField('dietaryRestrictionsES', opt)}
-                    className="px-2.5 py-1 rounded-lg bg-[#F5F6F8] border border-slate-200 hover:border-[#001558] text-[11px] text-[#001558] font-semibold cursor-pointer transition-colors"
-                  >
-                    + {opt}
-                  </button>
-                ))}
+                ].map((opt) => {
+                  const active = hasDietaryTag(fields.dietaryRestrictionsES, opt);
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        updateField(
+                          'dietaryRestrictionsES',
+                          toggleDietaryTag(fields.dietaryRestrictionsES, opt)
+                        )
+                      }
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition-colors ${
+                        active
+                          ? 'bg-[#001558] border-[#001558] text-white'
+                          : 'bg-[#F5F6F8] border-slate-200 hover:border-[#001558] text-[#001558]'
+                      }`}
+                    >
+                      {active ? `✓ ${opt}` : `+ ${opt}`}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </section>

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
   X,
   Upload,
@@ -34,6 +35,8 @@ export function ImportModal({
 }: ImportModalProps) {
   const { toast } = useToast();
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const dragCounterRef = useRef(0);
 
   const [file, setFile] = useState<File | null>(null);
@@ -42,18 +45,12 @@ export function ImportModal({
   const [result, setResult] = useState<ImportResultDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !uploading) {
-        onClose();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [uploading, onClose]);
+  useDialogA11y({
+    isOpen: true,
+    onClose,
+    containerRef: dialogRef,
+    disabled: uploading,
+  });
 
   const acceptSelectedFile = (candidate: File) => {
     if (!isValidSpreadsheetFile(candidate)) {
@@ -165,10 +162,11 @@ export function ImportModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-xl overflow-hidden"
       >
         {/* Header */}
         <div className="px-6 py-4 bg-[#001558] text-white border-b-4 border-b-[#FEB135] flex items-center justify-between">
@@ -290,18 +288,19 @@ export function ImportModal({
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
-            className={`border-2 border-dashed rounded-2xl p-6 text-center transition-all ${
+            className={`border-2 border-dashed rounded-2xl p-6 text-center transition-all focus-within:ring-2 focus-within:ring-[#001558] focus-within:ring-offset-2 ${
               isDragging
                 ? 'border-[#001558] bg-[#FFF8E1] ring-2 ring-[#FEB135]'
                 : 'border-slate-300 hover:border-[#001558] bg-[#F5F6F8] hover:bg-[#FFFBF0]/60'
             }`}
           >
             <input
+              ref={fileInputRef}
               type="file"
               id="file-upload"
               accept=".xlsx,.xls,.csv"
               onChange={handleFileChange}
-              className="hidden"
+              className="sr-only"
             />
             <label
               htmlFor="file-upload"
@@ -342,7 +341,10 @@ export function ImportModal({
               </div>
               <button
                 type="button"
-                onClick={() => setFile(null)}
+                onClick={() => {
+                  setFile(null);
+                  if (fileInputRef.current) fileInputRef.current.value = '';
+                }}
                 disabled={uploading}
                 className="text-slate-500 hover:text-red-700 text-xs font-semibold cursor-pointer shrink-0 ml-2 disabled:opacity-50"
               >

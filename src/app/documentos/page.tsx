@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import Link from 'next/link';
 import {
   AlertCircle,
@@ -113,6 +114,7 @@ function DocumentConsoleContent() {
   const [deletingDoc, setDeletingDoc] = useState(false);
 
   // Document modal state
+  const docDialogRef = useRef<HTMLDivElement>(null);
   const [isDocModalOpen, setIsDocModalOpen] = useState(false);
   const [editingDoc, setEditingDoc] = useState<EventDocumentDTO | null>(null);
   const [savingDoc, setSavingDoc] = useState(false);
@@ -322,12 +324,19 @@ function DocumentConsoleContent() {
     setIsDocModalOpen(true);
   };
 
-  const closeDocModal = () => {
+  const closeDocModal = useCallback(() => {
     if (savingDoc) return;
     setIsDocModalOpen(false);
     setEditingDoc(null);
     setModalError(null);
-  };
+  }, [savingDoc]);
+
+  useDialogA11y({
+    isOpen: isDocModalOpen,
+    onClose: closeDocModal,
+    containerRef: docDialogRef,
+    disabled: savingDoc,
+  });
 
   const handleSelectFile = (file: File | null) => {
     setModalError(null);
@@ -739,6 +748,7 @@ function DocumentConsoleContent() {
                 <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3 pointer-events-none" />
                 <input
                   type="text"
+                  aria-label="Buscar documentos por título, código, resumen o archivo"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Buscar por título, código (CIRC-01), resumen o archivo..."
@@ -793,10 +803,11 @@ function DocumentConsoleContent() {
               <button
                 type="button"
                 onClick={() => void loadDocuments()}
+                aria-label="Actualizar lista de documentos"
                 title="Actualizar lista"
                 className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#F5F6F8] hover:bg-slate-200 border border-slate-200 text-[#001558] text-xs font-bold cursor-pointer"
               >
-                <RefreshCw className="w-3.5 h-3.5" />
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             </div>
 
@@ -1020,10 +1031,11 @@ function DocumentConsoleContent() {
                               <button
                                 type="button"
                                 onClick={() => setDocToDelete(doc)}
+                                aria-label={`Eliminar documento ${doc.title}`}
                                 title="Eliminar documento"
                                 className="inline-flex items-center justify-center p-1.5 rounded-lg bg-white hover:bg-red-50 border border-slate-200 hover:border-red-200 text-slate-500 hover:text-red-700 transition-colors cursor-pointer"
                               >
-                                <Trash2 className="w-4 h-4" />
+                                <Trash2 className="w-4 h-4" aria-hidden="true" />
                               </button>
                             </>
                           )}
@@ -1103,10 +1115,14 @@ function DocumentConsoleContent() {
                 {/* Main info fields */}
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
                   <div className="lg:col-span-2">
-                    <label className="block text-xs font-bold text-[#001558] mb-1.5">
+                    <label
+                      htmlFor="pub-headline"
+                      className="block text-xs font-bold text-[#001558] mb-1.5"
+                    >
                       Bajada o Titular Público del Evento
                     </label>
                     <input
+                      id="pub-headline"
                       type="text"
                       disabled={!canManageEventPage}
                       maxLength={200}
@@ -1118,11 +1134,15 @@ function DocumentConsoleContent() {
                   </div>
 
                   <div className="lg:col-span-2">
-                    <label className="block text-xs font-bold text-[#001558] mb-1.5">
+                    <label
+                      htmlFor="pub-summary"
+                      className="block text-xs font-bold text-[#001558] mb-1.5"
+                    >
                       Descripción Detallada (&ldquo;Acerca del Evento y
                       Contingente&rdquo;)
                     </label>
                     <textarea
+                      id="pub-summary"
                       rows={5}
                       disabled={!canManageEventPage}
                       placeholder="Explica de qué se trata el evento, objetivos del contingente, requisitos generales y recomendaciones..."
@@ -1133,10 +1153,14 @@ function DocumentConsoleContent() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#001558] mb-1.5">
+                    <label
+                      htmlFor="pub-venue"
+                      className="block text-xs font-bold text-[#001558] mb-1.5"
+                    >
                       Detalles de Sede, Traslado y Alojamiento
                     </label>
                     <textarea
+                      id="pub-venue"
                       rows={4}
                       disabled={!canManageEventPage}
                       placeholder="Información del campo, isla/parque, traslados, clima esperado o logística en sede..."
@@ -1147,10 +1171,14 @@ function DocumentConsoleContent() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#001558] mb-1.5">
+                    <label
+                      htmlFor="pub-reg-info"
+                      className="block text-xs font-bold text-[#001558] mb-1.5"
+                    >
                       Instrucciones de Inscripción y Requisitos
                     </label>
                     <textarea
+                      id="pub-reg-info"
                       rows={4}
                       disabled={!canManageEventPage}
                       placeholder="Edades mínimas, vigencia de registro institucional, etapas de pago y documentación exigida..."
@@ -1164,10 +1192,14 @@ function DocumentConsoleContent() {
                 {/* Contact & Visual Identity */}
                 <div className="border-t border-slate-200 pt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-[#001558] mb-1.5">
+                    <label
+                      htmlFor="pub-email"
+                      className="block text-xs font-bold text-[#001558] mb-1.5"
+                    >
                       Correo de Contacto Oficial
                     </label>
                     <input
+                      id="pub-email"
                       type="email"
                       disabled={!canManageEventPage}
                       placeholder="contingente@agsch.cl"
@@ -1178,10 +1210,14 @@ function DocumentConsoleContent() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#001558] mb-1.5">
+                    <label
+                      htmlFor="pub-phone"
+                      className="block text-xs font-bold text-[#001558] mb-1.5"
+                    >
                       Teléfono / WhatsApp de Coordinación
                     </label>
                     <input
+                      id="pub-phone"
                       type="text"
                       disabled={!canManageEventPage}
                       placeholder="+56 9 0000 0000"
@@ -1192,10 +1228,14 @@ function DocumentConsoleContent() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#001558] mb-1.5">
+                    <label
+                      htmlFor="pub-website"
+                      className="block text-xs font-bold text-[#001558] mb-1.5"
+                    >
                       Sitio Web Oficial Externo
                     </label>
                     <input
+                      id="pub-website"
                       type="url"
                       disabled={!canManageEventPage}
                       placeholder="https://..."
@@ -1206,10 +1246,14 @@ function DocumentConsoleContent() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#001558] mb-1.5">
+                    <label
+                      htmlFor="pub-banner"
+                      className="block text-xs font-bold text-[#001558] mb-1.5"
+                    >
                       Imagen Banner Opcional (URL HTTPS)
                     </label>
                     <input
+                      id="pub-banner"
                       type="url"
                       disabled={!canManageEventPage}
                       placeholder="https://..."
@@ -1220,18 +1264,23 @@ function DocumentConsoleContent() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#001558] mb-1.5">
+                    <label
+                      htmlFor="pub-theme-color"
+                      className="block text-xs font-bold text-[#001558] mb-1.5"
+                    >
                       Color Principal (Hex)
                     </label>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
+                        aria-label="Selector visual de color principal"
                         disabled={!canManageEventPage}
                         value={safeHexColor(themeColor, '#001558')}
                         onChange={(e) => setThemeColor(e.target.value)}
                         className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer shrink-0 p-0.5 bg-white"
                       />
                       <input
+                        id="pub-theme-color"
                         type="text"
                         disabled={!canManageEventPage}
                         value={themeColor}
@@ -1242,18 +1291,23 @@ function DocumentConsoleContent() {
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-[#001558] mb-1.5">
+                    <label
+                      htmlFor="pub-accent-color"
+                      className="block text-xs font-bold text-[#001558] mb-1.5"
+                    >
                       Color Acento (Hex)
                     </label>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
+                        aria-label="Selector visual de color acento"
                         disabled={!canManageEventPage}
                         value={safeHexColor(accentColor, '#FEB135')}
                         onChange={(e) => setAccentColor(e.target.value)}
                         className="w-10 h-10 rounded-lg border border-slate-300 cursor-pointer shrink-0 p-0.5 bg-white"
                       />
                       <input
+                        id="pub-accent-color"
                         type="text"
                         disabled={!canManageEventPage}
                         value={accentColor}
@@ -1314,26 +1368,29 @@ function DocumentConsoleContent() {
                                   disabled={idx === 0}
                                   onClick={() => handleMoveHighlight(idx, -1)}
                                   title="Subir"
+                                  aria-label={`Subir aviso ${idx + 1}`}
                                   className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-[#001558] disabled:opacity-40 cursor-pointer"
                                 >
-                                  <ArrowUp className="w-3.5 h-3.5" />
+                                  <ArrowUp className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
                                   disabled={idx === highlights.length - 1}
                                   onClick={() => handleMoveHighlight(idx, 1)}
                                   title="Bajar"
+                                  aria-label={`Bajar aviso ${idx + 1}`}
                                   className="p-1.5 rounded-lg bg-white border border-slate-200 text-slate-600 hover:text-[#001558] disabled:opacity-40 cursor-pointer"
                                 >
-                                  <ArrowDown className="w-3.5 h-3.5" />
+                                  <ArrowDown className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleRemoveHighlight(idx)}
                                   title="Eliminar aviso"
+                                  aria-label={`Eliminar aviso ${idx + 1}`}
                                   className="p-1.5 rounded-lg bg-white border border-slate-200 text-red-600 hover:bg-red-50 cursor-pointer"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                                 </button>
                               </div>
                             )}
@@ -1341,10 +1398,14 @@ function DocumentConsoleContent() {
 
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                              <label
+                                htmlFor={`hl-title-${hl.id}`}
+                                className="block text-[11px] font-bold text-slate-700 mb-1"
+                              >
                                 Título *
                               </label>
                               <input
+                                id={`hl-title-${hl.id}`}
                                 type="text"
                                 disabled={!canManageEventPage}
                                 placeholder="Ej: Reunión Nacional de Apoderados"
@@ -1358,10 +1419,14 @@ function DocumentConsoleContent() {
                               />
                             </div>
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                              <label
+                                htmlFor={`hl-badge-${hl.id}`}
+                                className="block text-[11px] font-bold text-slate-700 mb-1"
+                              >
                                 Etiqueta (Badge)
                               </label>
                               <input
+                                id={`hl-badge-${hl.id}`}
                                 type="text"
                                 disabled={!canManageEventPage}
                                 placeholder="Ej: Importante / Hito"
@@ -1375,10 +1440,14 @@ function DocumentConsoleContent() {
                               />
                             </div>
                             <div>
-                              <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                              <label
+                                htmlFor={`hl-date-${hl.id}`}
+                                className="block text-[11px] font-bold text-slate-700 mb-1"
+                              >
                                 Fecha o Plazo
                               </label>
                               <input
+                                id={`hl-date-${hl.id}`}
                                 type="text"
                                 disabled={!canManageEventPage}
                                 placeholder="Ej: 15 de Marzo 2027"
@@ -1394,10 +1463,14 @@ function DocumentConsoleContent() {
                           </div>
 
                           <div>
-                            <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                            <label
+                              htmlFor={`hl-content-${hl.id}`}
+                              className="block text-[11px] font-bold text-slate-700 mb-1"
+                            >
                               Descripción del Aviso *
                             </label>
                             <textarea
+                              id={`hl-content-${hl.id}`}
                               rows={2}
                               disabled={!canManageEventPage}
                               placeholder="Detalle breve visible para los participantes y familias..."
@@ -1460,6 +1533,7 @@ function DocumentConsoleContent() {
           }}
         >
           <div
+            ref={docDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby={modalTitleId}
@@ -1502,10 +1576,14 @@ function DocumentConsoleContent() {
               )}
 
               <div>
-                <label className="block text-xs font-bold text-[#001558] mb-1">
+                <label
+                  htmlFor="doc-title"
+                  className="block text-xs font-bold text-[#001558] mb-1"
+                >
                   Título del Documento *
                 </label>
                 <input
+                  id="doc-title"
                   type="text"
                   required
                   placeholder="Ej: Circular N° 03 - Información de Vuelos y Cuotas"
@@ -1517,10 +1595,14 @@ function DocumentConsoleContent() {
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-xs font-bold text-[#001558] mb-1">
+                  <label
+                    htmlFor="doc-category"
+                    className="block text-xs font-bold text-[#001558] mb-1"
+                  >
                     Categoría *
                   </label>
                   <select
+                    id="doc-category"
                     value={formCategory}
                     onChange={(e) => setFormCategory(e.target.value)}
                     className={INPUT_CLASS}
@@ -1534,10 +1616,14 @@ function DocumentConsoleContent() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#001558] mb-1">
+                  <label
+                    htmlFor="doc-code"
+                    className="block text-xs font-bold text-[#001558] mb-1"
+                  >
                     Código (Opcional)
                   </label>
                   <input
+                    id="doc-code"
                     type="text"
                     placeholder="Ej: CIRC-003"
                     value={formCode}
@@ -1547,10 +1633,14 @@ function DocumentConsoleContent() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-bold text-[#001558] mb-1">
+                  <label
+                    htmlFor="doc-audience"
+                    className="block text-xs font-bold text-[#001558] mb-1"
+                  >
                     Destinatario
                   </label>
                   <select
+                    id="doc-audience"
                     value={formAudience}
                     onChange={(e) => setFormAudience(e.target.value)}
                     className={INPUT_CLASS}
@@ -1565,10 +1655,14 @@ function DocumentConsoleContent() {
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#001558] mb-1">
+                <label
+                  htmlFor="doc-summary"
+                  className="block text-xs font-bold text-[#001558] mb-1"
+                >
                   Resumen o Descripción Breve
                 </label>
                 <textarea
+                  id="doc-summary"
                   rows={2}
                   placeholder="Indica qué contiene el documento y a quién va dirigido..."
                   value={formSummary}
@@ -1578,10 +1672,10 @@ function DocumentConsoleContent() {
               </div>
 
               {/* Storage Type Selector */}
-              <div className="space-y-3">
-                <label className="block text-xs font-bold text-[#001558]">
+              <div className="space-y-3" role="group" aria-labelledby="doc-origin-label">
+                <span id="doc-origin-label" className="block text-xs font-bold text-[#001558]">
                   Origen del Documento *
-                </label>
+                </span>
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
@@ -1655,7 +1749,7 @@ function DocumentConsoleContent() {
                         const dropped = e.dataTransfer.files?.[0] || null;
                         handleSelectFile(dropped);
                       }}
-                      className={`block border-2 border-dashed rounded-2xl p-5 text-center cursor-pointer transition-colors ${
+                      className={`block border-2 border-dashed rounded-2xl p-5 text-center cursor-pointer transition-colors focus-within:ring-2 focus-within:ring-[#001558] ${
                         isDraggingFile
                           ? 'border-[#001558] bg-[#EEF2FF]'
                           : formFile
@@ -1698,10 +1792,14 @@ function DocumentConsoleContent() {
                   </div>
                 ) : (
                   <div>
-                    <label className="block text-xs font-bold text-[#001558] mb-1">
+                    <label
+                      htmlFor="doc-external-url"
+                      className="block text-xs font-bold text-[#001558] mb-1"
+                    >
                       URL del Documento Externo *
                     </label>
                     <input
+                      id="doc-external-url"
                       type="url"
                       placeholder="https://drive.google.com/..."
                       value={formExternalUrl}
@@ -1715,10 +1813,14 @@ function DocumentConsoleContent() {
               {/* Date & Publication options */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end pt-1">
                 <div>
-                  <label className="block text-xs font-bold text-[#001558] mb-1">
+                  <label
+                    htmlFor="doc-published-at"
+                    className="block text-xs font-bold text-[#001558] mb-1"
+                  >
                     Fecha del Documento
                   </label>
                   <input
+                    id="doc-published-at"
                     type="date"
                     value={formPublishedAt}
                     onChange={(e) => setFormPublishedAt(e.target.value)}

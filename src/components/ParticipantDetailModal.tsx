@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useId } from 'react';
+import React, { useState, useEffect, useCallback, useId, useRef } from 'react';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
   X,
   CreditCard,
@@ -125,6 +126,8 @@ export function ParticipantDetailModal({
 }: ParticipantDetailModalProps) {
   const { toast } = useToast();
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const rejectDialogRef = useRef<HTMLDivElement>(null);
 
   const [activeTab, setActiveTab] = useState<DetailTab>(initialTab ?? 'finance');
   const [medLang, setMedLang] = useState<'es' | 'en' | 'pl'>('es');
@@ -149,23 +152,29 @@ export function ParticipantDetailModal({
   const [rejectingPaymentId, setRejectingPaymentId] = useState<string | null>(null);
   const [rejectionReasonInput, setRejectionReasonInput] = useState('');
 
-  const canManageFinance = !permissions || permissions.canManageFinance;
+  const canManageFinance = Boolean(
+    permissions?.canManageFinance || permissions?.isEventAdmin
+  );
   const isBusy =
     submittingPayment || deletingPaymentId !== null || verifyingPaymentId !== null;
   const isConfirmOpen = paymentToDeleteId !== null || rejectingPaymentId !== null;
 
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !isBusy && !isConfirmOpen) {
-        onClose();
-      }
-    };
+  useDialogA11y({
+    isOpen: true,
+    onClose,
+    containerRef: dialogRef,
+    disabled: isBusy || isConfirmOpen,
+  });
 
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isBusy, isConfirmOpen, onClose]);
+  useDialogA11y({
+    isOpen: rejectingPaymentId !== null,
+    onClose: () => {
+      setRejectingPaymentId(null);
+      setRejectionReasonInput('');
+    },
+    containerRef: rejectDialogRef,
+    disabled: verifyingPaymentId !== null,
+  });
 
   const loadDetail = useCallback(async (id: string, signal?: AbortSignal) => {
     const res = await fetch(`/api/participants/${id}`, { signal });
@@ -428,10 +437,11 @@ export function ParticipantDetailModal({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200"
+        className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
         <div className="px-6 py-4 bg-[#001558] border-b-4 border-b-[#FEB135] flex items-center justify-between gap-4">
@@ -838,30 +848,39 @@ export function ParticipantDetailModal({
 
                   <form onSubmit={handleRegisterPayment} className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="pdm-amount"
+                        className="block text-[11px] font-bold text-slate-700 mb-1"
+                      >
                         Monto Abono ({currency})*
                       </label>
                       <div className="relative">
-                        <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-400 font-bold">
+                        <span className="absolute inset-y-0 left-0 pl-2.5 flex items-center text-slate-400 font-bold" aria-hidden="true">
                           $
                         </span>
                         <input
+                          id="pdm-amount"
                           type="number"
-                          step="0.01"
+                          step={currency === 'CLP' ? '1' : '0.01'}
+                          min={currency === 'CLP' ? '1' : '0.01'}
                           required
                           value={amount}
                           onChange={(e) => setAmount(e.target.value)}
-                          placeholder="150.00"
+                          placeholder={currency === 'CLP' ? '50000' : '150.00'}
                           className="w-full pl-6 pr-2 py-2 bg-white border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 font-mono text-xs focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="pdm-date"
+                        className="block text-[11px] font-bold text-slate-700 mb-1"
+                      >
                         Fecha del Pago*
                       </label>
                       <input
+                        id="pdm-date"
                         type="date"
                         required
                         value={paymentDate}
@@ -871,10 +890,14 @@ export function ParticipantDetailModal({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="pdm-method"
+                        className="block text-[11px] font-bold text-slate-700 mb-1"
+                      >
                         Método de Pago
                       </label>
                       <select
+                        id="pdm-method"
                         value={paymentMethod}
                         onChange={(e) => setPaymentMethod(e.target.value)}
                         className="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-slate-800 text-xs focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none font-medium"
@@ -887,10 +910,14 @@ export function ParticipantDetailModal({
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="pdm-ref"
+                        className="block text-[11px] font-bold text-slate-700 mb-1"
+                      >
                         N° Operación / Transf.
                       </label>
                       <input
+                        id="pdm-ref"
                         type="text"
                         value={transactionReference}
                         onChange={(e) => setTransactionReference(e.target.value)}
@@ -900,10 +927,14 @@ export function ParticipantDetailModal({
                     </div>
 
                     <div className="sm:col-span-3">
-                      <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="pdm-notes"
+                        className="block text-[11px] font-bold text-slate-700 mb-1"
+                      >
                         Notas / Observaciones
                       </label>
                       <input
+                        id="pdm-notes"
                         type="text"
                         value={paymentNotes}
                         onChange={(e) => setPaymentNotes(e.target.value)}
@@ -989,7 +1020,7 @@ export function ParticipantDetailModal({
                                 <span
                                   className={`font-black text-sm font-mono ${
                                     vStatus === 'REJECTED'
-                                      ? 'text-slate-400 line-through'
+                                      ? 'text-slate-500 line-through'
                                       : isNegative
                                         ? 'text-red-700'
                                         : 'text-[#001558]'
@@ -1890,11 +1921,14 @@ export function ParticipantDetailModal({
       {rejectingPaymentId && (
         <div
           className="fixed inset-0 z-[60] bg-[#001558]/50 backdrop-blur-xs flex items-center justify-center p-4"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Rechazar comprobante de pago"
         >
-          <div className="bg-white border border-slate-200 border-t-4 border-t-red-600 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4">
+          <div
+            ref={rejectDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Rechazar comprobante de pago"
+            className="bg-white border border-slate-200 border-t-4 border-t-red-600 rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4"
+          >
             <h3 className="text-base font-extrabold text-[#001558]">
               Motivo del rechazo
             </h3>

@@ -287,6 +287,7 @@ export function EventPublicPageClient() {
             <button
               type="button"
               onClick={handleCopyLink}
+              aria-label="Copiar enlace de la página pública"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#F5F6F8] hover:bg-slate-200 border border-slate-200 text-[#001558] text-xs font-bold transition-colors cursor-pointer"
             >
               <Link2 className="w-3.5 h-3.5" />

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   AlertTriangle,
@@ -88,6 +88,18 @@ export function BulkEmailPanel({
   const [sendingTest, setSendingTest] = useState(false);
   const [showSendConfirm, setShowSendConfirm] = useState(false);
   const [sendingBulk, setSendingBulk] = useState(false);
+  const abortBulkRef = useRef(false);
+  const bodyTextareaRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (!sendingBulk) return;
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => window.removeEventListener('beforeunload', handleBeforeUnload);
+  }, [sendingBulk]);
   const [progress, setProgress] = useState<{
     campaignId?: string | null;
     processed: number;
@@ -179,7 +191,25 @@ export function BulkEmailPanel({
   }, [recipients, audience, subject, body]);
 
   const handleInsertVar = (token: string) => {
-    setBody((prev) => `${prev}${prev.endsWith(' ') || prev.endsWith('\n') || !prev ? '' : ' '}${token}`);
+    const textarea = bodyTextareaRef.current;
+    if (!textarea) {
+      setBody((prev) =>
+        `${prev}${prev.endsWith(' ') || prev.endsWith('\n') || !prev ? '' : ' '}${token}`
+      );
+      return;
+    }
+    const start = textarea.selectionStart ?? body.length;
+    const end = textarea.selectionEnd ?? start;
+    const prefixNeedsSpace =
+      start > 0 && !/\s/.test(body[start - 1] || '');
+    const insertText = `${prefixNeedsSpace ? ' ' : ''}${token}`;
+    const nextValue = `${body.slice(0, start)}${insertText}${body.slice(end)}`;
+    setBody(nextValue);
+    requestAnimationFrame(() => {
+      textarea.focus();
+      const cursor = start + insertText.length;
+      textarea.setSelectionRange(cursor, cursor);
+    });
   };
 
   const handleSendTest = async () => {
@@ -218,6 +248,7 @@ export function BulkEmailPanel({
   const handleExecuteBulkSend = async () => {
     if (!eventId || !canSend) return;
     setShowSendConfirm(false);
+    abortBulkRef.current = false;
     setSendingBulk(true);
 
     const ids = recipients.map((r) => r.id);
@@ -260,6 +291,9 @@ export function BulkEmailPanel({
       setProgress({ campaignId, processed: 0, total, sent: 0, failed: 0, errors: [] });
 
       for (let i = 0; i < ids.length; i += BULK_EMAIL_BATCH_SIZE) {
+        if (abortBulkRef.current) {
+          break;
+        }
         const batchIds = ids.slice(i, i + BULK_EMAIL_BATCH_SIZE);
         const res = await fetch('/api/inbox/bulk', {
           method: 'POST',
@@ -309,12 +343,16 @@ export function BulkEmailPanel({
           errors: [...errors],
         });
 
-        if (i + BULK_EMAIL_BATCH_SIZE < ids.length) {
+        if (i + BULK_EMAIL_BATCH_SIZE < ids.length && !abortBulkRef.current) {
           await new Promise((resolve) => setTimeout(resolve, 400));
         }
       }
 
-      if (failed === 0) {
+      if (abortBulkRef.current) {
+        toast.info(
+          `Envío detenido manualmente: ${sent} enviados, ${failed} fallidos, ${total - processed} omitidos.`
+        );
+      } else if (failed === 0) {
         toast.success(`Envío masivo completado: ${sent} correos enviados`);
       } else {
         toast.error(
@@ -322,6 +360,7 @@ export function BulkEmailPanel({
         );
       }
     } finally {
+      abortBulkRef.current = false;
       setSendingBulk(false);
     }
   };
@@ -395,82 +434,102 @@ export function BulkEmailPanel({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                Estado de Inscripción
-              </label>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className={INPUT_CLASS}
-              >
-                <option value="CONFIRMADO">Inscritos (INSCRITO = SI)</option>
-                <option value="ALL_ACTIVE">Todos no retirados</option>
-                <option value="RETIRADO">Solo Bajas / Retirados</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                Rol (PARTICIPA)
-              </label>
-              <select
-                value={roleFilter}
-                onChange={(e) => setRoleFilter(e.target.value)}
-                className={INPUT_CLASS}
-              >
-                <option value="ALL">Todos los roles</option>
-                <option value="JOVEN">Jóvenes / Participantes</option>
-                <option value="DIRIGENTE">Dirigentes / Responsables</option>
-                <option value="IST">IST</option>
-                <option value="CMT">CMT</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                Estado de Cuotas
-              </label>
-              <select
-                value={financialFilter}
-                onChange={(e) => setFinancialFilter(e.target.value)}
-                className={INPUT_CLASS}
-              >
-                <option value="ALL">Todos</option>
-                <option value="EN_MORA">Con deuda / En mora</option>
-                <option value="AL_DIA">Al día</option>
-                <option value="PAGADO_TOTAL">Pagado 100%</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold text-slate-600 mb-1">
-                Ficha Médica
-              </label>
-              <select
-                value={medicalFilter}
-                onChange={(e) => setMedicalFilter(e.target.value)}
-                className={INPUT_CLASS}
-              >
-                <option value="ALL">Todas</option>
-                <option value="PENDING">Ficha pendiente</option>
-                <option value="COMPLETED">Ficha completada</option>
-              </select>
-            </div>
+          <div>
+            <label
+              htmlFor="bulk-status-filter"
+              className="block text-[11px] font-bold text-slate-600 mb-1"
+            >
+              Estado de Inscripción
+            </label>
+            <select
+              id="bulk-status-filter"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className={INPUT_CLASS}
+            >
+              <option value="CONFIRMADO">Inscritos (INSCRITO = SI)</option>
+              <option value="ALL_ACTIVE">Todos no retirados</option>
+              <option value="RETIRADO">Solo Bajas / Retirados</option>
+            </select>
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-slate-600 mb-1">
-              Filtro adicional (grupo, unidad, nombre o RUT)
+            <label
+              htmlFor="bulk-role-filter"
+              className="block text-[11px] font-bold text-slate-600 mb-1"
+            >
+              Rol (PARTICIPA)
             </label>
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Ej: Tropa Cóndor, Grupo San Francisco..."
+            <select
+              id="bulk-role-filter"
+              value={roleFilter}
+              onChange={(e) => setRoleFilter(e.target.value)}
               className={INPUT_CLASS}
-            />
+            >
+              <option value="ALL">Todos los roles</option>
+              <option value="JOVEN">Jóvenes / Participantes</option>
+              <option value="DIRIGENTE">Dirigentes / Responsables</option>
+              <option value="IST">IST</option>
+              <option value="CMT">CMT</option>
+            </select>
           </div>
+
+          <div>
+            <label
+              htmlFor="bulk-financial-filter"
+              className="block text-[11px] font-bold text-slate-600 mb-1"
+            >
+              Estado de Cuotas
+            </label>
+            <select
+              id="bulk-financial-filter"
+              value={financialFilter}
+              onChange={(e) => setFinancialFilter(e.target.value)}
+              className={INPUT_CLASS}
+            >
+              <option value="ALL">Todos</option>
+              <option value="EN_MORA">Con deuda / En mora</option>
+              <option value="AL_DIA">Al día</option>
+              <option value="PAGADO_TOTAL">Pagado 100%</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="bulk-medical-filter"
+              className="block text-[11px] font-bold text-slate-600 mb-1"
+            >
+              Ficha Médica
+            </label>
+            <select
+              id="bulk-medical-filter"
+              value={medicalFilter}
+              onChange={(e) => setMedicalFilter(e.target.value)}
+              className={INPUT_CLASS}
+            >
+              <option value="ALL">Todas</option>
+              <option value="PENDING">Ficha pendiente</option>
+              <option value="COMPLETED">Ficha completada</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label
+            htmlFor="bulk-search-term"
+            className="block text-[11px] font-bold text-slate-600 mb-1"
+          >
+            Filtro adicional (grupo, unidad, nombre o RUT)
+          </label>
+          <input
+            id="bulk-search-term"
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Ej: Tropa Cóndor, Grupo San Francisco..."
+            className={INPUT_CLASS}
+          />
+        </div>
 
           <label className="flex items-center gap-2 bg-[#FFFBF0] border border-[#FEB135]/60 rounded-xl px-3 py-2.5 text-xs text-[#001558] cursor-pointer">
             <input
@@ -550,10 +609,14 @@ export function BulkEmailPanel({
           </div>
 
           <div>
-            <label className="block text-[11px] font-bold text-[#001558] mb-1">
+            <label
+              htmlFor="bulk-subject"
+              className="block text-[11px] font-bold text-[#001558] mb-1"
+            >
               Asunto del Correo *
             </label>
             <input
+              id="bulk-subject"
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
@@ -565,11 +628,14 @@ export function BulkEmailPanel({
 
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-              <label className="text-[11px] font-bold text-[#001558]">
+              <label
+                htmlFor="bulk-body"
+                className="text-[11px] font-bold text-[#001558]"
+              >
                 Mensaje *
               </label>
               <div className="flex flex-wrap gap-1">
-                {BULK_TEMPLATE_VARIABLES.slice(0, 6).map((v) => (
+                {BULK_TEMPLATE_VARIABLES.map((v) => (
                   <button
                     key={v.key}
                     type="button"
@@ -583,6 +649,8 @@ export function BulkEmailPanel({
               </div>
             </div>
             <textarea
+              id="bulk-body"
+              ref={bodyTextareaRef}
               rows={7}
               value={body}
               onChange={(e) => setBody(e.target.value)}
@@ -622,7 +690,7 @@ export function BulkEmailPanel({
           {/* Progress */}
           {progress && (
             <div className="bg-[#EEF2FF] border border-[#001558]/20 rounded-xl p-4 space-y-2 text-xs">
-              <div className="flex items-center justify-between font-extrabold text-[#001558]">
+              <div className="flex flex-wrap items-center justify-between gap-2 font-extrabold text-[#001558]">
                 <span className="inline-flex items-center gap-1.5">
                   {sendingBulk ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -631,9 +699,22 @@ export function BulkEmailPanel({
                   )}
                   Progreso: {progress.processed} / {progress.total}
                 </span>
-                <span>
-                  {progress.sent} enviados • {progress.failed} fallidos
-                </span>
+                <div className="flex items-center gap-2">
+                  <span>
+                    {progress.sent} enviados • {progress.failed} fallidos
+                  </span>
+                  {sendingBulk && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        abortBulkRef.current = true;
+                      }}
+                      className="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold transition cursor-pointer"
+                    >
+                      Detener envío
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="w-full bg-white rounded-full h-2 overflow-hidden border border-slate-200">
                 <div

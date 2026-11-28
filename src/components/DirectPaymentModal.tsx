@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
   AlertTriangle,
   Calendar,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatCurrency } from '@/lib/finance';
+import { prepareReceiptFileForUpload } from '@/lib/imageCompression';
 import type { EventSummary, ParticipantDTO } from '@/types/domain';
 
 interface DirectPaymentModalProps {
@@ -33,11 +35,8 @@ interface StaffGroupRow {
   groupName: string;
 }
 
-const MAX_FILE_SIZE_BYTES = 4 * 1024 * 1024;
-const ALLOWED_EXTS = ['.jpg', '.jpeg', '.png', '.webp', '.pdf'];
-
 const INPUT_CLASS =
-  'w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all';
+  'w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all';
 
 export function DirectPaymentModal({
   isOpen,
@@ -47,6 +46,8 @@ export function DirectPaymentModal({
   onSuccess,
 }: DirectPaymentModalProps) {
   const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const receiptInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const [mode, setMode] = useState<'INDIVIDUAL' | 'GROUP_SPLIT'>('INDIVIDUAL');
@@ -59,6 +60,8 @@ export function DirectPaymentModal({
   const [branch, setBranch] = useState('');
   const [comments, setComments] = useState('');
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+  const [compressingReceipt, setCompressingReceipt] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [receiptUrl, setReceiptUrl] = useState('');
   const [showUrlField, setShowUrlField] = useState(false);
@@ -77,6 +80,13 @@ export function DirectPaymentModal({
   const [error, setError] = useState<string | null>(null);
   const [errorDetails, setErrorDetails] = useState<string[]>([]);
 
+  useDialogA11y({
+    isOpen,
+    onClose,
+    containerRef: dialogRef,
+    disabled: submitting,
+  });
+
   useEffect(() => {
     if (!isOpen) return;
     let cancelled = false;
@@ -88,17 +98,18 @@ export function DirectPaymentModal({
     }
     void syncDefaultDate();
 
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !submitting) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKey);
     return () => {
       cancelled = true;
-      window.removeEventListener('keydown', handleKey);
     };
-  }, [isOpen, submitting, onClose]);
+  }, [isOpen]);
+
+  useEffect(() => {
+    return () => {
+      if (receiptPreviewUrl) {
+        URL.revokeObjectURL(receiptPreviewUrl);
+      }
+    };
+  }, [receiptPreviewUrl]);
 
   useEffect(() => {
     if (!isOpen || !activeEvent?.id) return;
@@ -154,17 +165,46 @@ export function DirectPaymentModal({
   const diffAmount = Math.round((totalAmountNum - groupSum) * 100) / 100;
   const isGroupBalanced = totalAmountNum > 0 && Math.abs(diffAmount) <= 0.01;
 
-  const handlePickFile = (file: File) => {
-    const lower = file.name.toLowerCase();
-    if (!ALLOWED_EXTS.some((ext) => lower.endsWith(ext))) {
-      toast.error('Sube una imagen (JPG, PNG, WebP) o PDF');
-      return;
+  const handlePickFile = async (file: File) => {
+    try {
+      setCompressingReceipt(true);
+      const prepared = await prepareReceiptFileForUpload(file);
+      if (receiptPreviewUrl) {
+        URL.revokeObjectURL(receiptPreviewUrl);
+      }
+      const nextPreview = prepared.file.type.startsWith('image/')
+        ? URL.createObjectURL(prepared.file)
+        : null;
+      setReceiptPreviewUrl(nextPreview);
+      setReceiptFile(prepared.file);
+      if (prepared.compressed) {
+        toast.info(
+          `Imagen optimizada (${Math.max(1, Math.round(prepared.file.size / 1024))} KB) para subir sin fallos.`
+        );
+      }
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo procesar el comprobante seleccionado'
+      );
+      if (receiptInputRef.current) {
+        receiptInputRef.current.value = '';
+      }
+    } finally {
+      setCompressingReceipt(false);
     }
-    if (file.size > MAX_FILE_SIZE_BYTES) {
-      toast.error('El archivo supera los 4 MB permitidos');
-      return;
+  };
+
+  const handleClearReceiptFile = () => {
+    if (receiptPreviewUrl) {
+      URL.revokeObjectURL(receiptPreviewUrl);
     }
-    setReceiptFile(file);
+    setReceiptPreviewUrl(null);
+    setReceiptFile(null);
+    if (receiptInputRef.current) {
+      receiptInputRef.current.value = '';
+    }
   };
 
   const handleAddCandidate = (p: ParticipantDTO) => {
@@ -329,9 +369,6 @@ export function DirectPaymentModal({
 
   return (
     <div
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
       className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#001558]/40 backdrop-blur-xs overflow-y-auto"
       onClick={(e) => {
         if (e.target === e.currentTarget && !submitting) {
@@ -339,7 +376,13 @@ export function DirectPaymentModal({
         }
       }}
     >
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden"
+      >
         {/* Header */}
         <div className="px-6 py-4 bg-[#001558] text-white border-b-4 border-b-[#FEB135] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
@@ -420,28 +463,36 @@ export function DirectPaymentModal({
           {/* Deposit details */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
+              <label
+                htmlFor="dp-amount"
+                className="block font-bold text-slate-700 mb-1"
+              >
                 Monto Total ({currency}) *
               </label>
               <input
+                id="dp-amount"
                 type="number"
-                step="0.01"
-                min="0.01"
+                step={currency === 'CLP' ? '1' : '0.01'}
+                min={currency === 'CLP' ? '1' : '0.01'}
                 required
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                placeholder="150.00"
+                placeholder={currency === 'CLP' ? '50000' : '150.00'}
                 className={`${INPUT_CLASS} font-mono font-bold`}
               />
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
+              <label
+                htmlFor="dp-date"
+                className="block font-bold text-slate-700 mb-1"
+              >
                 Fecha del Pago *
               </label>
               <div className="relative">
-                <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+                <Calendar className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5 pointer-events-none" aria-hidden="true" />
                 <input
+                  id="dp-date"
                   type="date"
                   required
                   value={paymentDate}
@@ -452,10 +503,14 @@ export function DirectPaymentModal({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
+              <label
+                htmlFor="dp-method"
+                className="block font-bold text-slate-700 mb-1"
+              >
                 Método de Pago
               </label>
               <select
+                id="dp-method"
                 value={paymentMethod}
                 onChange={(e) => setPaymentMethod(e.target.value)}
                 className={INPUT_CLASS}
@@ -471,10 +526,14 @@ export function DirectPaymentModal({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
+              <label
+                htmlFor="dp-ref"
+                className="block font-bold text-slate-700 mb-1"
+              >
                 N° Operación / Comprobante
               </label>
               <input
+                id="dp-ref"
                 type="text"
                 value={transactionReference}
                 onChange={(e) => setTransactionReference(e.target.value)}
@@ -484,10 +543,14 @@ export function DirectPaymentModal({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
+              <label
+                htmlFor="dp-branch"
+                className="block font-bold text-slate-700 mb-1"
+              >
                 Sucursal / Banco
               </label>
               <input
+                id="dp-branch"
                 type="text"
                 value={branch}
                 onChange={(e) => setBranch(e.target.value)}
@@ -497,10 +560,14 @@ export function DirectPaymentModal({
             </div>
 
             <div>
-              <label className="block font-bold text-slate-700 mb-1">
+              <label
+                htmlFor="dp-comments"
+                className="block font-bold text-slate-700 mb-1"
+              >
                 Notas / Observaciones
               </label>
               <input
+                id="dp-comments"
                 type="text"
                 value={comments}
                 onChange={(e) => setComments(e.target.value)}
@@ -513,7 +580,10 @@ export function DirectPaymentModal({
           {/* Participant search & assignment */}
           <div className="bg-[#F5F6F8] border border-slate-200 rounded-2xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <label className="font-extrabold text-[#001558] uppercase tracking-wider text-[11px]">
+              <label
+                htmlFor="dp-participant-search"
+                className="font-extrabold text-[#001558] uppercase tracking-wider text-[11px]"
+              >
                 {mode === 'INDIVIDUAL'
                   ? 'Participante a acreditar *'
                   : `Buscar y agregar participantes (${groupRows.length})`}
@@ -530,8 +600,9 @@ export function DirectPaymentModal({
             </div>
 
             <div className="relative">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" aria-hidden="true" />
               <input
+                id="dp-participant-search"
                 type="text"
                 value={searchQuery}
                 onChange={(e) => {
@@ -634,8 +705,9 @@ export function DirectPaymentModal({
                       <div className="sm:col-span-4">
                         <input
                           type="number"
-                          step="0.01"
-                          min="0.01"
+                          step={currency === 'CLP' ? '1' : '0.01'}
+                          min={currency === 'CLP' ? '1' : '0.01'}
+                          aria-label={`Monto para ${row.participant.firstName} ${row.participant.lastName}`}
                           value={row.amount}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -672,7 +744,8 @@ export function DirectPaymentModal({
                               )
                             )
                           }
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                          aria-label={`Quitar a ${row.participant.firstName} ${row.participant.lastName} del desglose`}
                           title="Quitar del desglose"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -731,37 +804,51 @@ export function DirectPaymentModal({
                 e.preventDefault();
                 setIsDragging(false);
                 const f = e.dataTransfer.files?.[0];
-                if (f) handlePickFile(f);
+                if (f) void handlePickFile(f);
               }}
-              className={`border-2 border-dashed rounded-xl p-3.5 text-center transition-colors ${
+              className={`border-2 border-dashed rounded-xl p-3.5 text-center transition-colors focus-within:ring-2 focus-within:ring-[#001558] focus-within:ring-offset-2 ${
                 isDragging
                   ? 'border-[#001558] bg-[#FFFBF0]'
                   : 'border-slate-300 bg-[#F5F6F8]'
               }`}
             >
               <input
+                ref={receiptInputRef}
                 id="staff-receipt-upload"
                 type="file"
-                accept=".jpg,.jpeg,.png,.webp,.pdf"
+                accept="image/*,.pdf,.heic,.heif"
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) handlePickFile(f);
+                  if (f) void handlePickFile(f);
                 }}
-                className="hidden"
+                className="sr-only"
               />
               <label
                 htmlFor="staff-receipt-upload"
-                className="cursor-pointer inline-flex items-center gap-2 text-xs font-bold text-[#001558]"
+                className="cursor-pointer inline-flex flex-col items-center gap-2 text-xs font-bold text-[#001558]"
               >
-                <Upload className="w-4 h-4 text-[#FEB135]" />
-                {receiptFile
-                  ? `${receiptFile.name} (${Math.max(1, Math.round(receiptFile.size / 1024))} KB)`
-                  : 'Arrastra o haz clic para adjuntar comprobante (JPG, PNG, WebP, PDF)'}
+                {receiptPreviewUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={receiptPreviewUrl}
+                    alt="Vista previa del comprobante"
+                    className="max-h-28 rounded-lg border border-slate-200 object-contain bg-white"
+                  />
+                ) : (
+                  <Upload className="w-4 h-4 text-[#FEB135]" />
+                )}
+                <span>
+                  {compressingReceipt
+                    ? 'Optimizando imagen...'
+                    : receiptFile
+                      ? `${receiptFile.name} (${Math.max(1, Math.round(receiptFile.size / 1024))} KB)`
+                      : 'Tomar foto, elegir archivo o arrastrar comprobante (JPG, PNG, HEIC, PDF)'}
+                </span>
               </label>
               {receiptFile && (
                 <button
                   type="button"
-                  onClick={() => setReceiptFile(null)}
+                  onClick={handleClearReceiptFile}
                   className="ml-3 text-[11px] text-red-700 font-bold hover:underline cursor-pointer"
                 >
                   Quitar

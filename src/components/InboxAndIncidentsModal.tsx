@@ -1,6 +1,8 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import Link from 'next/link';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
   X,
   Mail,
@@ -11,6 +13,8 @@ import {
   AlertTriangle,
   User,
   PlusCircle,
+  ArrowLeft,
+  BarChart3,
   Link2,
   Send,
   Loader2,
@@ -18,6 +22,7 @@ import {
   Unlink,
   ExternalLink,
 } from 'lucide-react';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { BulkEmailPanel } from '@/components/BulkEmailPanel';
 import type {
   EmailMessageDTO,
@@ -103,7 +108,11 @@ export function CrmWorkspace({
   onClose,
 }: CrmWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<'inbox' | 'incidents' | 'bulk'>('inbox');
-  const [loading, setLoading] = useState(false);
+  const [loadingInbox, setLoadingInbox] = useState(false);
+  const [loadingIncidents, setLoadingIncidents] = useState(false);
+  const [submittingTicket, setSubmittingTicket] = useState(false);
+  const inboxAbortRef = useRef<AbortController | null>(null);
+  const incidentsAbortRef = useRef<AbortController | null>(null);
   const [syncing, setSyncing] = useState(false);
 
   // Inbox state
@@ -158,7 +167,30 @@ export function CrmWorkspace({
   const [googleStatus, setGoogleStatus] = useState<GoogleStatusDTO | null>(null);
   const [disconnectingGoogle, setDisconnectingGoogle] = useState(false);
 
-  const canManageCrm = !permissions || permissions.canManageCrm;
+  const threadDialogRef = useRef<HTMLDivElement>(null);
+  const newTicketDialogRef = useRef<HTMLDivElement>(null);
+  const associateDialogRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y({
+    isOpen: Boolean(showThreadModal && selectedMessage),
+    onClose: () => setShowThreadModal(false),
+    containerRef: threadDialogRef,
+  });
+
+  useDialogA11y({
+    isOpen: showNewTicketModal,
+    onClose: () => setShowNewTicketModal(false),
+    containerRef: newTicketDialogRef,
+    disabled: submittingTicket,
+  });
+
+  useDialogA11y({
+    isOpen: showAssociateModal,
+    onClose: () => setShowAssociateModal(false),
+    containerRef: associateDialogRef,
+  });
+
+  const canManageCrm = Boolean(permissions?.canManageCrm || permissions?.isEventAdmin);
   const activeEventId = activeEvent?.id;
 
   const loadGoogleStatus = useCallback(async () => {
@@ -178,13 +210,18 @@ export function CrmWorkspace({
 
   const loadMessages = useCallback(async () => {
     if (!activeEventId) return;
-    setLoading(true);
+    inboxAbortRef.current?.abort();
+    const controller = new AbortController();
+    inboxAbortRef.current = controller;
+    setLoadingInbox(true);
     try {
       const params = new URLSearchParams({ eventId: activeEventId });
       if (inboxFilter !== 'all') params.append('filter', inboxFilter);
       if (inboxSearch) params.append('search', inboxSearch);
 
-      const res = await fetch(`/api/inbox?${params.toString()}`);
+      const res = await fetch(`/api/inbox?${params.toString()}`, {
+        signal: controller.signal,
+      });
       if (res.ok) {
         const data = (await res.json()) as {
           messages?: EmailMessageDTO[];
@@ -196,22 +233,31 @@ export function CrmWorkspace({
         }
       }
     } catch (err: unknown) {
-      console.error('Error loading messages:', err);
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        console.error('Error loading messages:', err);
+      }
     } finally {
-      setLoading(false);
+      if (inboxAbortRef.current === controller) {
+        setLoadingInbox(false);
+      }
     }
   }, [activeEventId, inboxFilter, inboxSearch]);
 
   const loadIncidents = useCallback(async () => {
     if (!activeEventId) return;
-    setLoading(true);
+    incidentsAbortRef.current?.abort();
+    const controller = new AbortController();
+    incidentsAbortRef.current = controller;
+    setLoadingIncidents(true);
     try {
       const params = new URLSearchParams({ eventId: activeEventId });
       if (incidentFilterStatus !== 'ALL') params.append('status', incidentFilterStatus);
       if (incidentFilterCategory !== 'ALL') params.append('category', incidentFilterCategory);
       if (incidentSearch) params.append('search', incidentSearch);
 
-      const res = await fetch(`/api/incidents?${params.toString()}`);
+      const res = await fetch(`/api/incidents?${params.toString()}`, {
+        signal: controller.signal,
+      });
       if (res.ok) {
         const data = (await res.json()) as {
           incidents?: IncidentDTO[];
@@ -223,45 +269,39 @@ export function CrmWorkspace({
         }
       }
     } catch (err: unknown) {
-      console.error('Error loading incidents:', err);
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        console.error('Error loading incidents:', err);
+      }
     } finally {
-      setLoading(false);
+      if (incidentsAbortRef.current === controller) {
+        setLoadingIncidents(false);
+      }
     }
   }, [activeEventId, incidentFilterStatus, incidentFilterCategory, incidentSearch]);
 
   useEffect(() => {
     if (!activeEventId) return;
-    let cancelled = false;
-
-    const run = async () => {
-      await Promise.resolve();
-      if (cancelled) return;
-      await loadMessages();
-    };
-
-    void run();
-
+    const delay = inboxSearch.trim() ? 250 : 0;
+    const timer = setTimeout(() => {
+      void loadMessages();
+    }, delay);
     return () => {
-      cancelled = true;
+      clearTimeout(timer);
+      inboxAbortRef.current?.abort();
     };
-  }, [activeEventId, loadMessages]);
+  }, [activeEventId, loadMessages, inboxSearch]);
 
   useEffect(() => {
     if (!activeEventId) return;
-    let cancelled = false;
-
-    const run = async () => {
-      await Promise.resolve();
-      if (cancelled) return;
-      await loadIncidents();
-    };
-
-    void run();
-
+    const delay = incidentSearch.trim() ? 250 : 0;
+    const timer = setTimeout(() => {
+      void loadIncidents();
+    }, delay);
     return () => {
-      cancelled = true;
+      clearTimeout(timer);
+      incidentsAbortRef.current?.abort();
     };
-  }, [activeEventId, loadIncidents]);
+  }, [activeEventId, loadIncidents, incidentSearch]);
 
   useEffect(() => {
     if (!activeEventId) return;
@@ -512,26 +552,64 @@ export function CrmWorkspace({
     setShowNewTicketModal(true);
   };
 
-  // Buscar participantes para Nueva Incidencia independiente
-  const searchNewTicketCandidates = async (query: string) => {
+  const ticketCandidateTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const ticketCandidateAbortRef = useRef<AbortController | null>(null);
+  const candidateSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const candidateSearchAbortRef = useRef<AbortController | null>(null);
+  const [accountToDisconnect, setAccountToDisconnect] = useState<{
+    id: string;
+    email?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (ticketCandidateTimerRef.current) clearTimeout(ticketCandidateTimerRef.current);
+      if (candidateSearchTimerRef.current) clearTimeout(candidateSearchTimerRef.current);
+      ticketCandidateAbortRef.current?.abort();
+      candidateSearchAbortRef.current?.abort();
+    };
+  }, []);
+
+  // Buscar participantes para Nueva Incidencia independiente (debounce 250ms)
+  const searchNewTicketCandidates = (query: string) => {
     setNewTicketParticipantQuery(query);
     setNewTicketError(null);
+    if (ticketCandidateTimerRef.current) {
+      clearTimeout(ticketCandidateTimerRef.current);
+    }
+    ticketCandidateAbortRef.current?.abort();
+
     if (!query || query.trim().length < 2 || !activeEvent?.id) {
       setNewTicketParticipantCandidates([]);
+      setSearchingTicketCandidates(false);
       return;
     }
+
+    const eventId = activeEvent.id;
+    const trimmed = query.trim();
     setSearchingTicketCandidates(true);
-    try {
-      const res = await fetch(
-        `/api/participants?eventId=${activeEvent.id}&search=${encodeURIComponent(query.trim())}&limit=6`
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { participants?: ParticipantDTO[] };
-        setNewTicketParticipantCandidates(data.participants || []);
+    ticketCandidateTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      ticketCandidateAbortRef.current = controller;
+      try {
+        const res = await fetch(
+          `/api/participants?eventId=${eventId}&search=${encodeURIComponent(trimmed)}&limit=6`,
+          { signal: controller.signal }
+        );
+        if (res.ok) {
+          const data = (await res.json()) as { participants?: ParticipantDTO[] };
+          setNewTicketParticipantCandidates(data.participants || []);
+        }
+      } catch (err: unknown) {
+        if (!(err instanceof DOMException && err.name === 'AbortError')) {
+          console.error('Error searching ticket candidates:', err);
+        }
+      } finally {
+        if (ticketCandidateAbortRef.current === controller) {
+          setSearchingTicketCandidates(false);
+        }
       }
-    } finally {
-      setSearchingTicketCandidates(false);
-    }
+    }, 250);
   };
 
   const handleCreateTicket = async (e: React.FormEvent) => {
@@ -545,7 +623,7 @@ export function CrmWorkspace({
       return;
     }
 
-    setLoading(true);
+    setSubmittingTicket(true);
     try {
       let res: Response;
       if (ticketFromMessage) {
@@ -590,29 +668,49 @@ export function CrmWorkspace({
       setNewTicketError(message);
       setNotification({ type: 'error', text: message });
     } finally {
-      setLoading(false);
+      setSubmittingTicket(false);
     }
   };
 
-  // Buscar participantes para asociar manualmente
-  const searchCandidates = async (query: string) => {
+  // Buscar participantes para asociar manualmente (debounce 250ms)
+  const searchCandidates = (query: string) => {
     setParticipantSearch(query);
-    if (!query || query.length < 2 || !activeEvent?.id) {
+    if (candidateSearchTimerRef.current) {
+      clearTimeout(candidateSearchTimerRef.current);
+    }
+    candidateSearchAbortRef.current?.abort();
+
+    if (!query || query.trim().length < 2 || !activeEvent?.id) {
       setParticipantCandidates([]);
+      setSearchingCandidates(false);
       return;
     }
+
+    const eventId = activeEvent.id;
+    const trimmed = query.trim();
     setSearchingCandidates(true);
-    try {
-      const res = await fetch(
-        `/api/participants?eventId=${activeEvent.id}&search=${encodeURIComponent(query)}&limit=6`
-      );
-      if (res.ok) {
-        const data = (await res.json()) as { participants?: ParticipantDTO[] };
-        setParticipantCandidates(data.participants || []);
+    candidateSearchTimerRef.current = setTimeout(async () => {
+      const controller = new AbortController();
+      candidateSearchAbortRef.current = controller;
+      try {
+        const res = await fetch(
+          `/api/participants?eventId=${eventId}&search=${encodeURIComponent(trimmed)}&limit=6`,
+          { signal: controller.signal }
+        );
+        if (res.ok) {
+          const data = (await res.json()) as { participants?: ParticipantDTO[] };
+          setParticipantCandidates(data.participants || []);
+        }
+      } catch (err: unknown) {
+        if (!(err instanceof DOMException && err.name === 'AbortError')) {
+          console.error('Error searching candidates:', err);
+        }
+      } finally {
+        if (candidateSearchAbortRef.current === controller) {
+          setSearchingCandidates(false);
+        }
       }
-    } finally {
-      setSearchingCandidates(false);
-    }
+    }, 250);
   };
 
   const handleAssociateParticipant = async (participantId: string) => {
@@ -725,7 +823,13 @@ export function CrmWorkspace({
       <div className="bg-[#001558] px-6 py-4 border-b-4 border-b-[#FEB135] flex items-center justify-between gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-[#FEB135] text-[#001558] flex items-center justify-center shrink-0">
-            {activeTab === 'inbox' ? <Mail className="w-5 h-5" /> : <Ticket className="w-5 h-5" />}
+            {activeTab === 'inbox' ? (
+              <Mail className="w-5 h-5" />
+            ) : activeTab === 'bulk' ? (
+              <Send className="w-5 h-5" />
+            ) : (
+              <Ticket className="w-5 h-5" />
+            )}
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
@@ -746,8 +850,22 @@ export function CrmWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {canManageCrm && (
+            <Link
+              href="/crm/reportes-envios"
+              onClick={!embedded && onClose ? onClose : undefined}
+              aria-label="Reportes de envíos masivos"
+              className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition flex items-center gap-1.5"
+              title="Ver reportes y reintentos de envíos masivos"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-[#FEB135]" aria-hidden="true" />
+              <span className="hidden sm:inline">Reportes</span>
+            </Link>
+          )}
+
           {canManageCrm && googleStatus?.accounts && googleStatus.accounts.length > 0 && (
             <button
+              type="button"
               onClick={() => void handleSyncInbox('auto')}
               disabled={syncing}
               className="px-3.5 py-1.5 rounded-xl bg-[#FEB135] hover:bg-[#e59c22] text-[#001558] text-xs font-black transition flex items-center gap-2 shadow-xs disabled:opacity-50 cursor-pointer"
@@ -770,6 +888,7 @@ export function CrmWorkspace({
                 </a>
               )}
               <button
+                type="button"
                 onClick={() => void handleSyncInbox('sample')}
                 disabled={syncing}
                 className="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-white text-xs font-bold transition flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
@@ -783,6 +902,7 @@ export function CrmWorkspace({
 
           {!embedded && onClose && (
             <button
+              type="button"
               onClick={onClose}
               className="text-slate-200 hover:text-white p-2 rounded-lg hover:bg-white/10 transition cursor-pointer"
               aria-label="Cerrar centro CRM"
@@ -819,7 +939,7 @@ export function CrmWorkspace({
                 <button
                   type="button"
                   disabled={disconnectingGoogle}
-                  onClick={() => void handleDisconnectGoogle(googleStatus.accounts[0].id)}
+                  onClick={() => setAccountToDisconnect(googleStatus.accounts[0])}
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-red-50 border border-slate-200 hover:border-red-200 text-slate-600 hover:text-red-700 text-[11px] font-bold transition-colors cursor-pointer disabled:opacity-50"
                 >
                   <Unlink className="w-3 h-3" />
@@ -861,6 +981,7 @@ export function CrmWorkspace({
         <div className="flex items-center justify-between px-4 sm:px-6 bg-[#F5F6F8] border-b border-slate-200 overflow-x-auto">
           <div className="flex gap-1">
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('inbox');
                 setSelectedMessage(null);
@@ -872,10 +993,11 @@ export function CrmWorkspace({
               }`}
             >
               <Mail className="w-4 h-4" />
-              Bandeja de Entrada & Correos ({messages.length})
+              Bandeja de Entrada & Correos ({inboxMetrics.total})
             </button>
 
             <button
+              type="button"
               onClick={() => {
                 setActiveTab('incidents');
                 setSelectedIncident(null);
@@ -887,10 +1009,11 @@ export function CrmWorkspace({
               }`}
             >
               <Ticket className="w-4 h-4" />
-              Incidencias & Casos CRM ({incidents.length})
+              Incidencias & Casos CRM ({incidentMetrics.total})
             </button>
 
             <button
+              type="button"
               onClick={() => setActiveTab('bulk')}
               className={`flex items-center gap-2 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider transition border-b-2 whitespace-nowrap cursor-pointer ${
                 activeTab === 'bulk'
@@ -905,6 +1028,7 @@ export function CrmWorkspace({
 
           {activeTab === 'incidents' && canManageCrm && (
             <button
+              type="button"
               onClick={handleOpenStandaloneTicketModal}
               className="px-3 py-1.5 rounded-lg bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs whitespace-nowrap cursor-pointer shrink-0 ml-2"
             >
@@ -956,9 +1080,10 @@ export function CrmWorkspace({
                 {/* Filters & Search */}
                 <div className="p-3 border-b border-slate-200 space-y-2 bg-[#F5F6F8]">
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" aria-hidden="true" />
                     <input
                       type="text"
+                      aria-label="Buscar correos por asunto, remitente o RUT"
                       placeholder="Buscar por asunto, remitente o RUT..."
                       value={inboxSearch}
                       onChange={(e) => setInboxSearch(e.target.value)}
@@ -969,6 +1094,7 @@ export function CrmWorkspace({
 
                   <div className="flex items-center gap-1.5 overflow-x-auto text-[11px]">
                     <button
+                      type="button"
                       onClick={() => setInboxFilter('all')}
                       className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
                         inboxFilter === 'all'
@@ -976,9 +1102,10 @@ export function CrmWorkspace({
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Todos ({messages.length})
+                      Todos ({inboxMetrics.total})
                     </button>
                     <button
+                      type="button"
                       onClick={() => setInboxFilter('associated')}
                       className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
                         inboxFilter === 'associated'
@@ -986,9 +1113,10 @@ export function CrmWorkspace({
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Asociados
+                      Asociados ({inboxMetrics.associated})
                     </button>
                     <button
+                      type="button"
                       onClick={() => setInboxFilter('unassociated')}
                       className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
                         inboxFilter === 'unassociated'
@@ -996,9 +1124,10 @@ export function CrmWorkspace({
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Pendientes
+                      Pendientes ({inboxMetrics.unassociated})
                     </button>
                     <button
+                      type="button"
                       onClick={() => setInboxFilter('tickets')}
                       className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
                         inboxFilter === 'tickets'
@@ -1006,14 +1135,14 @@ export function CrmWorkspace({
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Con Ticket
+                      Con Ticket ({inboxMetrics.tickets})
                     </button>
                   </div>
                 </div>
 
                 {/* List */}
                 <div className="flex-1 overflow-y-auto divide-y divide-slate-200">
-                  {loading ? (
+                  {loadingInbox ? (
                     <div className="p-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
                       <Loader2 className="w-4 h-4 animate-spin text-[#001558]" />
                       <span>Cargando mensajes...</span>
@@ -1043,10 +1172,11 @@ export function CrmWorkspace({
                     messages.map((msg) => {
                       const isSelected = selectedMessage?.id === msg.id;
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={msg.id}
                           onClick={() => void handleSelectMessage(msg)}
-                          className={`p-3.5 transition cursor-pointer text-left ${
+                          className={`w-full p-3.5 transition cursor-pointer text-left block ${
                             isSelected
                               ? 'bg-[#FFFBF0] border-l-4 border-l-[#FEB135]'
                               : 'hover:bg-slate-50'
@@ -1095,14 +1225,14 @@ export function CrmWorkspace({
 
                             <span className="inline-flex items-center gap-1 text-[#001558] font-bold text-[10px]">
                               {msg.googleThreadId ? (
-                                <span className="text-slate-400 font-mono text-[9px] mr-1">
+                                <span className="text-slate-500 font-mono text-[9px] mr-1">
                                   {msg.googleThreadId.slice(0, 10)}...
                                 </span>
                               ) : null}
                               Ver hilo en vivo →
                             </span>
                           </div>
-                        </div>
+                        </button>
                       );
                     })
                   )}
@@ -1115,13 +1245,18 @@ export function CrmWorkspace({
           {activeTab === 'incidents' && (
             <>
               {/* Left Column: Incidents List */}
-              <div className="w-full md:w-1/2 border-r border-slate-200 flex flex-col overflow-hidden bg-white">
+              <div
+                className={`w-full md:w-1/2 border-r border-slate-200 flex-col overflow-hidden bg-white ${
+                  selectedIncident ? 'hidden md:flex' : 'flex'
+                }`}
+              >
                 {/* Filters */}
                 <div className="p-3 border-b border-slate-200 space-y-2 bg-[#F5F6F8]">
                   <div className="relative">
-                    <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" aria-hidden="true" />
                     <input
                       type="text"
+                      aria-label="Buscar incidencias por ticket, título, participante o RUT"
                       placeholder="Buscar por N° ticket, título, participante o RUT..."
                       value={incidentSearch}
                       onChange={(e) => setIncidentSearch(e.target.value)}
@@ -1132,6 +1267,7 @@ export function CrmWorkspace({
 
                   <div className="flex items-center gap-2 text-xs">
                     <select
+                      aria-label="Filtrar incidencias por estado"
                       value={incidentFilterStatus}
                       onChange={(e) => setIncidentFilterStatus(e.target.value)}
                       className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none font-medium"
@@ -1144,6 +1280,7 @@ export function CrmWorkspace({
                     </select>
 
                     <select
+                      aria-label="Filtrar incidencias por categoría"
                       value={incidentFilterCategory}
                       onChange={(e) => setIncidentFilterCategory(e.target.value)}
                       className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none font-medium"
@@ -1160,7 +1297,7 @@ export function CrmWorkspace({
 
                 {/* Tickets List */}
                 <div className="flex-1 overflow-y-auto divide-y divide-slate-200">
-                  {loading ? (
+                  {loadingIncidents ? (
                     <div className="p-8 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
                       <Loader2 className="w-4 h-4 animate-spin text-[#001558]" />
                       <span>Cargando incidencias...</span>
@@ -1173,10 +1310,11 @@ export function CrmWorkspace({
                     incidents.map((inc) => {
                       const isSelected = selectedIncident?.id === inc.id;
                       return (
-                        <div
+                        <button
+                          type="button"
                           key={inc.id}
                           onClick={() => void handleSelectIncident(inc)}
-                          className={`p-3.5 transition cursor-pointer text-left ${
+                          className={`w-full p-3.5 transition cursor-pointer text-left block ${
                             isSelected
                               ? 'bg-[#FFFBF0] border-l-4 border-l-[#FEB135]'
                               : 'hover:bg-slate-50'
@@ -1213,7 +1351,7 @@ export function CrmWorkspace({
                             </span>
                             <span className="font-bold text-red-700">Prioridad: {inc.priority}</span>
                           </div>
-                        </div>
+                        </button>
                       );
                     })
                   )}
@@ -1221,11 +1359,23 @@ export function CrmWorkspace({
               </div>
 
               {/* Right Column: Incident Detail, Linked Messages & Comments */}
-              <div className="w-full md:w-1/2 flex flex-col overflow-hidden bg-[#F5F6F8]">
+              <div
+                className={`w-full md:w-1/2 flex-col overflow-hidden bg-[#F5F6F8] ${
+                  selectedIncident ? 'flex' : 'hidden md:flex'
+                }`}
+              >
                 {selectedIncident ? (
                   <div className="flex-1 flex flex-col overflow-hidden">
                     {/* Incident Header */}
                     <div className="p-4 bg-white border-b border-slate-200 space-y-3">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedIncident(null)}
+                        className="md:hidden inline-flex items-center gap-1.5 text-xs font-bold text-[#001558] hover:underline cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Volver a casos</span>
+                      </button>
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
@@ -1545,6 +1695,7 @@ export function CrmWorkspace({
           }}
         >
           <div
+            ref={threadDialogRef}
             role="dialog"
             aria-modal="true"
             aria-label={selectedMessage.subject}
@@ -1740,17 +1891,28 @@ export function CrmWorkspace({
       {/* Modal para Crear / Convertir en Incidencia */}
       {showNewTicketModal && (
         <div
-          role="dialog"
-          aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#001558]/40 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !submittingTicket) {
+              setShowNewTicketModal(false);
+            }
+          }}
         >
-          <div className="bg-white border border-slate-200 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden">
+          <div
+            ref={newTicketDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={ticketFromMessage ? 'Convertir Correo en Incidencia' : 'Nueva Incidencia CRM'}
+            className="bg-white border border-slate-200 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden"
+          >
             <div className="bg-[#001558] px-6 py-4 border-b-4 border-b-[#FEB135] flex items-center justify-between">
               <h3 className="text-sm font-black text-white flex items-center gap-2">
                 <Ticket className="w-4 h-4 text-[#FEB135]" />
                 {ticketFromMessage ? 'Convertir Correo en Incidencia' : 'Nueva Incidencia CRM'}
               </h3>
               <button
+                type="button"
+                aria-label="Cerrar diálogo de incidencia"
                 onClick={() => setShowNewTicketModal(false)}
                 className="text-slate-200 hover:text-white cursor-pointer"
               >
@@ -1769,7 +1931,10 @@ export function CrmWorkspace({
               {/* Selector obligatorio de participante cuando es incidencia independiente */}
               {!ticketFromMessage && (
                 <div className="space-y-2">
-                  <label className="block text-[11px] font-bold text-slate-700">
+                  <label
+                    htmlFor="crm-ticket-participant-search"
+                    className="block text-[11px] font-bold text-slate-700"
+                  >
                     Participante Asociado *
                   </label>
                   {selectedNewTicketParticipant ? (
@@ -1801,10 +1966,11 @@ export function CrmWorkspace({
                       <div className="relative">
                         <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400" />
                         <input
+                          id="crm-ticket-participant-search"
                           type="text"
                           placeholder="Buscar participante por nombre, apellido o RUT..."
                           value={newTicketParticipantQuery}
-                          onChange={(e) => void searchNewTicketCandidates(e.target.value)}
+                          onChange={(e) => searchNewTicketCandidates(e.target.value)}
                           className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
                         />
                       </div>
@@ -1851,10 +2017,14 @@ export function CrmWorkspace({
               )}
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label
+                  htmlFor="crm-ticket-title"
+                  className="block text-[11px] font-bold text-slate-700 mb-1"
+                >
                   Título del Caso *
                 </label>
                 <input
+                  id="crm-ticket-title"
                   type="text"
                   required
                   value={newTicketTitle}
@@ -1866,8 +2036,14 @@ export function CrmWorkspace({
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Categoría</label>
+                  <label
+                    htmlFor="crm-ticket-category"
+                    className="block text-[11px] font-bold text-slate-700 mb-1"
+                  >
+                    Categoría
+                  </label>
                   <select
+                    id="crm-ticket-category"
                     value={newTicketCategory}
                     onChange={(e) => setNewTicketCategory(e.target.value)}
                     className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
@@ -1881,8 +2057,14 @@ export function CrmWorkspace({
                 </div>
 
                 <div>
-                  <label className="block text-[11px] font-bold text-slate-700 mb-1">Prioridad</label>
+                  <label
+                    htmlFor="crm-ticket-priority"
+                    className="block text-[11px] font-bold text-slate-700 mb-1"
+                  >
+                    Prioridad
+                  </label>
                   <select
+                    id="crm-ticket-priority"
                     value={newTicketPriority}
                     onChange={(e) => setNewTicketPriority(e.target.value)}
                     className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
@@ -1896,10 +2078,14 @@ export function CrmWorkspace({
               </div>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label
+                  htmlFor="crm-ticket-description"
+                  className="block text-[11px] font-bold text-slate-700 mb-1"
+                >
                   Descripción / Notas
                 </label>
                 <textarea
+                  id="crm-ticket-description"
                   rows={4}
                   value={newTicketDescription}
                   onChange={(e) => setNewTicketDescription(e.target.value)}
@@ -1918,10 +2104,10 @@ export function CrmWorkspace({
                 </button>
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={submittingTicket}
                   className="px-5 py-2 bg-[#001558] hover:bg-[#0b2370] text-white font-bold text-xs rounded-lg transition flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  {submittingTicket && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Guardar Incidencia</span>
                 </button>
               </div>
@@ -1933,17 +2119,28 @@ export function CrmWorkspace({
       {/* Modal de Asociación Manual de Correo a Participante */}
       {showAssociateModal && (
         <div
-          role="dialog"
-          aria-modal="true"
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#001558]/40 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowAssociateModal(false);
+            }
+          }}
         >
-          <div className="bg-white border border-slate-200 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden">
+          <div
+            ref={associateDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Asociar Correo a un Participante"
+            className="bg-white border border-slate-200 w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden"
+          >
             <div className="bg-[#001558] px-6 py-4 border-b-4 border-b-[#FEB135] flex items-center justify-between">
               <h3 className="text-sm font-black text-white flex items-center gap-2">
                 <Link2 className="w-4 h-4 text-[#FEB135]" />
                 Asociar Correo a un Participante
               </h3>
               <button
+                type="button"
+                aria-label="Cerrar diálogo de asociación"
                 onClick={() => setShowAssociateModal(false)}
                 className="text-slate-200 hover:text-white cursor-pointer"
               >
@@ -1958,14 +2155,18 @@ export function CrmWorkspace({
               </p>
 
               <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
+                <label
+                  htmlFor="crm-associate-search"
+                  className="block text-[11px] font-bold text-slate-700 mb-1"
+                >
                   Buscar Participante por RUT, Nombre o Apellido:
                 </label>
                 <input
+                  id="crm-associate-search"
                   type="text"
                   placeholder="Ej: 21.345.678-4 o Sepúlveda..."
                   value={participantSearch}
-                  onChange={(e) => void searchCandidates(e.target.value)}
+                  onChange={(e) => searchCandidates(e.target.value)}
                   className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
                 />
               </div>
@@ -1982,10 +2183,11 @@ export function CrmWorkspace({
                   </div>
                 ) : (
                   participantCandidates.map((p) => (
-                    <div
+                    <button
+                      type="button"
                       key={p.id}
                       onClick={() => void handleAssociateParticipant(p.id)}
-                      className="p-3 hover:bg-white cursor-pointer flex items-center justify-between text-xs transition"
+                      className="w-full text-left p-3 hover:bg-white cursor-pointer flex items-center justify-between text-xs transition"
                     >
                       <div>
                         <strong className="text-[#001558] block">
@@ -1995,13 +2197,10 @@ export function CrmWorkspace({
                           RUT: {p.rut} {p.email ? `• ${p.email}` : ''}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        className="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] cursor-pointer"
-                      >
+                      <span className="px-2.5 py-1 rounded bg-emerald-600 text-white font-bold text-[10px] shrink-0">
                         Vincular
-                      </button>
-                    </div>
+                      </span>
+                    </button>
                   ))
                 )}
               </div>
@@ -2009,6 +2208,24 @@ export function CrmWorkspace({
           </div>
         </div>
       )}
+      {/* Modal de Confirmación para Desconectar Google */}
+      <ConfirmDialog
+        isOpen={accountToDisconnect !== null}
+        title="Desconectar cuenta Google Workspace"
+        description={`¿Deseas desconectar ${accountToDisconnect?.email || 'esta cuenta de Google Workspace'}? El equipo dejará de poder sincronizar correos y enviar Magic Links desde ella hasta reconectarla.`}
+        confirmLabel="Sí, desconectar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        loading={disconnectingGoogle}
+        onCancel={() => setAccountToDisconnect(null)}
+        onConfirm={() => {
+          if (accountToDisconnect) {
+            const targetId = accountToDisconnect.id;
+            setAccountToDisconnect(null);
+            void handleDisconnectGoogle(targetId);
+          }
+        }}
+      />
     </>
   );
 }
@@ -2021,10 +2238,19 @@ export function InboxAndIncidentsModal({
   permissions,
   onSelectParticipant,
 }: InboxAndIncidentsModalProps) {
+  const modalContainerRef = useRef<HTMLDivElement>(null);
+
+  useDialogA11y({
+    isOpen,
+    onClose,
+    containerRef: modalContainerRef,
+  });
+
   if (!isOpen) return null;
 
   return (
     <div
+      ref={modalContainerRef}
       role="dialog"
       aria-modal="true"
       aria-label="Centro de Comunicaciones e Incidencias CRM"

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useId } from 'react';
+import React, { useId, useRef } from 'react';
 import { AlertTriangle, Info, Loader2, X } from 'lucide-react';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 
 export interface ConfirmDialogProps {
   isOpen: boolean;
@@ -28,21 +29,14 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const titleId = useId();
   const descriptionId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !loading) {
-        onCancel();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [isOpen, loading, onCancel]);
+  useDialogA11y({
+    isOpen,
+    onClose: onCancel,
+    containerRef: dialogRef,
+    disabled: loading,
+  });
 
   if (!isOpen) {
     return null;
@@ -60,6 +54,7 @@ export function ConfirmDialog({
       }}
     >
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

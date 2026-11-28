@@ -113,7 +113,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="false"
-        className="fixed bottom-4 right-4 z-50 flex flex-col gap-2.5 w-full max-w-sm px-4 sm:px-0 pointer-events-none print:hidden"
+        className="fixed bottom-4 inset-x-4 sm:left-auto sm:right-4 z-50 flex flex-col gap-2.5 sm:w-full sm:max-w-sm pointer-events-none print:hidden"
       >
         {toasts.map((item) => {
           const isSuccess = item.type === 'success';

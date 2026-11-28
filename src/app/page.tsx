@@ -14,6 +14,7 @@ function DashboardContent() {
     activeEvent,
     permissions,
     statsData,
+    statsError,
     currency,
     loadingStats,
     eventVersion,
@@ -216,6 +217,8 @@ function DashboardContent() {
         stats={statsData?.summary ?? null}
         statsData={statsData}
         loading={loadingStats}
+        error={statsError}
+        onRetry={refreshStats}
         currency={currency}
         activeRoleFilter={roleFilter}
         activeHealthFilter={healthFilter}

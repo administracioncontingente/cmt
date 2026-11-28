@@ -5,7 +5,23 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { ChevronDown, Settings, Check, Loader2, ExternalLink } from 'lucide-react';
 import { EventManagerModal } from './EventManagerModal';
+import { useToast } from './ui/ToastProvider';
 import type { EventSummary, UserSessionDTO } from '@/types/domain';
+
+const EVENT_ROLE_LABELS: Record<string, string> = {
+  SUPER_ADMIN: 'Super Admin',
+  EVENT_ADMIN: 'Admin Evento',
+  TREASURER: 'Finanzas',
+  MEDICAL: 'Médico / Salud',
+  LOGISTICS: 'Logística',
+  CRM: 'Comunicaciones / CRM',
+  READ_ONLY: 'Solo Lectura',
+};
+
+function getEventRoleLabel(role?: string) {
+  if (!role) return 'Miembro';
+  return EVENT_ROLE_LABELS[role] || role;
+}
 
 export type EventItem = EventSummary;
 
@@ -21,7 +37,19 @@ export function EventSelector({ currentUser, onEventChange }: EventSelectorProps
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const { toast } = useToast();
   const [switching, setSwitching] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
 
   const fetchEvents = useCallback(async () => {
     try {
@@ -88,14 +116,19 @@ export function EventSelector({ currentUser, onEventChange }: EventSelectorProps
       if (res.ok) {
         setSelectedEvent(event);
         setIsOpen(false);
+        toast.success(`Evento activo cambiado a ${event.shortName || event.name}`);
         if (onEventChange) {
           onEventChange(event);
         } else {
           router.refresh();
         }
+      } else {
+        const data = (await res.json().catch(() => ({}))) as { error?: string };
+        toast.error(data.error || 'No se pudo cambiar de evento');
       }
     } catch (err) {
       console.error('Error switching event:', err);
+      toast.error('Error de conexión al cambiar de evento');
     } finally {
       setSwitching(false);
     }
@@ -129,10 +162,17 @@ export function EventSelector({ currentUser, onEventChange }: EventSelectorProps
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#F5F6F8] hover:bg-slate-100 border border-slate-200 text-[#001558] text-left transition shadow-xs group cursor-pointer"
+        aria-label={`Cambiar evento activo: ${selectedEvent?.shortName || selectedEvent?.name || 'Seleccionar Evento'}`}
+        aria-expanded={isOpen}
+        aria-haspopup="listbox"
+        className="flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-[#F5F6F8] hover:bg-slate-100 border border-slate-200 text-[#001558] text-left transition shadow-xs group cursor-pointer"
       >
-        <span className="text-xl sm:text-2xl leading-none">
+        <span className="text-xl sm:text-2xl leading-none" aria-hidden="true">
           {selectedEvent?.flagEmoji || '🏕️'}
+        </span>
+
+        <span className="sm:hidden text-[11px] font-extrabold text-[#001558] uppercase tracking-wide max-w-[78px] truncate">
+          {selectedEvent?.code || selectedEvent?.shortName || 'Evento'}
         </span>
 
         <div className="hidden sm:block text-left">
@@ -147,14 +187,14 @@ export function EventSelector({ currentUser, onEventChange }: EventSelectorProps
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-[10px] text-slate-500">
-            <span className="truncate max-w-[150px] text-emerald-700 font-semibold">
-              Rol: {selectedEvent?.userRole || 'MIEMBRO'}
+          <div className="flex items-center gap-1.5 text-[10px] text-slate-600">
+            <span className="truncate max-w-[170px] text-emerald-700 font-semibold">
+              Rol: {getEventRoleLabel(selectedEvent?.userRole)}
             </span>
           </div>
         </div>
 
-        <ChevronDown className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#001558] transition" />
+        <ChevronDown className="w-3.5 h-3.5 text-slate-500 group-hover:text-[#001558] transition" aria-hidden="true" />
       </button>
 
       {/* Dropdown Menu */}
@@ -162,12 +202,17 @@ export function EventSelector({ currentUser, onEventChange }: EventSelectorProps
         <>
           <div
             className="fixed inset-0 z-40"
+            aria-hidden="true"
             onClick={() => setIsOpen(false)}
           />
 
-          <div className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-slate-200">
+          <div
+            role="listbox"
+            aria-label="Eventos disponibles"
+            className="fixed inset-x-3 top-16 sm:inset-x-auto sm:top-auto sm:absolute sm:right-0 sm:mt-2 sm:w-96 bg-white border border-slate-200 rounded-2xl shadow-xl z-50 overflow-hidden divide-y divide-slate-200"
+          >
             {/* Header */}
-            <div className="px-4 py-3 bg-[#001558] text-white flex items-center justify-between">
+            <div className="px-4 py-3 bg-[#001558] text-white flex items-center justify-between gap-2">
               <div>
                 <span className="text-[11px] font-bold text-white uppercase tracking-wider block">
                   Eventos Nacionales e Internacionales
@@ -177,7 +222,7 @@ export function EventSelector({ currentUser, onEventChange }: EventSelectorProps
                 </span>
               </div>
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#FEB135] text-[#001558] shrink-0">
-                {events.length} Activos
+                {events.length === 1 ? '1 Activo' : `${events.length} Activos`}
               </span>
             </div>
 
@@ -188,6 +233,8 @@ export function EventSelector({ currentUser, onEventChange }: EventSelectorProps
                 return (
                   <button
                     type="button"
+                    role="option"
+                    aria-selected={isCurrent}
                     key={ev.id}
                     onClick={() => handleSelectEvent(ev)}
                     disabled={switching}
@@ -227,7 +274,7 @@ export function EventSelector({ currentUser, onEventChange }: EventSelectorProps
                             ev.userRole
                           )}`}
                         >
-                          Tu permiso: {ev.userRole || 'MIEMBRO'}
+                          Tu permiso: {getEventRoleLabel(ev.userRole)}
                         </span>
                       </div>
                     </div>

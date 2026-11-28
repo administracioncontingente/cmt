@@ -28,6 +28,8 @@ interface StatsOverviewProps {
   currency?: string;
   statsData?: DashboardStatsDTO | null;
   loading?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
   activeRoleFilter?: string;
   activeHealthFilter?: string;
   activeStatusFilter?: string;
@@ -96,13 +98,42 @@ export function StatsOverview({
   currency = 'USD',
   statsData,
   loading = false,
+  error = null,
+  onRetry,
   activeRoleFilter = 'ALL',
   activeHealthFilter = 'ALL',
   activeStatusFilter = 'ALL',
   onQuickFilter,
 }: StatsOverviewProps) {
-  if (loading || !stats) {
+  if (loading && !stats) {
     return <StatsSkeleton />;
+  }
+
+  if (!stats) {
+    return (
+      <section className="bg-white border border-red-200 rounded-2xl p-6 text-center space-y-3 shadow-xs">
+        <div className="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-red-50 border border-red-200 text-red-600 mx-auto">
+          <AlertTriangle className="w-5 h-5" />
+        </div>
+        <div>
+          <h2 className="text-sm font-extrabold text-[#001558]">
+            No se pudieron cargar las métricas del evento
+          </h2>
+          <p className="text-xs text-slate-600 mt-1">
+            {error || 'Intenta recargar las estadísticas o verifica tu sesión.'}
+          </p>
+        </div>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold transition cursor-pointer"
+          >
+            Reintentar
+          </button>
+        )}
+      </section>
+    );
   }
 
   const percentageCollected =

@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
   AlertCircle,
   CheckCircle2,
@@ -202,7 +203,20 @@ function KitWorkspace() {
   const [activeTab, setActiveTab] = useState<KitPageTab>('supplier');
   const [searchInput, setSearchInput] = useState('');
   const [statusFilter, setStatusFilter] = useState<KitStatusFilter>('ALL');
-  const [page, setPage] = useState(1);
+  const eventVersionRef = useRef(eventVersion);
+  useEffect(() => {
+    eventVersionRef.current = eventVersion;
+  }, [eventVersion]);
+  const [pagination, setPagination] = useState({ page: 1, eventVersion });
+  const page = pagination.eventVersion === eventVersion ? pagination.page : 1;
+  const setPage = useCallback((next: number | ((prev: number) => number)) => {
+    setPagination((prev) => {
+      const currentVer = eventVersionRef.current;
+      const base = prev.eventVersion === currentVer ? prev.page : 1;
+      const raw = typeof next === 'function' ? next(base) : next;
+      return { page: Math.max(1, raw), eventVersion: currentVer };
+    });
+  }, []);
 
   const [selectedParticipantId, setSelectedParticipantId] = useState<string | null>(null);
 
@@ -221,6 +235,7 @@ function KitWorkspace() {
   const [formSortOrder, setFormSortOrder] = useState('1');
   const [savingItem, setSavingItem] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const itemDialogRef = useRef<HTMLDivElement>(null);
 
   const canManageKit = Boolean(
     permissions?.isEventAdmin || permissions?.canEditParticipants
@@ -289,20 +304,12 @@ function KitWorkspace() {
     setModalError(null);
   }, [savingItem]);
 
-  useEffect(() => {
-    if (!modalOpen) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !savingItem) {
-        handleCloseModal();
-      }
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [modalOpen, savingItem, handleCloseModal]);
+  useDialogA11y({
+    isOpen: modalOpen,
+    onClose: handleCloseModal,
+    containerRef: itemDialogRef,
+    disabled: savingItem,
+  });
 
   const handleReload = useCallback(() => {
     setReloadTick((t) => t + 1);
@@ -615,14 +622,17 @@ function KitWorkspace() {
     );
   }, [activeEvent?.code, summary.items, summary.participants, supplierItems, toast]);
 
-  const handleKpiClick = useCallback((target: KitStatusFilter) => {
-    setActiveTab('participants');
-    setStatusFilter((current) => {
-      if (target === 'ALL') return 'ALL';
-      return current === target ? 'ALL' : target;
-    });
-    setPage(1);
-  }, []);
+  const handleKpiClick = useCallback(
+    (target: KitStatusFilter) => {
+      setActiveTab('participants');
+      setStatusFilter((current) => {
+        if (target === 'ALL') return 'ALL';
+        return current === target ? 'ALL' : target;
+      });
+      setPage(1);
+    },
+    [setPage]
+  );
 
   const filteredParticipants = useMemo(() => {
     const query = searchInput.trim().toLowerCase();
@@ -1123,6 +1133,7 @@ function KitWorkspace() {
                   <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
                   <input
                     type="text"
+                    aria-label="Buscar participantes por RUT, nombre, cupo, unidad o talla"
                     value={searchInput}
                     onChange={(e) => {
                       setSearchInput(e.target.value);
@@ -1261,7 +1272,7 @@ function KitWorkspace() {
                                   ))}
                                 </div>
                               ) : (
-                                <span className="text-[11px] text-slate-400">
+                                <span className="text-[11px] text-slate-500">
                                   {p.uniformSize
                                     ? `Sin detalle (Ref: ${p.uniformSize})`
                                     : 'Sin tallas registradas'}
@@ -1348,7 +1359,7 @@ function KitWorkspace() {
                             ))}
                           </div>
                         ) : (
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-[11px] text-slate-500">
                             {p.uniformSize
                               ? `Sin detalle (Ref: ${p.uniformSize})`
                               : 'Sin tallas registradas'}
@@ -1417,6 +1428,7 @@ function KitWorkspace() {
           }}
         >
           <div
+            ref={itemDialogRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby={modalTitleId}

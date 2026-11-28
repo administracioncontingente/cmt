@@ -144,6 +144,7 @@ export default function EventosDirectoryPage() {
             </Link>
             <Link
               href="/pagos"
+              aria-label="Informar Pago"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#FFFBF0] hover:bg-[#FFF8E1] border border-[#FEB135] text-[#001558] text-xs font-extrabold transition-colors"
             >
               <CreditCard className="w-3.5 h-3.5 text-[#001558]" />

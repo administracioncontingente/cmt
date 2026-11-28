@@ -302,6 +302,11 @@ export function KitSizingForm({
       const msg = `Debes elegir talla en todas las prendas obligatorias antes de confirmar: ${names}.`;
       setFormError(msg);
       toast.error(msg, 'Faltan tallas obligatorias');
+      requestAnimationFrame(() => {
+        document
+          .getElementById(`kit-card-${missing[0].id}`)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
       return;
     }
 
@@ -553,6 +558,7 @@ export function KitSizingForm({
                 return (
                   <article
                     key={item.id}
+                    id={`kit-card-${item.id}`}
                     className={`bg-white rounded-3xl border p-5 shadow-xs space-y-4 transition-colors ${
                       isMissing
                         ? 'border-red-400 ring-2 ring-red-100'
@@ -778,7 +784,7 @@ export function KitSizingForm({
                           updateItemDraft(item, { notes: e.target.value })
                         }
                         placeholder="Ej: Prefiero holgada para usar con primera capa"
-                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all"
+                        className="w-full px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all"
                       />
                     </div>
                   </article>
