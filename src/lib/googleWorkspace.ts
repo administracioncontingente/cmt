@@ -423,7 +423,7 @@ export async function syncGoogleInboxForEvent(
       const fetched = await Promise.all(
         batch.map(async (ref) => {
           const msgRes = await fetch(
-            `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=full`,
+            `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`,
             { headers: { Authorization: `Bearer ${accessToken}` } }
           );
           if (!msgRes.ok) return null;
@@ -452,10 +452,6 @@ export async function syncGoogleInboxForEvent(
               ? new Date(dateStr)
               : new Date();
 
-        const { text, html, hasAttachments } = extractGmailBodies(
-          msgData.payload
-        );
-
         const syncedPayload: SyncedMessageData = {
           googleMessageId: msgData.id,
           googleThreadId: msgData.threadId,
@@ -463,11 +459,8 @@ export async function syncGoogleInboxForEvent(
           senderName: fromParsed.name,
           recipientEmail: toParsed.email || accountEmail,
           subject,
-          snippet: msgData.snippet,
-          bodyText: text || msgData.snippet || '',
-          bodyHtml: html || undefined,
           date: parsedDate,
-          hasAttachments,
+          hasAttachments: false,
           labels: msgData.labelIds || ['INBOX'],
         };
 
@@ -506,6 +499,123 @@ export async function syncGoogleInboxForEvent(
       .catch(() => undefined);
     throw err;
   }
+}
+
+export interface LiveThreadMessageDTO {
+  id: string;
+  googleMessageId: string;
+  googleThreadId: string;
+  senderEmail: string;
+  senderName?: string;
+  recipientEmail?: string;
+  subject: string;
+  snippet?: string;
+  bodyText: string;
+  date: Date;
+  hasAttachments: boolean;
+  isSent: boolean;
+  labels?: string;
+}
+
+/**
+ * Fetches an entire Gmail thread (including SENT replies) on demand without storing bodies in DB.
+ */
+export async function fetchGoogleThreadLive(
+  eventId: string,
+  googleThreadId: string
+): Promise<{
+  accountEmail: string;
+  messages: LiveThreadMessageDTO[];
+}> {
+  const account = await prisma.emailAccount.findFirst({
+    where: { eventId, provider: 'GOOGLE' },
+    orderBy: { updatedAt: 'desc' },
+    select: { id: true, email: true },
+  });
+
+  if (!account) {
+    throw new Error('No hay una cuenta de Google Workspace conectada para este evento.');
+  }
+
+  const { accessToken, email: accountEmail } = await getValidGoogleAccessToken(
+    account.id
+  );
+
+  const res = await fetch(
+    `https://gmail.googleapis.com/gmail/v1/users/me/threads/${encodeURIComponent(googleThreadId)}?format=full`,
+    { headers: { Authorization: `Bearer ${accessToken}` } }
+  );
+
+  const data = (await res.json().catch(() => ({}))) as {
+    id?: string;
+    messages?: GmailMessageResponse[];
+    error?: { message?: string };
+  };
+
+  if (!res.ok) {
+    throw new Error(
+      data.error?.message || `Error cargando hilo desde Gmail (HTTP ${res.status})`
+    );
+  }
+
+  const rawMessages = data.messages || [];
+  const messages: LiveThreadMessageDTO[] = rawMessages.map((msgData) => {
+    const headers = msgData.payload?.headers || [];
+    const getHeader = (name: string) =>
+      headers.find((h) => h.name.toLowerCase() === name.toLowerCase())?.value ||
+      '';
+
+    const fromParsed = parseEmailAddressHeader(getHeader('From'));
+    const toParsed = parseEmailAddressHeader(getHeader('To'));
+    const subject = getHeader('Subject').trim() || '(Sin asunto)';
+    const dateStr = getHeader('Date');
+    const internalMs = msgData.internalDate ? Number(msgData.internalDate) : NaN;
+    const parsedDate =
+      Number.isFinite(internalMs) && internalMs > 0
+        ? new Date(internalMs)
+        : dateStr && !Number.isNaN(new Date(dateStr).getTime())
+          ? new Date(dateStr)
+          : new Date();
+
+    const { text, html, hasAttachments } = extractGmailBodies(msgData.payload);
+    const plainFallback =
+      text ||
+      (html
+        ? html
+            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+        : '') ||
+      msgData.snippet ||
+      '';
+
+    const labelIds = msgData.labelIds || [];
+    const isSent =
+      labelIds.includes('SENT') ||
+      fromParsed.email.toLowerCase() === accountEmail.toLowerCase();
+
+    return {
+      id: msgData.id,
+      googleMessageId: msgData.id,
+      googleThreadId: msgData.threadId || googleThreadId,
+      senderEmail: fromParsed.email,
+      senderName: fromParsed.name,
+      recipientEmail: toParsed.email || accountEmail,
+      subject,
+      snippet: msgData.snippet,
+      bodyText: plainFallback,
+      date: parsedDate,
+      hasAttachments,
+      isSent,
+      labels: JSON.stringify(labelIds),
+    };
+  });
+
+  messages.sort((a, b) => a.date.getTime() - b.date.getTime());
+
+  return { accountEmail, messages };
 }
 
 function encodeMimeSubject(subject: string): string {

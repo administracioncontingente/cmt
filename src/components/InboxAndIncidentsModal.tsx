@@ -16,6 +16,7 @@ import {
   Loader2,
   ArrowRight,
   Unlink,
+  ExternalLink,
 } from 'lucide-react';
 import { BulkEmailPanel } from '@/components/BulkEmailPanel';
 import type {
@@ -112,6 +113,11 @@ export function CrmWorkspace({
   const [inboxSearch, setInboxSearch] = useState('');
   const [selectedMessage, setSelectedMessage] = useState<EmailMessageDTO | null>(null);
   const [threadMessages, setThreadMessages] = useState<EmailMessageDTO[]>([]);
+  const [showThreadModal, setShowThreadModal] = useState(false);
+  const [loadingThread, setLoadingThread] = useState(false);
+  const [liveFromGmail, setLiveFromGmail] = useState(false);
+  const [liveThreadError, setLiveThreadError] = useState<string | null>(null);
+  const [gmailThreadUrl, setGmailThreadUrl] = useState<string | null>(null);
 
   // Incidents state
   const [incidents, setIncidents] = useState<IncidentDTO[]>([]);
@@ -302,6 +308,10 @@ export function CrmWorkspace({
         setShowNewTicketModal(false);
         return;
       }
+      if (showThreadModal) {
+        setShowThreadModal(false);
+        return;
+      }
       if (!embedded && onClose) {
         onClose();
       }
@@ -309,7 +319,7 @@ export function CrmWorkspace({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [embedded, onClose, showAssociateModal, showNewTicketModal]);
+  }, [embedded, onClose, showAssociateModal, showNewTicketModal, showThreadModal]);
 
   // Sincronizar correos desde Gmail / Simulación (paginado para cubrir toda la bandeja sin timeout)
   const handleSyncInbox = async (mode: 'auto' | 'sample' = 'auto') => {
@@ -398,24 +408,47 @@ export function CrmWorkspace({
     }
   };
 
-  // Ver detalle de mensaje e hilo
+  // Ver detalle de mensaje e hilo en vivo en una nueva interfaz (modal)
   const handleSelectMessage = async (msg: EmailMessageDTO) => {
     setSelectedMessage(msg);
-    setThreadMessages([msg]);
+    setThreadMessages([]);
+    setShowThreadModal(true);
+    setLoadingThread(true);
+    setLiveFromGmail(false);
+    setLiveThreadError(null);
+    setGmailThreadUrl(
+      msg.googleThreadId
+        ? `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(msg.googleThreadId)}`
+        : null
+    );
     try {
       const res = await fetch(`/api/inbox/${msg.id}`);
       if (res.ok) {
         const data = (await res.json()) as {
           message?: EmailMessageDTO;
           threadMessages?: EmailMessageDTO[];
+          liveFromGmail?: boolean;
+          liveError?: string | null;
+          gmailUrl?: string | null;
         };
         if (data.message) {
           setSelectedMessage(data.message);
         }
-        setThreadMessages(data.threadMessages && data.threadMessages.length > 0 ? data.threadMessages : [msg]);
+        setThreadMessages(
+          data.threadMessages && data.threadMessages.length > 0
+            ? data.threadMessages
+            : [msg]
+        );
+        setLiveFromGmail(Boolean(data.liveFromGmail));
+        setLiveThreadError(data.liveError || null);
+        if (data.gmailUrl) setGmailThreadUrl(data.gmailUrl);
+      } else {
+        setLiveThreadError('No se pudo cargar el hilo desde el servidor.');
       }
     } catch {
-      setThreadMessages([msg]);
+      setLiveThreadError('Error de conexión al consultar el hilo en vivo.');
+    } finally {
+      setLoadingThread(false);
     }
   };
 
@@ -442,7 +475,13 @@ export function CrmWorkspace({
   const handleOpenTicketFromMessage = (msg: EmailMessageDTO) => {
     setTicketFromMessage(msg);
     setNewTicketTitle(msg.subject);
-    setNewTicketDescription(msg.bodyText || msg.snippet || '');
+    const liveSnippet = threadMessages
+      .map((m) => `${m.senderName || m.senderEmail}: ${m.bodyText || m.snippet || m.subject}`)
+      .join('\n\n---\n\n')
+      .slice(0, 2000);
+    setNewTicketDescription(
+      liveSnippet || `Caso originado desde correo: ${msg.subject}`
+    );
     setNewTicketParticipantId(msg.participantId || '');
     setSelectedNewTicketParticipant(null);
     setNewTicketParticipantQuery('');
@@ -912,8 +951,8 @@ export function CrmWorkspace({
           {/* TAB 1: INBOX */}
           {activeTab === 'inbox' && (
             <>
-              {/* Left Column: Messages List */}
-              <div className="w-full md:w-1/2 border-r border-slate-200 flex flex-col overflow-hidden bg-white">
+              {/* Full-Width Messages References List */}
+              <div className="w-full flex flex-col overflow-hidden bg-white">
                 {/* Filters & Search */}
                 <div className="p-3 border-b border-slate-200 space-y-2 bg-[#F5F6F8]">
                   <div className="relative">
@@ -1027,12 +1066,8 @@ export function CrmWorkspace({
                             </span>
                           </div>
 
-                          <p className="text-xs font-bold text-slate-800 line-clamp-1 mb-1">
+                          <p className="text-xs font-bold text-slate-800 line-clamp-1 mb-1.5">
                             {msg.subject}
-                          </p>
-
-                          <p className="text-[11px] text-slate-600 line-clamp-2 mb-2">
-                            {msg.snippet || msg.bodyText}
                           </p>
 
                           {/* Badges */}
@@ -1058,8 +1093,13 @@ export function CrmWorkspace({
                               )}
                             </div>
 
-                            <span className="text-slate-400 font-mono text-[9px]">
-                              {msg.googleThreadId ? `Hilo: ${msg.googleThreadId.slice(0, 10)}...` : ''}
+                            <span className="inline-flex items-center gap-1 text-[#001558] font-bold text-[10px]">
+                              {msg.googleThreadId ? (
+                                <span className="text-slate-400 font-mono text-[9px] mr-1">
+                                  {msg.googleThreadId.slice(0, 10)}...
+                                </span>
+                              ) : null}
+                              Ver hilo en vivo →
                             </span>
                           </div>
                         </div>
@@ -1067,135 +1107,6 @@ export function CrmWorkspace({
                     })
                   )}
                 </div>
-              </div>
-
-              {/* Right Column: Message Detail & Thread Reader */}
-              <div className="w-full md:w-1/2 flex flex-col overflow-hidden bg-[#F5F6F8]">
-                {selectedMessage ? (
-                  <div className="flex-1 flex flex-col overflow-hidden">
-                    {/* Message Header & Action Toolbar */}
-                    <div className="p-4 bg-white border-b border-slate-200 space-y-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h3 className="text-sm font-black text-[#001558] leading-snug">
-                            {selectedMessage.subject}
-                          </h3>
-                          <div className="text-xs text-slate-600 mt-1 flex flex-wrap items-center gap-1.5">
-                            <span>
-                              De:{' '}
-                              <strong className="text-[#001558]">
-                                {selectedMessage.senderName || selectedMessage.senderEmail}
-                              </strong>
-                            </span>
-                            <span className="text-slate-500">&lt;{selectedMessage.senderEmail}&gt;</span>
-                          </div>
-                          {selectedMessage.googleMessageId && (
-                            <div className="text-[11px] text-slate-400 mt-0.5 font-mono">
-                              ID Mensaje Google: {selectedMessage.googleMessageId}
-                            </div>
-                          )}
-                        </div>
-
-                        {/* Actions */}
-                        {canManageCrm && (
-                          <div className="flex items-center gap-2 shrink-0">
-                            {selectedMessage.participantId ? (
-                              !selectedMessage.ticketId && (
-                                <button
-                                  onClick={() => handleOpenTicketFromMessage(selectedMessage)}
-                                  className="px-3 py-1.5 rounded-xl bg-[#FEB135] hover:bg-[#e59c22] text-[#001558] text-xs font-black transition flex items-center gap-1.5 shadow-xs cursor-pointer"
-                                >
-                                  <Ticket className="w-3.5 h-3.5" />
-                                  <span>Crear Incidencia</span>
-                                </button>
-                              )
-                            ) : (
-                              <button
-                                onClick={() => {
-                                  setMessageToAssociate(selectedMessage);
-                                  setParticipantCandidates([]);
-                                  setParticipantSearch('');
-                                  setShowAssociateModal(true);
-                                }}
-                                className="px-3 py-1.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold transition flex items-center gap-1.5 shadow-xs cursor-pointer"
-                              >
-                                <Link2 className="w-3.5 h-3.5 text-[#FEB135]" />
-                                <span>Asociar a Participante</span>
-                              </button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Participant Link Card */}
-                      {selectedMessage.participant && (
-                        <div className="bg-[#FFFBF0] border border-[#FEB135]/40 border-l-4 border-l-[#FEB135] p-2.5 rounded-xl flex items-center justify-between text-xs text-[#001558]">
-                          <div className="flex items-center gap-2.5">
-                            <div className="w-7 h-7 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-700 font-bold shrink-0">
-                              ✓
-                            </div>
-                            <div>
-                              <span className="font-bold text-[#001558] block">
-                                {selectedMessage.participant.firstName} {selectedMessage.participant.lastName}
-                              </span>
-                              <span className="text-[11px] text-slate-600">
-                                RUT: {selectedMessage.participant.rut} • Unidad:{' '}
-                                {selectedMessage.participant.unitName || 'Sin asignar'} • Método:{' '}
-                                {selectedMessage.matchMethod || 'MANUAL'}
-                              </span>
-                            </div>
-                          </div>
-
-                          {onSelectParticipant && selectedMessage.participant.id && (
-                            <button
-                              onClick={() => onSelectParticipant(selectedMessage.participant!.id)}
-                              className="text-xs font-bold text-[#001558] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
-                            >
-                              <span>Ver Ficha</span>
-                              <ArrowRight className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Thread History / Message Body */}
-                    <div className="flex-1 p-5 overflow-y-auto space-y-4">
-                      {threadMessages.map((msg, idx) => (
-                        <div
-                          key={msg.id}
-                          className="bg-white border border-slate-200 rounded-xl p-4 space-y-2 shadow-2xs"
-                        >
-                          <div className="flex items-center justify-between text-xs pb-2 border-b border-slate-200">
-                            <span className="font-bold text-[#001558]">
-                              #{idx + 1} {msg.senderName || msg.senderEmail}
-                            </span>
-                            <span className="text-slate-500">
-                              {new Date(msg.date).toLocaleString('es-CL')}
-                            </span>
-                          </div>
-
-                          <div className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed font-sans">
-                            {msg.bodyText || msg.snippet}
-                          </div>
-
-                          {msg.hasAttachments && (
-                            <div className="pt-2 text-[11px] text-[#001558] font-semibold flex items-center gap-1.5">
-                              <span>📎 Contiene archivos adjuntos (comprobante/documento)</span>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-500 space-y-2">
-                    <Mail className="w-10 h-10 text-slate-400 stroke-1" />
-                    <p className="text-xs">
-                      Selecciona un mensaje de la lista para ver el hilo completo y las opciones de gestión.
-                    </p>
-                  </div>
-                )}
               </div>
             </>
           )}
@@ -1430,8 +1341,8 @@ export function CrmWorkspace({
                                 <span>{new Date(msg.date).toLocaleString('es-CL')}</span>
                               </div>
                               <p className="font-bold text-slate-800">{msg.subject}</p>
-                              <p className="text-slate-700 whitespace-pre-wrap leading-relaxed">
-                                {msg.bodyText || msg.snippet}
+                              <p className="text-[11px] text-slate-500 italic">
+                                Referencia almacenada ({msg.googleThreadId ? `Hilo: ${msg.googleThreadId}` : msg.googleMessageId})
                               </p>
                             </div>
                           ))}
@@ -1621,6 +1532,209 @@ export function CrmWorkspace({
         </div>
       ) : (
         workspaceCard
+      )}
+
+      {/* Modal: Nueva Interfaz de Hilo en Vivo (Gmail API) */}
+      {showThreadModal && selectedMessage && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#001558]/50 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              setShowThreadModal(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={selectedMessage.subject}
+            className="bg-white border border-slate-200 w-full max-w-4xl max-h-[90vh] rounded-2xl shadow-2xl overflow-hidden flex flex-col"
+          >
+            {/* Header */}
+            <div className="bg-[#001558] text-white px-5 py-4 border-b-4 border-b-[#FEB135] flex items-start justify-between gap-3">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-[#FEB135] text-[#001558] text-[10px] font-black uppercase">
+                    {liveFromGmail ? 'Hilo en vivo • Gmail' : 'Referencia de Hilo'}
+                  </span>
+                  {selectedMessage.googleThreadId && (
+                    <span className="text-[11px] font-mono text-slate-200">
+                      Thread: {selectedMessage.googleThreadId}
+                    </span>
+                  )}
+                </div>
+                <h3 className="text-base sm:text-lg font-black text-white leading-snug">
+                  {selectedMessage.subject}
+                </h3>
+                <p className="text-xs text-slate-200">
+                  De: <strong className="text-white">{selectedMessage.senderName || selectedMessage.senderEmail}</strong>{' '}
+                  <span className="text-slate-300">&lt;{selectedMessage.senderEmail}&gt;</span>
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
+                {gmailThreadUrl && (
+                  <a
+                    href={gmailThreadUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5 text-[#FEB135]" />
+                    <span className="hidden sm:inline">Abrir en Gmail</span>
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setShowThreadModal(false)}
+                  aria-label="Cerrar hilo"
+                  className="text-white/80 hover:text-white p-1.5 rounded-lg hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Action & Participant Toolbar */}
+            <div className="px-5 py-3 bg-[#F5F6F8] border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+              {selectedMessage.participant ? (
+                <div className="flex items-center gap-2.5 text-xs">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                    <User className="w-3.5 h-3.5 text-emerald-600" />
+                    {selectedMessage.participant.firstName} {selectedMessage.participant.lastName} ({selectedMessage.participant.rut})
+                  </span>
+                  {onSelectParticipant && selectedMessage.participant.id && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowThreadModal(false);
+                        onSelectParticipant(selectedMessage.participant!.id);
+                      }}
+                      className="text-xs font-extrabold text-[#001558] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      Ver Ficha
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                  Correo aún no asociado a un participante
+                </span>
+              )}
+
+              {canManageCrm && (
+                <div className="flex items-center gap-2">
+                  {!selectedMessage.participantId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMessageToAssociate(selectedMessage);
+                        setParticipantCandidates([]);
+                        setParticipantSearch('');
+                        setShowAssociateModal(true);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Link2 className="w-3.5 h-3.5 text-[#FEB135]" />
+                      Asociar a Participante
+                    </button>
+                  )}
+                  {selectedMessage.participantId && !selectedMessage.ticketId && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowThreadModal(false);
+                        handleOpenTicketFromMessage(selectedMessage);
+                      }}
+                      className="px-3 py-1.5 rounded-xl bg-[#FEB135] hover:bg-[#e59c22] text-[#001558] text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Ticket className="w-3.5 h-3.5" />
+                      Crear Incidencia CRM
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Live Thread Messages */}
+            <div className="flex-1 overflow-y-auto p-5 bg-[#F5F6F8] space-y-3">
+              {loadingThread ? (
+                <div className="py-16 flex flex-col items-center justify-center gap-2.5 text-[#001558] text-xs font-bold">
+                  <Loader2 className="w-7 h-7 animate-spin" />
+                  <span>Consultando conversación completa en Google Workspace...</span>
+                </div>
+              ) : (
+                <>
+                  {liveThreadError && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">
+                      {liveThreadError}
+                    </div>
+                  )}
+
+                  {threadMessages.length === 0 ? (
+                    <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center text-xs text-slate-500">
+                      No se encontraron mensajes para mostrar en este hilo.
+                    </div>
+                  ) : (
+                    threadMessages.map((msg, idx) => {
+                      const isSent = Boolean(msg.isSent);
+                      return (
+                        <div
+                          key={msg.id || `${idx}`}
+                          className={`border rounded-2xl p-4 space-y-2 shadow-2xs ${
+                            isSent
+                              ? 'bg-[#EEF2FF] border-[#001558]/20 ml-4 sm:ml-8'
+                              : 'bg-white border-slate-200 mr-4 sm:mr-8'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs pb-2 border-b border-slate-200/80">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span
+                                className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                                  isSent
+                                    ? 'bg-[#001558] text-white'
+                                    : 'bg-[#FFF8E1] text-[#001558] border border-[#FEB135]'
+                                }`}
+                              >
+                                {isSent ? 'Enviado (Gmail)' : 'Recibido'}
+                              </span>
+                              <span className="font-bold text-[#001558] truncate">
+                                #{idx + 1} {msg.senderName || msg.senderEmail}
+                              </span>
+                              <span className="text-[11px] text-slate-500 truncate">
+                                &lt;{msg.senderEmail}&gt;
+                              </span>
+                            </div>
+                            <span className="text-[11px] text-slate-500 shrink-0">
+                              {new Date(msg.date).toLocaleString('es-CL')}
+                            </span>
+                          </div>
+
+                          {msg.bodyText || msg.snippet ? (
+                            <div className="text-xs sm:text-sm text-slate-700 whitespace-pre-wrap leading-relaxed font-sans break-words">
+                              {msg.bodyText || msg.snippet}
+                            </div>
+                          ) : (
+                            <p className="text-xs text-slate-500 italic">
+                              El contenido del correo no se almacena en la base de datos y se consulta en vivo desde Google Workspace.
+                            </p>
+                          )}
+
+                          {msg.hasAttachments && (
+                            <div className="pt-1 text-[11px] text-[#001558] font-semibold flex items-center gap-1.5">
+                              <span>📎 Contiene archivos adjuntos (ábrelo en Gmail para descargarlos)</span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal para Crear / Convertir en Incidencia */}

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
 import { apiErrorResponse } from '@/lib/apiUtils';
+import { fetchGoogleThreadLive } from '@/lib/googleWorkspace';
 
 export async function GET(
   req: NextRequest,
@@ -39,19 +40,49 @@ export async function GET(
       );
     }
 
-    const threadMessages = message.googleThreadId
-      ? await prisma.emailMessage.findMany({
-          where: {
-            eventId: message.eventId,
-            googleThreadId: message.googleThreadId,
-          },
-          orderBy: { date: 'asc' },
-        })
-      : [];
+    let liveFromGmail = false;
+    let liveError: string | null = null;
+    let threadMessages: unknown[] = [];
+
+    if (message.googleThreadId && !message.googleThreadId.startsWith('thread_')) {
+      try {
+        const live = await fetchGoogleThreadLive(
+          message.eventId,
+          message.googleThreadId
+        );
+        threadMessages = live.messages;
+        liveFromGmail = true;
+      } catch (err: unknown) {
+        liveError =
+          err instanceof Error
+            ? err.message
+            : 'No se pudo cargar el hilo en vivo desde Gmail';
+      }
+    }
+
+    if (!liveFromGmail) {
+      const dbThread = message.googleThreadId
+        ? await prisma.emailMessage.findMany({
+            where: {
+              eventId: message.eventId,
+              googleThreadId: message.googleThreadId,
+            },
+            orderBy: { date: 'asc' },
+          })
+        : [];
+      threadMessages = dbThread.length > 0 ? dbThread : [message];
+    }
+
+    const gmailUrl = message.googleThreadId
+      ? `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(message.googleThreadId)}`
+      : null;
 
     return NextResponse.json({
       message,
-      threadMessages: threadMessages.length > 0 ? threadMessages : [message],
+      threadMessages,
+      liveFromGmail,
+      liveError,
+      gmailUrl,
     });
   } catch (error: unknown) {
     return apiErrorResponse(error, 'Error al obtener el mensaje');

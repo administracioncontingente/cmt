@@ -99,12 +99,12 @@ export async function ingestEmailMessage(
   accountId: string | null,
   data: SyncedMessageData
 ) {
-  // Intentar match inteligente
+  // Intentar match inteligente solo con remitente y asunto (sin almacenar cuerpo)
   const { participantId, method } = await matchParticipantForMessage(
     eventId,
     data.senderEmail,
     data.subject,
-    data.bodyText || data.snippet || ''
+    ''
   );
 
   const message = await prisma.emailMessage.upsert({
@@ -115,9 +115,9 @@ export async function ingestEmailMessage(
       senderName: data.senderName,
       recipientEmail: data.recipientEmail,
       subject: data.subject,
-      snippet: data.snippet,
-      bodyText: data.bodyText,
-      bodyHtml: data.bodyHtml,
+      snippet: null,
+      bodyText: null,
+      bodyHtml: null,
       date: data.date,
       hasAttachments: Boolean(data.hasAttachments),
       labels: data.labels ? JSON.stringify(data.labels) : null,
@@ -132,9 +132,9 @@ export async function ingestEmailMessage(
       senderName: data.senderName,
       recipientEmail: data.recipientEmail,
       subject: data.subject,
-      snippet: data.snippet,
-      bodyText: data.bodyText,
-      bodyHtml: data.bodyHtml,
+      snippet: null,
+      bodyText: null,
+      bodyHtml: null,
       date: data.date,
       hasAttachments: Boolean(data.hasAttachments),
       labels: data.labels ? JSON.stringify(data.labels) : null,
@@ -183,9 +183,7 @@ export async function seedSampleInboxMessages(eventId: string) {
       senderName: p1 ? `${p1.firstName} ${p1.lastName}` : 'Carlos Sepúlveda (Apoderado)',
       recipientEmail: 'administracioncontingente@guiasyscoutschile.cl',
       subject: `Comprobante Transferencia Cuota 3 - ${p1 ? p1.rut : '21.345.678-4'}`,
-      snippet: 'Estimado Equipo de Finanzas, adjunto el comprobante de transferencia por 600 USD correspondiente a la cuota 3...',
-      bodyText: `Estimado Equipo de Finanzas del Contingente,\n\nAdjunto comprobante de transferencia bancaria por USD 600 correspondiente a la Cuota 3 del participante ${p1 ? `${p1.firstName} ${p1.lastName} (RUT: ${p1.rut})` : 'Camila Sepúlveda'}.\n\nN° de operación bancaria: TRF-994820.\nFavor confirmar recepción y actualización en el sistema.\n\nSiempre Listos,\nFamilia Sepúlveda Silva`,
-      date: new Date(now.getTime() - 1000 * 60 * 30), // hace 30 min
+      date: new Date(now.getTime() - 1000 * 60 * 30),
       hasAttachments: true,
       labels: ['INBOX', 'FINANZAS', 'IMPORTANTE'],
     },
@@ -196,9 +194,7 @@ export async function seedSampleInboxMessages(eventId: string) {
       senderName: p2?.guardianName || 'Carlos Morales Pinto',
       recipientEmail: 'administracioncontingente@guiasyscoutschile.cl',
       subject: `Consulta Médica Urgente: Cadena de Frío e Insulina (RUT: ${p2 ? p2.rut : '20.890.123-0'})`,
-      snippet: 'Hola, completamos la ficha médica en el portal pero necesitamos saber los protocolos para el transporte aéreo de insulina...',
-      bodyText: `Estimado Equipo Médico del Contingente WSJ,\n\nEscribo respecto a mi hijo ${p2 ? `${p2.firstName} ${p2.lastName} (RUT: ${p2.rut})` : 'Matías Morales'}. Ya completamos la Ficha Médica WSJ en el portal indicando su condición de Diabetes Tipo 1.\n\nQueremos coordinar con anticipación cómo se manejará la cadena de frío (refrigeración entre 2°C y 8°C) durante el vuelo Santiago-Varsovia y en el subcampo en Gdansk.\n\nQuedo atento a sus indicaciones.\n\nSaludos cordiales,\n${p2?.guardianName || 'Carlos Morales Pinto'}\nTeléfono: ${p2?.guardianPhone || '+56 9 8765 1122'}`,
-      date: new Date(now.getTime() - 1000 * 60 * 120), // hace 2 horas
+      date: new Date(now.getTime() - 1000 * 60 * 120),
       hasAttachments: false,
       labels: ['INBOX', 'SALUD', 'URGENTE'],
     },
@@ -209,9 +205,7 @@ export async function seedSampleInboxMessages(eventId: string) {
       senderName: 'Patricia Donoso',
       recipientEmail: 'administracioncontingente@guiasyscoutschile.cl',
       subject: `Renovación de Pasaporte y Cédula - Participante RUT ${p3 ? p3.rut : '16.543.210-K'}`,
-      snippet: 'Buenos días, les informamos que el pasaporte fue renovado en Registro Civil y ya tenemos el nuevo número de documento...',
-      bodyText: `Estimados Comisionados,\n\nLes escribo para informar que la cédula de identidad y el pasaporte de ${p3 ? `${p3.firstName} ${p3.lastName}` : 'Rodrigo Silva'} ya fueron renovados exitosamente en el Registro Civil.\n\nAdjunto copia escaneada para que puedan actualizar los registros oficiales ante la organización polaca.\n\nMuchas gracias,\nPatricia Donoso`,
-      date: new Date(now.getTime() - 1000 * 60 * 360), // hace 6 horas
+      date: new Date(now.getTime() - 1000 * 60 * 360),
       hasAttachments: true,
       labels: ['INBOX', 'DOCUMENTACION'],
     },
@@ -222,9 +216,7 @@ export async function seedSampleInboxMessages(eventId: string) {
       senderName: 'Familia Scout',
       recipientEmail: 'administracioncontingente@guiasyscoutschile.cl',
       subject: 'Consulta sobre fechas y vuelos de salida desde Santiago',
-      snippet: 'Buenas tardes, quisiéramos consultar si ya están definidas las fechas exactas de salida del contingente hacia Europa...',
-      bodyText: `Buenas tardes contingente,\n\nQuisiéramos consultar cuándo se publicará el itinerario definitivo de vuelos comerciales de salida desde Santiago hacia Gdansk.\n\nQuedamos a la espera de la circular informativa.\n\nSaludos,\nFamilia Scout`,
-      date: new Date(now.getTime() - 1000 * 60 * 600), // hace 10 horas
+      date: new Date(now.getTime() - 1000 * 60 * 600),
       hasAttachments: false,
       labels: ['INBOX', 'CONSULTA'],
     },

@@ -1569,8 +1569,8 @@ export function ParticipantDetailModal({
                       </div>
 
                       <h5 className="text-xs font-bold text-[#001558]">{msg.subject}</h5>
-                      <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed">
-                        {msg.bodyText || msg.snippet}
+                      <p className="text-[11px] text-slate-500 italic">
+                        Solo referencia almacenada; el contenido se consulta en vivo desde Google Workspace.
                       </p>
 
                       <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-[10px]">

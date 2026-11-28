@@ -67,8 +67,7 @@ export async function GET(req: NextRequest) {
         { subject: { contains: search, mode: 'insensitive' } },
         { senderEmail: { contains: search, mode: 'insensitive' } },
         { senderName: { contains: search, mode: 'insensitive' } },
-        { snippet: { contains: search, mode: 'insensitive' } },
-        { bodyText: { contains: search, mode: 'insensitive' } },
+        { googleThreadId: { contains: search, mode: 'insensitive' } },
         {
           participant: {
             OR: [

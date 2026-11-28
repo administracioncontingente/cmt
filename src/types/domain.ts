@@ -238,6 +238,7 @@ export interface EmailMessageDTO {
   date: string | Date;
   hasAttachments: boolean;
   labels?: string | null;
+  isSent?: boolean;
   participantId?: string | null;
   participant?: ParticipantReferenceDTO | null;
   matchMethod?: string | null;

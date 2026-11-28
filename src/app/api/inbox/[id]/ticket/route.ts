@@ -94,7 +94,7 @@ export async function POST(
     const incidentDesc =
       typeof body.customNotes === 'string' && body.customNotes.trim()
         ? body.customNotes.trim()
-        : message.bodyText || message.snippet || 'Sin descripción';
+        : `Caso originado desde correo: ${message.subject}`;
     const resolvedAssignedToId =
       typeof body.assignedToId === 'string' && body.assignedToId.trim()
         ? body.assignedToId.trim()
