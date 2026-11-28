@@ -57,6 +57,10 @@ interface InboxMetrics {
   associated: number;
   unassociated: number;
   tickets: number;
+  totalThreads: number;
+  associatedThreads: number;
+  unassociatedThreads: number;
+  ticketThreads: number;
 }
 
 interface IncidentMetrics {
@@ -89,7 +93,15 @@ const EMPTY_INBOX_METRICS: InboxMetrics = {
   associated: 0,
   unassociated: 0,
   tickets: 0,
+  totalThreads: 0,
+  associatedThreads: 0,
+  unassociatedThreads: 0,
+  ticketThreads: 0,
 };
+
+function formatConversationEmailPair(threads: number, emails: number): string {
+  return `${threads.toLocaleString('es-CL')}/${emails.toLocaleString('es-CL')}`;
+}
 
 const EMPTY_INCIDENT_METRICS: IncidentMetrics = {
   total: 0,
@@ -229,7 +241,7 @@ export function CrmWorkspace({
         };
         setMessages(data.messages || []);
         if (data.metrics) {
-          setInboxMetrics(data.metrics);
+          setInboxMetrics({ ...EMPTY_INBOX_METRICS, ...data.metrics });
         }
       }
     } catch (err: unknown) {
@@ -986,6 +998,7 @@ export function CrmWorkspace({
                 setActiveTab('inbox');
                 setSelectedMessage(null);
               }}
+              title="Conversaciones (hilos) / Correos individuales"
               className={`flex items-center gap-2 px-4 sm:px-5 py-3 text-xs font-bold uppercase tracking-wider transition border-b-2 whitespace-nowrap cursor-pointer ${
                 activeTab === 'inbox'
                   ? 'border-[#001558] text-[#001558] bg-white'
@@ -993,7 +1006,12 @@ export function CrmWorkspace({
               }`}
             >
               <Mail className="w-4 h-4" />
-              Bandeja de Entrada & Correos ({inboxMetrics.total})
+              Conversaciones/Correos (
+              {formatConversationEmailPair(
+                inboxMetrics.totalThreads,
+                inboxMetrics.total
+              )}
+              )
             </button>
 
             <button
@@ -1096,46 +1114,70 @@ export function CrmWorkspace({
                     <button
                       type="button"
                       onClick={() => setInboxFilter('all')}
+                      title="Conversaciones / Correos"
                       className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
                         inboxFilter === 'all'
                           ? 'bg-[#001558] text-white border-[#001558]'
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Todos ({inboxMetrics.total})
+                      Todos (
+                      {formatConversationEmailPair(
+                        inboxMetrics.totalThreads,
+                        inboxMetrics.total
+                      )}
+                      )
                     </button>
                     <button
                       type="button"
                       onClick={() => setInboxFilter('associated')}
+                      title="Conversaciones / Correos"
                       className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
                         inboxFilter === 'associated'
                           ? 'bg-emerald-600 text-white border-emerald-600'
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Asociados ({inboxMetrics.associated})
+                      Asociados (
+                      {formatConversationEmailPair(
+                        inboxMetrics.associatedThreads,
+                        inboxMetrics.associated
+                      )}
+                      )
                     </button>
                     <button
                       type="button"
                       onClick={() => setInboxFilter('unassociated')}
+                      title="Conversaciones / Correos"
                       className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
                         inboxFilter === 'unassociated'
                           ? 'bg-[#FEB135] text-[#001558] border-[#FEB135]'
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Pendientes ({inboxMetrics.unassociated})
+                      Pendientes (
+                      {formatConversationEmailPair(
+                        inboxMetrics.unassociatedThreads,
+                        inboxMetrics.unassociated
+                      )}
+                      )
                     </button>
                     <button
                       type="button"
                       onClick={() => setInboxFilter('tickets')}
+                      title="Conversaciones / Correos"
                       className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
                         inboxFilter === 'tickets'
                           ? 'bg-purple-700 text-white border-purple-700'
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Con Ticket ({inboxMetrics.tickets})
+                      Con Ticket (
+                      {formatConversationEmailPair(
+                        inboxMetrics.ticketThreads,
+                        inboxMetrics.tickets
+                      )}
+                      )
                     </button>
                   </div>
                 </div>
@@ -1477,7 +1519,16 @@ export function CrmWorkspace({
                         <div className="space-y-2">
                           <span className="text-xs font-bold text-[#001558] uppercase tracking-wider flex items-center gap-1.5">
                             <Mail className="w-3.5 h-3.5 text-[#FEB135]" />
-                            Correos Vinculados al Caso ({selectedIncident.messages.length})
+                            Conversaciones/Correos Vinculados al Caso (
+                            {formatConversationEmailPair(
+                              new Set(
+                                selectedIncident.messages.map(
+                                  (m) => m.googleThreadId?.trim() || `msg:${m.id}`
+                                )
+                              ).size,
+                              selectedIncident.messages.length
+                            )}
+                            )
                           </span>
                           {selectedIncident.messages.map((msg) => (
                             <div
@@ -1621,13 +1672,19 @@ export function CrmWorkspace({
         <div className="space-y-4">
           {/* Franja superior compacta con 4 mini KPIs */}
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-3">
+            <div
+              className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-3"
+              title="Conversaciones (hilos) / Correos individuales"
+            >
               <div>
                 <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  Correos cargados
+                  Conversaciones / Correos
                 </p>
-                <p className="text-xl font-black text-[#001558] mt-0.5">
-                  {inboxMetrics.total.toLocaleString('es-CL')}
+                <p className="text-xl font-black text-[#001558] mt-0.5 tabular-nums">
+                  {formatConversationEmailPair(
+                    inboxMetrics.totalThreads,
+                    inboxMetrics.total
+                  )}
                 </p>
               </div>
               <div className="w-9 h-9 rounded-xl bg-[#EEF2FF] border border-[#001558]/15 text-[#001558] flex items-center justify-center shrink-0">
@@ -1635,13 +1692,19 @@ export function CrmWorkspace({
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-3">
+            <div
+              className="bg-white border border-slate-200 rounded-2xl px-4 py-3 shadow-xs flex items-center justify-between gap-3"
+              title="Conversaciones (hilos) / Correos individuales pendientes de vincular"
+            >
               <div>
                 <p className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                  Correos sin vincular
+                  Sin vincular (conv./correos)
                 </p>
-                <p className="text-xl font-black text-[#001558] mt-0.5">
-                  {inboxMetrics.unassociated.toLocaleString('es-CL')}
+                <p className="text-xl font-black text-[#001558] mt-0.5 tabular-nums">
+                  {formatConversationEmailPair(
+                    inboxMetrics.unassociatedThreads,
+                    inboxMetrics.unassociated
+                  )}
                 </p>
               </div>
               <div className="w-9 h-9 rounded-xl bg-[#FFF8E1] border border-[#FEB135] text-[#001558] flex items-center justify-center shrink-0">

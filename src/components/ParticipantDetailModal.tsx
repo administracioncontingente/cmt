@@ -427,6 +427,13 @@ export function ParticipantDetailModal({
     return 'bg-slate-100 text-slate-600 border-slate-200';
   };
 
+  const participantEmailCount = data.emailMessages?.length || 0;
+  const participantThreadCount = new Set(
+    (data.emailMessages || []).map(
+      (m) => m.googleThreadId?.trim() || `msg:${m.id}`
+    )
+  ).size;
+
   return (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-[#001558]/40 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto"
@@ -565,7 +572,9 @@ export function ParticipantDetailModal({
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveTab('communications')}
+            title="Conversaciones (hilos) / Correos individuales"
             className={`py-3 px-4 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors cursor-pointer shrink-0 ${
               activeTab === 'communications'
                 ? 'border-[#001558] text-[#001558] bg-white'
@@ -573,7 +582,9 @@ export function ParticipantDetailModal({
             }`}
           >
             <Mail className="w-4 h-4 text-[#001558]" />
-            Correos & Inbox ({data.emailMessages?.length || 0})
+            Conversaciones/Correos (
+            {participantThreadCount.toLocaleString('es-CL')}/
+            {participantEmailCount.toLocaleString('es-CL')})
           </button>
 
           <button

@@ -35,7 +35,16 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         messages: [],
         count: 0,
-        metrics: { total: 0, associated: 0, unassociated: 0, tickets: 0 },
+        metrics: {
+          total: 0,
+          associated: 0,
+          unassociated: 0,
+          tickets: 0,
+          totalThreads: 0,
+          associatedThreads: 0,
+          unassociatedThreads: 0,
+          ticketThreads: 0,
+        },
       });
     }
 
@@ -108,23 +117,51 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const [totalCount, associatedCount, ticketCount] = await Promise.all([
-      prisma.emailMessage.count({ where: { eventId: activeEventId } }),
-      prisma.emailMessage.count({
-        where: { eventId: activeEventId, participantId: { not: null } },
-      }),
-      prisma.emailMessage.count({
-        where: { eventId: activeEventId, ticketId: { not: null } },
-      }),
-    ]);
+    const metricRows = await prisma.emailMessage.findMany({
+      where: { eventId: activeEventId },
+      select: {
+        id: true,
+        googleThreadId: true,
+        participantId: true,
+        ticketId: true,
+      },
+    });
+
+    const totalThreads = new Set<string>();
+    const associatedThreads = new Set<string>();
+    const unassociatedThreads = new Set<string>();
+    const ticketThreads = new Set<string>();
+    let associatedCount = 0;
+    let unassociatedCount = 0;
+    let ticketCount = 0;
+
+    for (const row of metricRows) {
+      const threadKey = row.googleThreadId?.trim() || `msg:${row.id}`;
+      totalThreads.add(threadKey);
+      if (row.participantId) {
+        associatedCount++;
+        associatedThreads.add(threadKey);
+      } else {
+        unassociatedCount++;
+        unassociatedThreads.add(threadKey);
+      }
+      if (row.ticketId) {
+        ticketCount++;
+        ticketThreads.add(threadKey);
+      }
+    }
 
     return NextResponse.json({
       messages,
       metrics: {
-        total: totalCount,
+        total: metricRows.length,
         associated: associatedCount,
-        unassociated: totalCount - associatedCount,
+        unassociated: unassociatedCount,
         tickets: ticketCount,
+        totalThreads: totalThreads.size,
+        associatedThreads: associatedThreads.size,
+        unassociatedThreads: unassociatedThreads.size,
+        ticketThreads: ticketThreads.size,
       },
     });
   } catch (error: unknown) {
