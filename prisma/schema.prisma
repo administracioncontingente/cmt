@@ -54,9 +54,10 @@ model Event {
   emailAccounts EmailAccount[]
   emailMessages EmailMessage[]
   incidents     Incident[]
-  receipts      PaymentReceipt[]
-  kitItems      EventKitItem[]
-  documents     EventDocument[]
+  receipts            PaymentReceipt[]
+  kitItems            EventKitItem[]
+  documents           EventDocument[]
+  bulkEmailCampaigns  BulkEmailCampaign[]
 }
 
 model EventMembership {
@@ -91,8 +92,9 @@ model User {
   memberships       EventMembership[]
   assignedIncidents Incident[]        @relation("AssignedIncidents")
   createdIncidents  Incident[]        @relation("CreatedIncidents")
-  incidentComments  IncidentComment[]
-  uploadedDocuments EventDocument[]
+  incidentComments   IncidentComment[]
+  uploadedDocuments  EventDocument[]
+  bulkEmailCampaigns BulkEmailCampaign[]
 }
 
 // -------------------------------------------------------------
@@ -219,6 +221,7 @@ model Participant {
   // Portal del Participante y Kit
   magicLinks           ParticipantMagicLink[]
   kitSizes             ParticipantKitSize[]
+  bulkEmailDeliveries  BulkEmailDelivery[]
 
   notes                String?
   createdAt            DateTime      @default(now())
@@ -574,4 +577,56 @@ model EventDocument {
   @@index([eventId])
   @@index([eventId, isPublished])
   @@index([eventId, category])
+}
+
+// -------------------------------------------------------------
+// REPORTES DE ENVÍOS MASIVOS DE CORREO
+// -------------------------------------------------------------
+
+model BulkEmailCampaign {
+  id                  String              @id @default(cuid())
+  eventId             String
+  event               Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  createdById         String?
+  createdBy           User?               @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  senderEmail         String?
+  subjectTemplate     String
+  bodyTemplate        String
+  includeGuardian     Boolean             @default(false)
+  includePortalCta    Boolean             @default(true)
+  audienceFiltersJson String?
+  totalRecipients     Int                 @default(0)
+  sentCount           Int                 @default(0)
+  failedCount         Int                 @default(0)
+  skippedCount        Int                 @default(0)
+  status              String              @default("IN_PROGRESS") // IN_PROGRESS, COMPLETED, COMPLETED_WITH_ERRORS
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+  completedAt         DateTime?
+  deliveries          BulkEmailDelivery[]
+
+  @@index([eventId, createdAt])
+}
+
+model BulkEmailDelivery {
+  id              String            @id @default(cuid())
+  campaignId      String
+  campaign        BulkEmailCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  participantId   String
+  participant     Participant       @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  recipientEmail  String
+  ccEmail         String?
+  renderedSubject String
+  status          String            @default("PENDING") // SENT, FAILED, SKIPPED
+  provider        String?
+  errorMessage    String?
+  attempts        Int               @default(1)
+  lastAttemptAt   DateTime          @default(now())
+  sentAt          DateTime?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  @@unique([campaignId, participantId])
+  @@index([campaignId, status])
+  @@index([participantId])
 }

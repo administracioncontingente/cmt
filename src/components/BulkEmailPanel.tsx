@@ -1,9 +1,12 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   AlertTriangle,
+  BarChart3,
   CheckCircle2,
+  ExternalLink,
   Loader2,
   Mail,
   Send,
@@ -86,6 +89,7 @@ export function BulkEmailPanel({
   const [showSendConfirm, setShowSendConfirm] = useState(false);
   const [sendingBulk, setSendingBulk] = useState(false);
   const [progress, setProgress] = useState<{
+    campaignId?: string | null;
     processed: number;
     total: number;
     sent: number;
@@ -223,9 +227,38 @@ export function BulkEmailPanel({
     let failed = 0;
     const errors: Array<{ email: string; error: string }> = [];
 
+    let campaignId: string | null = null;
+
     setProgress({ processed: 0, total, sent: 0, failed: 0, errors: [] });
 
     try {
+      const startRes = await fetch('/api/inbox/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventId,
+          mode: 'start',
+          subject,
+          body,
+          includeGuardian,
+          includePortalCta,
+          totalRecipients: total,
+          audienceFilters: {
+            status: statusFilter,
+            role: roleFilter,
+            financial: financialFilter,
+            medical: medicalFilter,
+            search: searchTerm.trim(),
+          },
+        }),
+      });
+      if (startRes.ok) {
+        const startData = (await startRes.json()) as { campaignId?: string };
+        campaignId = startData.campaignId || null;
+      }
+
+      setProgress({ campaignId, processed: 0, total, sent: 0, failed: 0, errors: [] });
+
       for (let i = 0; i < ids.length; i += BULK_EMAIL_BATCH_SIZE) {
         const batchIds = ids.slice(i, i + BULK_EMAIL_BATCH_SIZE);
         const res = await fetch('/api/inbox/bulk', {
@@ -234,6 +267,7 @@ export function BulkEmailPanel({
           body: JSON.stringify({
             eventId,
             mode: 'batch',
+            campaignId,
             participantIds: batchIds,
             subject,
             body,
@@ -266,7 +300,14 @@ export function BulkEmailPanel({
         }
 
         processed += batchIds.length;
-        setProgress({ processed, total, sent, failed, errors: [...errors] });
+        setProgress({
+          campaignId,
+          processed,
+          total,
+          sent,
+          failed,
+          errors: [...errors],
+        });
 
         if (i + BULK_EMAIL_BATCH_SIZE < ids.length) {
           await new Promise((resolve) => setTimeout(resolve, 400));
@@ -313,9 +354,30 @@ export function BulkEmailPanel({
               </p>
             </div>
           </div>
-          <span className="px-3 py-1 rounded-full bg-[#EEF2FF] border border-[#001558]/20 text-[#001558] font-black">
-            {recipients.length} destinatarios listos
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-3 py-1.5 rounded-full bg-[#EEF2FF] border border-[#001558]/20 text-[#001558] font-black">
+              {recipients.length} destinatarios listos
+            </span>
+            <Link
+              href="/crm/reportes-envios"
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-extrabold transition-colors shadow-xs"
+            >
+              <BarChart3 className="w-3.5 h-3.5 text-[#FEB135]" />
+              Reportes y Reintentos
+            </Link>
+          </div>
+        </div>
+      )}
+
+      {!audience?.senderEmail && !loadingAudience && (
+        <div className="flex justify-end">
+          <Link
+            href="/crm/reportes-envios"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-[#EEF2FF] border border-slate-200 text-[#001558] text-xs font-extrabold transition-colors shadow-2xs"
+          >
+            <BarChart3 className="w-3.5 h-3.5 text-[#FEB135]" />
+            Ver Reportes de Envíos Masivos
+          </Link>
         </div>
       )}
 
@@ -592,6 +654,17 @@ export function BulkEmailPanel({
                       • {er.email}: {er.error}
                     </p>
                   ))}
+                </div>
+              )}
+              {progress.campaignId && (
+                <div className="pt-1 flex justify-end">
+                  <Link
+                    href={`/crm/reportes-envios?campaignId=${encodeURIComponent(progress.campaignId)}`}
+                    className="inline-flex items-center gap-1 text-[11px] font-black text-[#001558] hover:underline"
+                  >
+                    Ver reporte completo y reintentar fallidos
+                    <ExternalLink className="w-3 h-3" />
+                  </Link>
                 </div>
               )}
             </div>

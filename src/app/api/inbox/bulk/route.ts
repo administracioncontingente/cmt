@@ -15,70 +15,16 @@ import { buildRoleWhereClause } from '@/lib/roles';
 import { sendEmailViaGoogleWorkspace } from '@/lib/googleWorkspace';
 import {
   BULK_EMAIL_BATCH_SIZE,
-  BULK_EMAIL_SEND_DELAY_MS,
   buildBulkEmailContent,
   isDeliverableEmail,
   type BulkTemplateContext,
 } from '@/lib/bulkEmail';
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-function buildAppBaseUrl(req: NextRequest): string {
-  const originFallback =
-    req.nextUrl.origin && req.nextUrl.origin !== 'null'
-      ? req.nextUrl.origin
-      : 'http://localhost:3000';
-  return (process.env.NEXT_PUBLIC_APP_URL?.trim() || originFallback).replace(
-    /\/+$/,
-    ''
-  );
-}
-
-async function sendViaResendFallback(params: {
-  toEmail: string;
-  ccEmail?: string | null;
-  subject: string;
-  html: string;
-  text: string;
-}): Promise<{ delivered: boolean; error?: string }> {
-  const apiKey = process.env.RESEND_API_KEY?.trim();
-  if (!apiKey) return { delivered: false, error: 'RESEND_NOT_CONFIGURED' };
-  const from =
-    process.env.MAIL_FROM?.trim() || 'AGSCH Eventos <onboarding@resend.dev>';
-
-  try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        from,
-        to: [params.toEmail],
-        ...(params.ccEmail &&
-        params.ccEmail.toLowerCase() !== params.toEmail.toLowerCase()
-          ? { cc: [params.ccEmail] }
-          : {}),
-        subject: params.subject,
-        html: params.html,
-        text: params.text,
-      }),
-    });
-
-    if (res.ok) return { delivered: true };
-    const errText = await res.text().catch(() => '');
-    return {
-      delivered: false,
-      error: `Resend HTTP ${res.status}: ${errText.slice(0, 120)}`,
-    };
-  } catch (err: unknown) {
-    return {
-      delivered: false,
-      error: err instanceof Error ? err.message : 'Error de red Resend',
-    };
-  }
-}
+import {
+  BULK_PARTICIPANT_SELECT,
+  buildAppBaseUrl,
+  executeBulkDeliveryBatch,
+  sendViaResendFallback,
+} from '@/lib/bulkEmailServer';
 
 export async function GET(req: NextRequest) {
   const user = await getCurrentUser();
@@ -320,6 +266,9 @@ export async function POST(req: NextRequest) {
     const body = (await req.json().catch(() => ({}))) as {
       eventId?: unknown;
       mode?: unknown;
+      campaignId?: unknown;
+      totalRecipients?: unknown;
+      audienceFilters?: unknown;
       subject?: unknown;
       body?: unknown;
       participantIds?: unknown;
@@ -377,7 +326,16 @@ export async function POST(req: NextRequest) {
 
     const includeGuardian = body.includeGuardian === true;
     const includePortalCta = body.includePortalCta !== false;
-    const mode = body.mode === 'test' ? 'test' : 'batch';
+    const mode =
+      body.mode === 'test'
+        ? 'test'
+        : body.mode === 'start'
+          ? 'start'
+          : 'batch';
+    const campaignId =
+      typeof body.campaignId === 'string' && body.campaignId.trim()
+        ? body.campaignId.trim()
+        : null;
 
     const [eventInfo, googleAccount] = await Promise.all([
       prisma.event.findUnique({
@@ -409,6 +367,35 @@ export async function POST(req: NextRequest) {
       : `${baseUrl}/eventos`;
     const currency = eventInfo?.currency || 'USD';
     const eventName = eventInfo?.name || 'AGSCH Eventos';
+
+    if (mode === 'start') {
+      const totalRecipients =
+        typeof body.totalRecipients === 'number' && body.totalRecipients > 0
+          ? Math.round(body.totalRecipients)
+          : 0;
+      const campaign = await prisma.bulkEmailCampaign.create({
+        data: {
+          eventId,
+          createdById: user.id,
+          senderEmail: googleAccount?.email || null,
+          subjectTemplate,
+          bodyTemplate,
+          includeGuardian,
+          includePortalCta,
+          audienceFiltersJson: body.audienceFilters
+            ? JSON.stringify(body.audienceFilters)
+            : null,
+          totalRecipients,
+          status: 'IN_PROGRESS',
+        },
+        select: { id: true },
+      });
+
+      return NextResponse.json({
+        success: true,
+        campaignId: campaign.id,
+      });
+    }
 
     if (mode === 'test') {
       const targetEmail =
@@ -507,167 +494,26 @@ export async function POST(req: NextRequest) {
         eventId,
         id: { in: participantIds },
       },
-      select: {
-        id: true,
-        rut: true,
-        firstName: true,
-        lastName: true,
-        secondLastName: true,
-        email: true,
-        guardianEmail: true,
-        contingentRole: true,
-        targetFeeUSD: true,
-        totalPaidSheet: true,
-        debtFinalUSD: true,
-        plan: {
-          select: {
-            totalAmount: true,
-            installments: {
-              select: {
-                id: true,
-                installmentNumber: true,
-                title: true,
-                dueDate: true,
-                amount: true,
-              },
-            },
-          },
-        },
-        payments: {
-          select: {
-            id: true,
-            amount: true,
-            paymentDate: true,
-            paymentMethod: true,
-          },
-        },
-      },
+      select: BULK_PARTICIPANT_SELECT,
     });
 
-    let sentCount = 0;
-    let failedCount = 0;
-    let skippedCount = 0;
-    const results: Array<{
-      participantId: string;
-      email: string;
-      ok: boolean;
-      error?: string;
-    }> = [];
-
-    for (let i = 0; i < participants.length; i++) {
-      const p = participants[i];
-      if (!isDeliverableEmail(p.email)) {
-        skippedCount++;
-        results.push({
-          participantId: p.id,
-          email: p.email,
-          ok: false,
-          error: 'Correo inválido o genérico',
-        });
-        continue;
-      }
-
-      const targetAmount = resolveParticipantTargetAmount(
-        p.targetFeeUSD,
-        p.plan?.totalAmount
-      );
-      const financial = calculateFinancialSummary(
-        p.plan?.installments || [],
-        p.payments,
-        targetAmount
-      );
-
-      const paidAmount =
-        p.totalPaidSheet !== null && p.totalPaidSheet !== undefined
-          ? p.totalPaidSheet
-          : financial.totalPaid;
-      const remainingAmount =
-        p.debtFinalUSD !== null && p.debtFinalUSD !== undefined
-          ? p.debtFinalUSD
-          : financial.balanceRemaining;
-
-      const ctx: BulkTemplateContext = {
-        firstName: p.firstName.trim(),
-        fullName: [p.firstName, p.lastName, p.secondLastName]
-          .filter(Boolean)
-          .join(' '),
-        rut: p.rut,
-        contingentRole: p.contingentRole,
-        eventName,
-        remainingAmount,
-        paidAmount,
-        currency,
-        portalUrl,
-        eventPageUrl,
-      };
-
-      const rendered = buildBulkEmailContent({
-        subjectTemplate,
-        bodyTemplate,
-        ctx,
-        includePortalCta,
-      });
-
-      const ccEmail =
-        includeGuardian && isDeliverableEmail(p.guardianEmail)
-          ? p.guardianEmail!.trim()
-          : null;
-
-      let delivered = false;
-      let errMessage: string | undefined;
-      let rateLimited = false;
-
-      if (googleAccount) {
-        const gRes = await sendEmailViaGoogleWorkspace({
-          eventId,
-          toEmail: p.email.trim(),
-          ccEmail,
-          subject: rendered.subject,
-          html: rendered.html,
-          text: rendered.text,
-        });
-        delivered = gRes.delivered;
-        errMessage = gRes.error;
-        rateLimited = Boolean(gRes.rateLimited);
-      }
-
-      if (!delivered && resendConfigured && !rateLimited) {
-        const rRes = await sendViaResendFallback({
-          toEmail: p.email.trim(),
-          ccEmail,
-          subject: rendered.subject,
-          html: rendered.html,
-          text: rendered.text,
-        });
-        delivered = rRes.delivered;
-        errMessage = rRes.error;
-      }
-
-      if (delivered) {
-        sentCount++;
-        results.push({ participantId: p.id, email: p.email.trim(), ok: true });
-      } else {
-        failedCount++;
-        results.push({
-          participantId: p.id,
-          email: p.email.trim(),
-          ok: false,
-          error: errMessage || 'No entregado',
-        });
-      }
-
-      // Respect Gmail API 250 quota-units/sec sustained limit (100 units per messages.send)
-      if (i < participants.length - 1) {
-        await sleep(rateLimited ? 1500 : BULK_EMAIL_SEND_DELAY_MS);
-      }
-    }
-
-    return NextResponse.json({
-      sentCount,
-      failedCount,
-      skippedCount,
-      results,
+    const batchResult = await executeBulkDeliveryBatch({
+      eventId,
+      eventName,
+      eventCode: eventInfo?.code || '',
+      currency,
+      baseUrl,
+      campaignId,
+      participants,
+      subjectTemplate,
+      bodyTemplate,
+      includeGuardian,
+      includePortalCta,
+      hasGoogleAccount: Boolean(googleAccount),
+      resendConfigured,
     });
+
+    return NextResponse.json(batchResult);
   } catch (error: unknown) {
     return apiErrorResponse(
       error,
