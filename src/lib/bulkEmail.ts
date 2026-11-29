@@ -75,6 +75,7 @@ export function buildBulkEmailContent(params: {
   bodyTemplate: string;
   ctx: BulkTemplateContext;
   includePortalCta?: boolean;
+  trackingPixelUrl?: string;
 }): { subject: string; text: string; html: string } {
   const subject = renderBulkTemplateText(params.subjectTemplate, params.ctx)
     .replace(/[\r\n]+/g, ' ')
@@ -108,6 +109,9 @@ export function buildBulkEmailContent(params: {
     : '';
 
   const safeEvent = escapeHtml(params.ctx.eventName);
+  const trackingPixelHtml = params.trackingPixelUrl
+    ? `<img src="${escapeHtml(params.trackingPixelUrl)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0;opacity:0;overflow:hidden;" />`
+    : '';
 
   const html = `<!DOCTYPE html>
 <html lang="es">
@@ -148,6 +152,7 @@ export function buildBulkEmailContent(params: {
         </td>
       </tr>
     </table>
+    ${trackingPixelHtml}
   </body>
 </html>`;
 

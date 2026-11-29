@@ -607,6 +607,7 @@ model BulkEmailCampaign {
   sentCount           Int                 @default(0)
   failedCount         Int                 @default(0)
   skippedCount        Int                 @default(0)
+  openedCount         Int                 @default(0)
   status              String              @default("IN_PROGRESS") // IN_PROGRESS, COMPLETED, COMPLETED_WITH_ERRORS
   createdAt           DateTime            @default(now())
   updatedAt           DateTime            @updatedAt
@@ -631,6 +632,10 @@ model BulkEmailDelivery {
   attempts        Int               @default(1)
   lastAttemptAt   DateTime          @default(now())
   sentAt          DateTime?
+  openToken       String?           @unique
+  openedAt        DateTime?
+  lastOpenedAt    DateTime?
+  openCount       Int               @default(0)
   createdAt       DateTime          @default(now())
   updatedAt       DateTime          @updatedAt
 

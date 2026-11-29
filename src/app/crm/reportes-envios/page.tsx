@@ -9,6 +9,7 @@ import {
   BarChart3,
   CheckCircle2,
   Clock,
+  Eye,
   Loader2,
   Mail,
   RefreshCw,
@@ -29,7 +30,9 @@ interface CampaignSummaryDTO {
   sentCount: number;
   failedCount: number;
   skippedCount: number;
+  openedCount: number;
   successRate: number;
+  openRate: number;
   status: string;
   createdAt: string;
   completedAt?: string | null;
@@ -49,6 +52,9 @@ interface DeliveryRowDTO {
   attempts: number;
   lastAttemptAt: string;
   sentAt?: string | null;
+  openedAt?: string | null;
+  lastOpenedAt?: string | null;
+  openCount?: number;
   participant: {
     id: string;
     rut: string;
@@ -65,7 +71,9 @@ interface ReportsListResponse {
     totalCampaigns: number;
     totalSent: number;
     totalFailed: number;
+    totalOpened: number;
     overallSuccessRate: number;
+    overallOpenRate: number;
   };
 }
 
@@ -113,7 +121,9 @@ function BulkReportsContent() {
     totalCampaigns: 0,
     totalSent: 0,
     totalFailed: 0,
+    totalOpened: 0,
     overallSuccessRate: 0,
+    overallOpenRate: 0,
   });
 
   const [selectedCampaignId, setSelectedCampaignId] =
@@ -227,7 +237,13 @@ function BulkReportsContent() {
   const filteredDeliveries = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
     return deliveries.filter((d) => {
-      if (statusFilter !== 'ALL' && d.status !== statusFilter) return false;
+      if (statusFilter === 'OPENED') {
+        if (d.status !== 'SENT' || !d.openedAt) return false;
+      } else if (statusFilter === 'UNOPENED') {
+        if (d.status !== 'SENT' || Boolean(d.openedAt)) return false;
+      } else if (statusFilter !== 'ALL' && d.status !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       const fullName = `${d.participant.firstName} ${d.participant.lastName}`.toLowerCase();
       return (
@@ -383,8 +399,8 @@ function BulkReportsContent() {
         </button>
       </section>
 
-      {/* 4 KPIs */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      {/* 5 KPIs */}
+      <section className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
             Campañas Enviadas
@@ -405,6 +421,18 @@ function BulkReportsContent() {
 
         <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
+            Tasa de Apertura
+          </span>
+          <p className="text-2xl font-black text-sky-700 mt-1">
+            {summary.overallOpenRate}%
+          </p>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            {summary.totalOpened.toLocaleString('es-CL')} abiertos únicos
+          </p>
+        </div>
+
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+          <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
             Correos con Error
           </span>
           <p className="text-2xl font-black text-red-700 mt-1">
@@ -412,7 +440,7 @@ function BulkReportsContent() {
           </p>
         </div>
 
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-xs col-span-2 lg:col-span-1">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
             Tasa de Éxito Global
           </span>
@@ -465,6 +493,9 @@ function BulkReportsContent() {
                       <span className="text-xs font-extrabold text-[#001558]">
                         Éxito: {c.successRate}%
                       </span>
+                      <span className="text-xs font-extrabold text-sky-700">
+                        Apertura: {c.openRate}%
+                      </span>
                       <span className="text-[11px] text-slate-500 flex items-center gap-1">
                         <Clock className="w-3 h-3" />
                         {formatDateTime(c.createdAt)}
@@ -484,6 +515,10 @@ function BulkReportsContent() {
                       )}
                       <span className="text-emerald-700 font-bold">
                         ✓ {c.sentCount} enviados
+                      </span>
+                      <span className="text-sky-700 font-bold inline-flex items-center gap-1">
+                        <Eye className="w-3 h-3" aria-hidden="true" />
+                        {c.openedCount} abiertos
                       </span>
                       {c.failedCount > 0 && (
                         <span className="text-red-700 font-bold">
@@ -543,14 +578,23 @@ function BulkReportsContent() {
                 Detalle de Destinatarios — {selectedCampaign?.subjectTemplate || '...'}
               </h3>
               {selectedCampaign && (
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Tasa de éxito:{' '}
-                  <strong className="text-[#001558]">
-                    {selectedCampaign.successRate}%
-                  </strong>{' '}
-                  ({selectedCampaign.sentCount} enviados, {selectedCampaign.failedCount} fallidos,{' '}
-                  {selectedCampaign.skippedCount} omitidos)
-                </p>
+                <div className="space-y-0.5 mt-0.5">
+                  <p className="text-xs text-slate-600">
+                    Tasa de éxito:{' '}
+                    <strong className="text-[#001558]">
+                      {selectedCampaign.successRate}%
+                    </strong>{' '}
+                    ({selectedCampaign.sentCount} enviados, {selectedCampaign.failedCount} fallidos,{' '}
+                    {selectedCampaign.skippedCount} omitidos) • Tasa de apertura:{' '}
+                    <strong className="text-sky-700">
+                      {selectedCampaign.openRate}%
+                    </strong>{' '}
+                    ({selectedCampaign.openedCount} / {selectedCampaign.sentCount} entregados)
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Las aperturas se registran mediante píxel de lectura; clientes con bloqueo de imágenes pueden figurar sin registro y proxies de correo (como Apple Mail) pueden pre-cargar el píxel.
+                  </p>
+                </div>
               )}
             </div>
 
@@ -606,6 +650,22 @@ function BulkReportsContent() {
               <option value="SENT">
                 Enviados ({deliveries.filter((d) => d.status === 'SENT').length})
               </option>
+              <option value="OPENED">
+                Abiertos (
+                {
+                  deliveries.filter((d) => d.status === 'SENT' && Boolean(d.openedAt))
+                    .length
+                }
+                )
+              </option>
+              <option value="UNOPENED">
+                Enviados sin abrir (
+                {
+                  deliveries.filter((d) => d.status === 'SENT' && !d.openedAt)
+                    .length
+                }
+                )
+              </option>
               <option value="FAILED">
                 Con error ({deliveries.filter((d) => d.status === 'FAILED').length})
               </option>
@@ -632,6 +692,7 @@ function BulkReportsContent() {
                     <th className="py-3 px-4">Participante</th>
                     <th className="py-3 px-4">Correo</th>
                     <th className="py-3 px-4">Estado</th>
+                    <th className="py-3 px-4">Apertura</th>
                     <th className="py-3 px-4">Intentos</th>
                     <th className="py-3 px-4">Detalle / Error</th>
                     <th className="py-3 px-4 text-right">Acción</th>
@@ -672,6 +733,26 @@ function BulkReportsContent() {
                             <AlertCircle className="w-3 h-3" />
                             Omitido
                           </span>
+                        )}
+                      </td>
+                      <td className="py-3 px-4">
+                        {d.openedAt ? (
+                          <div className="space-y-0.5">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-black">
+                              <Eye className="w-3 h-3" aria-hidden="true" />
+                              Abierto
+                              {(d.openCount ?? 0) > 1 ? ` (${d.openCount}x)` : ''}
+                            </span>
+                            <p className="text-[10px] text-slate-500">
+                              {formatDateTime(d.openedAt)}
+                            </p>
+                          </div>
+                        ) : d.status === 'SENT' ? (
+                          <span className="text-[11px] text-slate-500">
+                            Sin registro
+                          </span>
+                        ) : (
+                          <span className="text-slate-500">—</span>
                         )}
                       </td>
                       <td className="py-3 px-4 font-mono text-slate-600">

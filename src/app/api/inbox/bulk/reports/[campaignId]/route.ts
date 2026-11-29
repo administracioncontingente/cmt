@@ -48,9 +48,13 @@ export async function GET(
     const deliveries = await prisma.bulkEmailDelivery.findMany({
       where: {
         campaignId,
-        ...(statusFilter && statusFilter !== 'ALL'
-          ? { status: statusFilter }
-          : {}),
+        ...(statusFilter === 'OPENED'
+          ? { status: 'SENT', openedAt: { not: null } }
+          : statusFilter === 'UNOPENED'
+            ? { status: 'SENT', openedAt: null }
+            : statusFilter && statusFilter !== 'ALL'
+              ? { status: statusFilter }
+              : {}),
       },
       orderBy: [{ status: 'asc' }, { lastAttemptAt: 'desc' }],
       include: {
@@ -72,11 +76,16 @@ export async function GET(
       attempted > 0
         ? Math.round((campaign.sentCount / attempted) * 1000) / 10
         : 0;
+    const openRate =
+      campaign.sentCount > 0
+        ? Math.round((campaign.openedCount / campaign.sentCount) * 1000) / 10
+        : 0;
 
     return NextResponse.json({
       campaign: {
         ...campaign,
         successRate,
+        openRate,
       },
       deliveries,
     });

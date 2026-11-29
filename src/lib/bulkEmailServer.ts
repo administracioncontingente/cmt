@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { NextRequest } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import {
@@ -140,7 +141,7 @@ export interface BulkParticipantRecord {
 }
 
 export async function refreshBulkCampaignCounters(campaignId: string) {
-  const [campaign, grouped] = await Promise.all([
+  const [campaign, grouped, openedCount] = await Promise.all([
     prisma.bulkEmailCampaign.findUnique({
       where: { id: campaignId },
       select: { totalRecipients: true },
@@ -149,6 +150,9 @@ export async function refreshBulkCampaignCounters(campaignId: string) {
       by: ['status'],
       where: { campaignId },
       _count: true,
+    }),
+    prisma.bulkEmailDelivery.count({
+      where: { campaignId, openedAt: { not: null } },
     }),
   ]);
 
@@ -177,6 +181,7 @@ export async function refreshBulkCampaignCounters(campaignId: string) {
       sentCount,
       failedCount,
       skippedCount,
+      openedCount,
       status,
       completedAt: isFinished ? new Date() : null,
     },
@@ -202,6 +207,22 @@ export async function executeBulkDeliveryBatch(params: {
   const eventPageUrl = params.eventCode
     ? `${params.baseUrl}/eventos/${encodeURIComponent(params.eventCode)}`
     : `${params.baseUrl}/eventos`;
+
+  const existingTokens = new Map<string, string>();
+  if (params.campaignId && params.participants.length > 0) {
+    const existingRows = await prisma.bulkEmailDelivery.findMany({
+      where: {
+        campaignId: params.campaignId,
+        participantId: { in: params.participants.map((p) => p.id) },
+      },
+      select: { participantId: true, openToken: true },
+    });
+    for (const row of existingRows) {
+      if (row.openToken) {
+        existingTokens.set(row.participantId, row.openToken);
+      }
+    }
+  }
 
   let sentCount = 0;
   let failedCount = 0;
@@ -288,11 +309,19 @@ export async function executeBulkDeliveryBatch(params: {
       eventPageUrl,
     };
 
+    const openToken = params.campaignId
+      ? existingTokens.get(p.id) || crypto.randomBytes(18).toString('base64url')
+      : null;
+    const trackingPixelUrl = openToken
+      ? `${params.baseUrl}/api/public/email-open/${encodeURIComponent(openToken)}.gif`
+      : undefined;
+
     const rendered = buildBulkEmailContent({
       subjectTemplate: params.subjectTemplate,
       bodyTemplate: params.bodyTemplate,
       ctx,
       includePortalCta: params.includePortalCta,
+      trackingPixelUrl,
     });
 
     const ccEmail =
@@ -363,6 +392,7 @@ export async function executeBulkDeliveryBatch(params: {
           errorMessage: delivered ? null : errMessage || 'No entregado',
           attempts: { increment: 1 },
           lastAttemptAt: now,
+          ...(openToken ? { openToken } : {}),
           ...(delivered ? { sentAt: now } : {}),
         },
         create: {
@@ -376,6 +406,7 @@ export async function executeBulkDeliveryBatch(params: {
           errorMessage: delivered ? null : errMessage || 'No entregado',
           attempts: 1,
           lastAttemptAt: now,
+          openToken,
           sentAt: delivered ? now : null,
         },
       });
