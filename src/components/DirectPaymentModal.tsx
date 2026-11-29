@@ -4,6 +4,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
   AlertTriangle,
+  ArrowLeftRight,
   Calendar,
   CheckCircle2,
   CreditCard,
@@ -50,7 +51,9 @@ export function DirectPaymentModal({
   const receiptInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
-  const [mode, setMode] = useState<'INDIVIDUAL' | 'GROUP_SPLIT'>('INDIVIDUAL');
+  const [mode, setMode] = useState<'INDIVIDUAL' | 'GROUP_SPLIT' | 'TRANSFER'>(
+    'INDIVIDUAL'
+  );
 
   // Shared deposit fields
   const [amount, setAmount] = useState('');
@@ -71,10 +74,15 @@ export function DirectPaymentModal({
   const [searching, setSearching] = useState(false);
   const [candidates, setCandidates] = useState<ParticipantDTO[]>([]);
 
-  // Individual selection vs Group allocations
+  // Individual selection vs Group allocations vs Transfer
   const [selectedIndividual, setSelectedIndividual] =
     useState<ParticipantDTO | null>(null);
   const [groupRows, setGroupRows] = useState<StaffGroupRow[]>([]);
+  const [transferFrom, setTransferFrom] = useState<ParticipantDTO | null>(null);
+  const [transferTo, setTransferTo] = useState<ParticipantDTO | null>(null);
+  const [transferPickSlot, setTransferPickSlot] = useState<'FROM' | 'TO'>(
+    'FROM'
+  );
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -215,6 +223,26 @@ export function DirectPaymentModal({
       return;
     }
 
+    if (mode === 'TRANSFER') {
+      if (transferPickSlot === 'FROM') {
+        if (transferTo?.id === p.id) {
+          setTransferTo(null);
+        }
+        setTransferFrom(p);
+        if (!transferTo || transferTo.id === p.id) {
+          setTransferPickSlot('TO');
+        }
+      } else {
+        if (transferFrom?.id === p.id) {
+          setTransferFrom(null);
+        }
+        setTransferTo(p);
+      }
+      setSearchQuery('');
+      setCandidates([]);
+      return;
+    }
+
     if (groupRows.some((r) => r.participant.id === p.id)) {
       toast.info(`${p.firstName} ${p.lastName} ya está en el desglose`);
       return;
@@ -300,6 +328,63 @@ export function DirectPaymentModal({
         );
         return;
       }
+    }
+
+    if (mode === 'TRANSFER') {
+      if (!transferFrom || !transferTo) {
+        setError('Debes seleccionar el participante de origen y el de destino.');
+        return;
+      }
+      if (transferFrom.id === transferTo.id) {
+        setError('El participante de origen y destino no pueden ser el mismo.');
+        return;
+      }
+      const fromPaid =
+        transferFrom.financial?.totalPaid ?? transferFrom.totalPaidSheet ?? 0;
+      if (totalAmountNum > fromPaid + 0.001) {
+        setError(
+          `Saldo insuficiente en origen (${formatCurrency(fromPaid, currency)} abonado disponible).`
+        );
+        return;
+      }
+
+      try {
+        setSubmitting(true);
+        const res = await fetch('/api/payments/transfer', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            eventId: activeEvent.id,
+            fromParticipantId: transferFrom.id,
+            toParticipantId: transferTo.id,
+            amount: totalAmountNum,
+            paymentDate,
+            transactionReference: transactionReference.trim() || undefined,
+            notes: comments.trim() || undefined,
+          }),
+        });
+        const data = (await res.json()) as {
+          reference?: string;
+          error?: string;
+          details?: string[];
+        };
+        if (!res.ok) {
+          setError(data.error || 'No se pudo realizar el traspaso');
+          setErrorDetails(Array.isArray(data.details) ? data.details : []);
+          return;
+        }
+        toast.success(
+          `Traspaso atómico realizado (${data.reference || 'TRASPASO'}): débito en origen y abono en destino.`
+        );
+        onSuccess();
+        onClose();
+      } catch (err) {
+        console.error(err);
+        setError('Error de conexión al ejecutar el traspaso.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
     }
 
     try {
@@ -434,6 +519,18 @@ export function DirectPaymentModal({
             <Users className="w-3.5 h-3.5 text-[#FEB135]" />
             Pago Grupal (Desglose Múltiple)
           </button>
+          <button
+            type="button"
+            onClick={() => setMode('TRANSFER')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition cursor-pointer ${
+              mode === 'TRANSFER'
+                ? 'bg-[#001558] text-white shadow-xs'
+                : 'bg-white text-slate-600 border border-slate-200 hover:text-[#001558]'
+            }`}
+          >
+            <ArrowLeftRight className="w-3.5 h-3.5 text-[#FEB135]" />
+            Traspaso entre Participantes
+          </button>
         </div>
 
         {/* Form Body */}
@@ -502,62 +599,70 @@ export function DirectPaymentModal({
               </div>
             </div>
 
-            <div>
-              <label
-                htmlFor="dp-method"
-                className="block font-bold text-slate-700 mb-1"
-              >
-                Método de Pago
-              </label>
-              <select
-                id="dp-method"
-                value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className={INPUT_CLASS}
-              >
-                <option value="TRANSFERENCIA">Transferencia</option>
-                <option value="DEPOSITO">Depósito</option>
-                <option value="TARJETA">Tarjeta / Webpay</option>
-                <option value="EFECTIVO">Efectivo</option>
-                <option value="TRASPASO">Traspaso</option>
-                <option value="DEVOLUCION">Devolución</option>
-                <option value="OTRO">Otro</option>
-              </select>
-            </div>
+            {mode !== 'TRANSFER' && (
+              <div>
+                <label
+                  htmlFor="dp-method"
+                  className="block font-bold text-slate-700 mb-1"
+                >
+                  Método de Pago
+                </label>
+                <select
+                  id="dp-method"
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  <option value="TRANSFERENCIA">Transferencia</option>
+                  <option value="DEPOSITO">Depósito</option>
+                  <option value="TARJETA">Tarjeta / Webpay</option>
+                  <option value="EFECTIVO">Efectivo</option>
+                  <option value="TRASPASO">Traspaso</option>
+                  <option value="DEVOLUCION">Devolución</option>
+                  <option value="OTRO">Otro</option>
+                </select>
+              </div>
+            )}
 
             <div>
               <label
                 htmlFor="dp-ref"
                 className="block font-bold text-slate-700 mb-1"
               >
-                N° Operación / Comprobante
+                {mode === 'TRANSFER'
+                  ? 'N° Referencia (Opcional)'
+                  : 'N° Operación / Comprobante'}
               </label>
               <input
                 id="dp-ref"
                 type="text"
                 value={transactionReference}
                 onChange={(e) => setTransactionReference(e.target.value)}
-                placeholder="Ej: 546936"
+                placeholder={
+                  mode === 'TRANSFER' ? 'Auto si se deja vacío' : 'Ej: 546936'
+                }
                 className={`${INPUT_CLASS} font-mono`}
               />
             </div>
 
-            <div>
-              <label
-                htmlFor="dp-branch"
-                className="block font-bold text-slate-700 mb-1"
-              >
-                Sucursal / Banco
-              </label>
-              <input
-                id="dp-branch"
-                type="text"
-                value={branch}
-                onChange={(e) => setBranch(e.target.value)}
-                placeholder="Opcional"
-                className={INPUT_CLASS}
-              />
-            </div>
+            {mode !== 'TRANSFER' && (
+              <div>
+                <label
+                  htmlFor="dp-branch"
+                  className="block font-bold text-slate-700 mb-1"
+                >
+                  Sucursal / Banco
+                </label>
+                <input
+                  id="dp-branch"
+                  type="text"
+                  value={branch}
+                  onChange={(e) => setBranch(e.target.value)}
+                  placeholder="Opcional"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            )}
 
             <div>
               <label
@@ -586,8 +691,38 @@ export function DirectPaymentModal({
               >
                 {mode === 'INDIVIDUAL'
                   ? 'Participante a acreditar *'
-                  : `Buscar y agregar participantes (${groupRows.length})`}
+                  : mode === 'TRANSFER'
+                    ? transferPickSlot === 'FROM'
+                      ? 'Buscar participante de ORIGEN (quien cede saldo) *'
+                      : 'Buscar participante de DESTINO (quien recibe saldo) *'
+                    : `Buscar y agregar participantes (${groupRows.length})`}
               </label>
+              {mode === 'TRANSFER' && (
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setTransferPickSlot('FROM')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                      transferPickSlot === 'FROM'
+                        ? 'bg-[#001558] text-white border-[#001558]'
+                        : 'bg-white text-slate-600 border-slate-300'
+                    }`}
+                  >
+                    1. Elegir Origen
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setTransferPickSlot('TO')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                      transferPickSlot === 'TO'
+                        ? 'bg-[#001558] text-white border-[#001558]'
+                        : 'bg-white text-slate-600 border-slate-300'
+                    }`}
+                  >
+                    2. Elegir Destino
+                  </button>
+                </div>
+              )}
               {mode === 'GROUP_SPLIT' && groupRows.length >= 2 && totalAmountNum > 0 && (
                 <button
                   type="button"
@@ -650,6 +785,131 @@ export function DirectPaymentModal({
                     </button>
                   );
                 })}
+              </div>
+            )}
+
+            {/* Transfer Origin & Destination Cards */}
+            {mode === 'TRANSFER' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div
+                  onClick={() => setTransferPickSlot('FROM')}
+                  className={`rounded-xl p-3 border bg-white cursor-pointer transition-colors ${
+                    transferPickSlot === 'FROM'
+                      ? 'border-[#001558] ring-2 ring-[#001558]/15'
+                      : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-red-700">
+                      Origen (Débito -{formatCurrency(totalAmountNum || 0, currency)})
+                    </span>
+                    {transferFrom && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTransferFrom(null);
+                          setTransferPickSlot('FROM');
+                        }}
+                        className="text-[11px] font-bold text-red-700 hover:underline cursor-pointer"
+                      >
+                        Cambiar
+                      </button>
+                    )}
+                  </div>
+                  {transferFrom ? (
+                    <div className="space-y-1">
+                      <p className="font-bold text-[#001558] text-xs truncate">
+                        {transferFrom.firstName} {transferFrom.lastName}
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-500">
+                        {transferFrom.rut} • Abonado:{' '}
+                        {formatCurrency(
+                          transferFrom.financial?.totalPaid ??
+                            transferFrom.totalPaidSheet ??
+                            0,
+                          currency
+                        )}
+                      </p>
+                      {(transferFrom.financial?.totalPaid ??
+                        transferFrom.totalPaidSheet ??
+                        0) > 0 && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const paid =
+                              transferFrom.financial?.totalPaid ??
+                              transferFrom.totalPaidSheet ??
+                              0;
+                            setAmount(String(paid));
+                          }}
+                          className="mt-1 px-2 py-0.5 rounded-md bg-[#FFFBF0] border border-[#FEB135] text-[#001558] text-[10px] font-bold cursor-pointer"
+                        >
+                          Usar total abonado
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500">
+                      Haz clic y busca arriba quien cede su saldo abonado.
+                    </p>
+                  )}
+                </div>
+
+                <div
+                  onClick={() => setTransferPickSlot('TO')}
+                  className={`rounded-xl p-3 border bg-white cursor-pointer transition-colors ${
+                    transferPickSlot === 'TO'
+                      ? 'border-[#001558] ring-2 ring-[#001558]/15'
+                      : 'border-slate-200'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-1">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-700">
+                      Destino (Crédito +{formatCurrency(totalAmountNum || 0, currency)})
+                    </span>
+                    {transferTo && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTransferTo(null);
+                          setTransferPickSlot('TO');
+                        }}
+                        className="text-[11px] font-bold text-red-700 hover:underline cursor-pointer"
+                      >
+                        Cambiar
+                      </button>
+                    )}
+                  </div>
+                  {transferTo ? (
+                    <div className="space-y-1">
+                      <p className="font-bold text-[#001558] text-xs truncate">
+                        {transferTo.firstName} {transferTo.lastName}
+                      </p>
+                      <p className="font-mono text-[11px] text-slate-500">
+                        {transferTo.rut} • Saldo pendiente:{' '}
+                        {formatCurrency(
+                          Math.max(
+                            0,
+                            (transferTo.targetFeeUSD ??
+                              transferTo.financial?.totalRequired ??
+                              0) -
+                              (transferTo.financial?.totalPaid ??
+                                transferTo.totalPaidSheet ??
+                                0)
+                          ),
+                          currency
+                        )}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-500">
+                      Haz clic y busca arriba quien recibe el abono.
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 
@@ -778,7 +1038,8 @@ export function DirectPaymentModal({
             )}
           </div>
 
-          {/* Optional Receipt Upload */}
+          {/* Optional Receipt Upload (hidden for internal transfers) */}
+          {mode !== 'TRANSFER' && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="font-bold text-slate-700">
@@ -866,6 +1127,7 @@ export function DirectPaymentModal({
               />
             )}
           </div>
+          )}
 
           {/* Footer Buttons */}
           <div className="pt-4 border-t border-slate-200 flex justify-end gap-2.5">
@@ -891,7 +1153,9 @@ export function DirectPaymentModal({
                   <PlusCircle className="w-4 h-4 text-[#FEB135]" />
                   {mode === 'GROUP_SPLIT'
                     ? 'Registrar Pago Grupal'
-                    : 'Registrar Abono'}
+                    : mode === 'TRANSFER'
+                      ? 'Ejecutar Traspaso Atómico'
+                      : 'Registrar Abono'}
                 </>
               )}
             </button>

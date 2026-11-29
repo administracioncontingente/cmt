@@ -786,3 +786,157 @@ export async function createGroupDetailIncident(
     detailUrl: storedDetail?.url || null,
   };
 }
+
+export interface TransferPaymentInput {
+  eventId: string;
+  fromParticipantId: string;
+  toParticipantId: string;
+  amount: number;
+  paymentDate: Date;
+  transactionReference?: string | null;
+  notes?: string | null;
+  registeredById: string;
+}
+
+/**
+ * Atomically transfers an approved paid balance from one participant to another
+ * within the same event by creating a debit (-amount) and credit (+amount) movement
+ * and recalculating both participants' financial balances in one DB transaction.
+ */
+export async function transferPaymentBetweenParticipants(
+  params: TransferPaymentInput
+) {
+  validatePaymentDateNotFuture(params.paymentDate);
+
+  const amount = Math.round(params.amount * 100) / 100;
+  if (!Number.isFinite(amount) || amount <= 0) {
+    throw new PaymentValidationError(
+      'El monto a transferir debe ser mayor a 0.'
+    );
+  }
+  if (!params.fromParticipantId || !params.toParticipantId) {
+    throw new PaymentValidationError(
+      'Debes seleccionar participante de origen y destino.'
+    );
+  }
+  if (params.fromParticipantId === params.toParticipantId) {
+    throw new PaymentValidationError(
+      'El participante de origen y destino no pueden ser el mismo.'
+    );
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const [fromParticipant, toParticipant] = await Promise.all([
+      tx.participant.findFirst({
+        where: { id: params.fromParticipantId, eventId: params.eventId },
+        select: {
+          id: true,
+          rut: true,
+          firstName: true,
+          lastName: true,
+          payments: {
+            select: { amount: true, verificationStatus: true },
+          },
+        },
+      }),
+      tx.participant.findFirst({
+        where: { id: params.toParticipantId, eventId: params.eventId },
+        select: {
+          id: true,
+          rut: true,
+          firstName: true,
+          lastName: true,
+        },
+      }),
+    ]);
+
+    if (!fromParticipant) {
+      throw new PaymentValidationError(
+        'El participante de origen no fue encontrado en este evento.',
+        404
+      );
+    }
+    if (!toParticipant) {
+      throw new PaymentValidationError(
+        'El participante de destino no fue encontrado en este evento.',
+        404
+      );
+    }
+
+    const fromApprovedPaid =
+      Math.round(
+        fromParticipant.payments
+          .filter(
+            (p) => !p.verificationStatus || p.verificationStatus === 'APPROVED'
+          )
+          .reduce((sum, p) => sum + p.amount, 0) * 100
+      ) / 100;
+
+    if (Math.round((fromApprovedPaid - amount) * 100) < 0) {
+      throw new PaymentValidationError(
+        `Saldo insuficiente en origen: ${fromParticipant.firstName} ${fromParticipant.lastName} tiene ${fromApprovedPaid} abonado aprobado disponible.`,
+        400
+      );
+    }
+
+    const reference =
+      params.transactionReference?.trim() ||
+      `TRASP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+
+    const fromLabel = `${fromParticipant.firstName} ${fromParticipant.lastName} (${fromParticipant.rut})`;
+    const toLabel = `${toParticipant.firstName} ${toParticipant.lastName} (${toParticipant.rut})`;
+    const extraNote = params.notes?.trim()
+      ? ` — ${params.notes.trim()}`
+      : '';
+
+    const debitPayment = await tx.payment.create({
+      data: {
+        participantId: fromParticipant.id,
+        amount: -amount,
+        paymentDate: params.paymentDate,
+        paymentMethod: 'TRASPASO',
+        transactionReference: reference,
+        notes: `Traspaso de saldo hacia ${toLabel}${extraNote}`,
+        source: 'MANUAL',
+        verificationStatus: 'APPROVED',
+        registeredById: params.registeredById,
+      },
+      select: { id: true },
+    });
+
+    const creditPayment = await tx.payment.create({
+      data: {
+        participantId: toParticipant.id,
+        amount,
+        paymentDate: params.paymentDate,
+        paymentMethod: 'TRASPASO',
+        transactionReference: reference,
+        notes: `Traspaso de saldo desde ${fromLabel}${extraNote}`,
+        source: 'MANUAL',
+        verificationStatus: 'APPROVED',
+        registeredById: params.registeredById,
+      },
+      select: { id: true },
+    });
+
+    await recalculateParticipantSync(tx, fromParticipant.id);
+    await recalculateParticipantSync(tx, toParticipant.id);
+
+    return {
+      debitPaymentId: debitPayment.id,
+      creditPaymentId: creditPayment.id,
+      reference,
+      amount,
+      fromParticipant: {
+        id: fromParticipant.id,
+        name: `${fromParticipant.firstName} ${fromParticipant.lastName}`,
+        rut: fromParticipant.rut,
+      },
+      toParticipant: {
+        id: toParticipant.id,
+        name: `${toParticipant.firstName} ${toParticipant.lastName}`,
+        rut: toParticipant.rut,
+      },
+    };
+  });
+}
