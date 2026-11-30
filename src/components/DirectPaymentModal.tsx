@@ -14,10 +14,12 @@ import {
   Search,
   Trash2,
   Upload,
+  UserPlus,
   Users,
   X,
 } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
+import { ParticipantFormModal } from '@/components/ParticipantFormModal';
 import { formatCurrency } from '@/lib/finance';
 import { prepareReceiptFileForUpload } from '@/lib/imageCompression';
 import type { EventSummary, ParticipantDTO } from '@/types/domain';
@@ -83,6 +85,8 @@ export function DirectPaymentModal({
   const [transferPickSlot, setTransferPickSlot] = useState<'FROM' | 'TO'>(
     'FROM'
   );
+  const [showCreateParticipantModal, setShowCreateParticipantModal] =
+    useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -92,7 +96,7 @@ export function DirectPaymentModal({
     isOpen,
     onClose,
     containerRef: dialogRef,
-    disabled: submitting,
+    disabled: submitting || showCreateParticipantModal,
   });
 
   useEffect(() => {
@@ -697,41 +701,56 @@ export function DirectPaymentModal({
                       : 'Buscar participante de DESTINO (quien recibe saldo) *'
                     : `Buscar y agregar participantes (${groupRows.length})`}
               </label>
-              {mode === 'TRANSFER' && (
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setTransferPickSlot('FROM')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
-                      transferPickSlot === 'FROM'
-                        ? 'bg-[#001558] text-white border-[#001558]'
-                        : 'bg-white text-slate-600 border-slate-300'
-                    }`}
-                  >
-                    1. Elegir Origen
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTransferPickSlot('TO')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
-                      transferPickSlot === 'TO'
-                        ? 'bg-[#001558] text-white border-[#001558]'
-                        : 'bg-white text-slate-600 border-slate-300'
-                    }`}
-                  >
-                    2. Elegir Destino
-                  </button>
-                </div>
-              )}
-              {mode === 'GROUP_SPLIT' && groupRows.length >= 2 && totalAmountNum > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={handleSplitEqually}
-                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#FFFBF0] border border-[#FEB135] text-[#001558] text-[11px] font-bold cursor-pointer"
+                  onClick={() => {
+                    if (mode === 'TRANSFER') {
+                      setTransferPickSlot('TO');
+                    }
+                    setShowCreateParticipantModal(true);
+                  }}
+                  className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#EEF2FF] border border-[#001558]/25 text-[#001558] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
                 >
-                  Repartir partes iguales
+                  <UserPlus className="w-3 h-3" />
+                  <span>Nuevo participante</span>
                 </button>
-              )}
+                {mode === 'TRANSFER' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setTransferPickSlot('FROM')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                        transferPickSlot === 'FROM'
+                          ? 'bg-[#001558] text-white border-[#001558]'
+                          : 'bg-white text-slate-600 border-slate-300'
+                      }`}
+                    >
+                      1. Elegir Origen
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTransferPickSlot('TO')}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                        transferPickSlot === 'TO'
+                          ? 'bg-[#001558] text-white border-[#001558]'
+                          : 'bg-white text-slate-600 border-slate-300'
+                      }`}
+                    >
+                      2. Elegir Destino
+                    </button>
+                  </>
+                )}
+                {mode === 'GROUP_SPLIT' && groupRows.length >= 2 && totalAmountNum > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleSplitEqually}
+                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#FFFBF0] border border-[#FEB135] text-[#001558] text-[11px] font-bold cursor-pointer"
+                  >
+                    Repartir partes iguales
+                  </button>
+                )}
+              </div>
             </div>
 
             <div className="relative">
@@ -905,9 +924,23 @@ export function DirectPaymentModal({
                       </p>
                     </div>
                   ) : (
-                    <p className="text-[11px] text-slate-500">
-                      Haz clic y busca arriba quien recibe el abono.
-                    </p>
+                    <div className="space-y-1.5">
+                      <p className="text-[11px] text-slate-500">
+                        Haz clic y busca arriba quien recibe el abono, o crea uno nuevo:
+                      </p>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTransferPickSlot('TO');
+                          setShowCreateParticipantModal(true);
+                        }}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EEF2FF] hover:bg-[#001558] text-[#001558] hover:text-white border border-[#001558]/20 text-[11px] font-bold transition-colors cursor-pointer"
+                      >
+                        <UserPlus className="w-3.5 h-3.5" />
+                        <span>Crear nuevo participante</span>
+                      </button>
+                    </div>
                   )}
                 </div>
               </div>
@@ -1162,6 +1195,28 @@ export function DirectPaymentModal({
           </div>
         </form>
       </div>
+
+      {showCreateParticipantModal && (
+        <ParticipantFormModal
+          activeEvent={activeEvent}
+          onClose={() => setShowCreateParticipantModal(false)}
+          onSuccess={(created) => {
+            setShowCreateParticipantModal(false);
+            if (!created) return;
+            if (mode === 'TRANSFER') {
+              if (transferFrom?.id === created.id) {
+                setTransferFrom(null);
+              }
+              setTransferTo(created);
+              setTransferPickSlot('TO');
+            } else if (mode === 'INDIVIDUAL') {
+              setSelectedIndividual(created);
+            } else if (mode === 'GROUP_SPLIT') {
+              handleAddCandidate(created);
+            }
+          }}
+        />
+      )}
     </div>
   );
 }

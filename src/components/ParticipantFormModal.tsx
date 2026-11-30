@@ -11,7 +11,7 @@ export interface ParticipantFormModalProps {
   initialData?: ParticipantDTO | null;
   activeEvent?: EventSummary | null;
   onClose: () => void;
-  onSuccess: () => void;
+  onSuccess: (participant?: ParticipantDTO) => void;
 }
 
 const INPUT_CLASS =
@@ -195,7 +195,7 @@ export function ParticipantFormModal({
           ? 'Ficha del participante actualizada correctamente'
           : 'Participante inscrito correctamente'
       );
-      onSuccess();
+      onSuccess((data as { participant?: ParticipantDTO })?.participant);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Error inesperado';
       setError(msg);
@@ -207,7 +207,7 @@ export function ParticipantFormModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#001558]/40 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#001558]/40 backdrop-blur-xs p-3 sm:p-6 overflow-y-auto"
       onClick={(e) => {
         if (e.target === e.currentTarget && !loading) {
           onClose();
