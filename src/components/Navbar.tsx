@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import Image from 'next/image';
 import {
+  Bell,
   FileText,
   Heart,
   HeartPulse,
@@ -20,6 +21,7 @@ import type { EventSummary, UserSessionDTO } from '@/types/domain';
 
 interface NavbarProps {
   user: UserSessionDTO | null;
+  activeEventId?: string | null;
   onEventChange?: (event: EventSummary) => void;
   onOpenInbox?: () => void;
 }
@@ -33,9 +35,41 @@ const NAV_ITEMS = [
   { href: '/crm', label: 'CRM & Casos', icon: Mail },
 ] as const;
 
-export function Navbar({ user, onEventChange }: NavbarProps) {
+export function Navbar({ user, activeEventId, onEventChange }: NavbarProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const [myPendingCount, setMyPendingCount] = useState(0);
+
+  useEffect(() => {
+    if (!user || !activeEventId) return;
+    let cancelled = false;
+
+    const loadMyPending = async () => {
+      try {
+        const res = await fetch(
+          `/api/incidents?eventId=${encodeURIComponent(activeEventId)}&summaryOnly=1`
+        );
+        if (!res.ok) return;
+        const data = (await res.json()) as { myPendingCount?: number };
+        if (!cancelled) {
+          setMyPendingCount(data.myPendingCount || 0);
+        }
+      } catch {
+        // Ignore silent badge refresh error
+      }
+    };
+
+    void loadMyPending();
+
+    const handleUpdated = () => {
+      void loadMyPending();
+    };
+    window.addEventListener('agsch:incidents-updated', handleUpdated);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('agsch:incidents-updated', handleUpdated);
+    };
+  }, [user, activeEventId]);
 
   const handleLogout = async () => {
     try {
@@ -76,6 +110,21 @@ export function Navbar({ user, onEventChange }: NavbarProps) {
           {/* Right Section: Event Selector, Medical Portal & User Account */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             <EventSelector currentUser={user} onEventChange={onEventChange} />
+
+            {user && myPendingCount > 0 && (
+              <Link
+                href="/crm?filter=my-pending"
+                title={`Tienes ${myPendingCount} ticket(s) pendiente(s) asignado(s)`}
+                aria-label={`Tienes ${myPendingCount} ticket(s) pendiente(s) asignado(s)`}
+                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-xs font-extrabold transition-colors shadow-xs shrink-0 whitespace-nowrap"
+              >
+                <Bell className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                <span className="hidden lg:inline">Mis Pendientes</span>
+                <span className="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-black leading-tight">
+                  {myPendingCount}
+                </span>
+              </Link>
+            )}
 
             <a
               href="/ficha-medica"
@@ -153,6 +202,14 @@ export function Navbar({ user, onEventChange }: NavbarProps) {
                     }`}
                   />
                   <span>{label}</span>
+                  {href === '/crm' && myPendingCount > 0 && (
+                    <span
+                      title={`${myPendingCount} ticket(s) pendiente(s) asignado(s)`}
+                      className="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px] font-black leading-tight"
+                    >
+                      {myPendingCount}
+                    </span>
+                  )}
                   {active && (
                     <span
                       aria-hidden="true"

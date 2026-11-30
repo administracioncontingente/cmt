@@ -149,7 +149,24 @@ export async function PUT(
 
     if (body.assignedToId !== undefined) {
       if (typeof body.assignedToId === 'string' && body.assignedToId.trim()) {
-        data.assignedTo = { connect: { id: body.assignedToId.trim() } };
+        const candidateId = body.assignedToId.trim();
+        const validAssignee = await prisma.user.findFirst({
+          where: {
+            id: candidateId,
+            OR: [
+              { role: 'SUPER_ADMIN' },
+              { memberships: { some: { eventId: existing.eventId } } },
+            ],
+          },
+          select: { id: true },
+        });
+        if (!validAssignee) {
+          return NextResponse.json(
+            { error: 'El usuario asignado no tiene acceso a este evento' },
+            { status: 400 }
+          );
+        }
+        data.assignedTo = { connect: { id: validAssignee.id } };
       } else {
         data.assignedTo = { disconnect: true };
       }

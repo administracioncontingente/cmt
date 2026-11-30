@@ -1,11 +1,14 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { Suspense, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { AppShell, useAppShell } from '@/components/AppShell';
 import { CrmWorkspace } from '@/components/InboxAndIncidentsModal';
 import { ParticipantDetailModal } from '@/components/ParticipantDetailModal';
 
 function CrmPageContent() {
+  const searchParams = useSearchParams();
+  const initialFilter = searchParams.get('filter');
   const { user, activeEvent, permissions, currency, refreshStats } =
     useAppShell();
   const [selectedParticipantId, setSelectedParticipantId] = useState<
@@ -15,7 +18,9 @@ function CrmPageContent() {
   return (
     <div className="space-y-6">
       <CrmWorkspace
+        key={initialFilter || 'default'}
         embedded
+        initialFilter={initialFilter}
         activeEvent={activeEvent}
         currentUser={user}
         permissions={permissions}
@@ -40,7 +45,9 @@ function CrmPageContent() {
 export default function CrmPage() {
   return (
     <AppShell>
-      <CrmPageContent />
+      <Suspense fallback={null}>
+        <CrmPageContent />
+      </Suspense>
     </AppShell>
   );
 }

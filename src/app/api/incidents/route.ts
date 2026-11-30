@@ -48,18 +48,45 @@ export async function GET(req: NextRequest) {
       );
     }
 
+    const summaryOnly = searchParams.get('summaryOnly') === '1';
+    const pendingStatuses = ['ABIERTA', 'EN_PROCESO', 'ESPERANDO_RESPUESTA'];
+
+    const myPendingCount = await prisma.incident.count({
+      where: {
+        eventId: activeEventId,
+        assignedToId: user.id,
+        status: { in: pendingStatuses },
+      },
+    });
+
+    if (summaryOnly) {
+      return NextResponse.json({ myPendingCount });
+    }
+
     const participantId = searchParams.get('participantId');
     const status = searchParams.get('status');
     const category = searchParams.get('category');
     const priority = searchParams.get('priority');
+    const assignedToId = searchParams.get('assignedToId');
     const search = searchParams.get('search')?.trim().toLowerCase() || '';
 
     const where: Prisma.IncidentWhereInput = { eventId: activeEventId };
 
     if (participantId) where.participantId = participantId;
-    if (status && status !== 'ALL') where.status = status;
+    if (status === 'PENDING') {
+      where.status = { in: pendingStatuses };
+    } else if (status && status !== 'ALL') {
+      where.status = status;
+    }
     if (category && category !== 'ALL') where.category = category;
     if (priority && priority !== 'ALL') where.priority = priority;
+    if (assignedToId === 'UNASSIGNED') {
+      where.assignedToId = null;
+    } else if (assignedToId === 'ME') {
+      where.assignedToId = user.id;
+    } else if (assignedToId && assignedToId !== 'ALL') {
+      where.assignedToId = assignedToId;
+    }
 
     if (search) {
       where.OR = [
@@ -110,30 +137,47 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const [abiertaCount, enProcesoCount, resueltaCount, cerradaCount] =
-      await Promise.all([
-        prisma.incident.count({
-          where: { eventId: activeEventId, status: 'ABIERTA' },
-        }),
-        prisma.incident.count({
-          where: { eventId: activeEventId, status: 'EN_PROCESO' },
-        }),
-        prisma.incident.count({
-          where: { eventId: activeEventId, status: 'RESUELTA' },
-        }),
-        prisma.incident.count({
-          where: { eventId: activeEventId, status: 'CERRADA' },
-        }),
-      ]);
+    const [
+      abiertaCount,
+      enProcesoCount,
+      resueltaCount,
+      cerradaCount,
+      assignableUsers,
+    ] = await Promise.all([
+      prisma.incident.count({
+        where: { eventId: activeEventId, status: 'ABIERTA' },
+      }),
+      prisma.incident.count({
+        where: { eventId: activeEventId, status: 'EN_PROCESO' },
+      }),
+      prisma.incident.count({
+        where: { eventId: activeEventId, status: 'RESUELTA' },
+      }),
+      prisma.incident.count({
+        where: { eventId: activeEventId, status: 'CERRADA' },
+      }),
+      prisma.user.findMany({
+        where: {
+          OR: [
+            { role: 'SUPER_ADMIN' },
+            { memberships: { some: { eventId: activeEventId } } },
+          ],
+        },
+        select: { id: true, name: true, email: true },
+        orderBy: { name: 'asc' },
+      }),
+    ]);
 
     return NextResponse.json({
       incidents,
+      assignableUsers,
       metrics: {
         total: incidents.length,
         ABIERTA: abiertaCount,
         EN_PROCESO: enProcesoCount,
         RESUELTA: resueltaCount,
         CERRADA: cerradaCount,
+        myPending: myPendingCount,
       },
     });
   } catch (error: unknown) {
@@ -236,10 +280,31 @@ export async function POST(req: NextRequest) {
 
     const description =
       typeof body.description === 'string' ? body.description.trim() : '';
-    const assignedToId =
-      typeof body.assignedToId === 'string' && body.assignedToId.trim()
-        ? body.assignedToId.trim()
-        : user.id;
+    let assignedToId: string | null = user.id;
+    if (body.assignedToId !== undefined) {
+      if (typeof body.assignedToId === 'string' && body.assignedToId.trim()) {
+        const candidateId = body.assignedToId.trim();
+        const validAssignee = await prisma.user.findFirst({
+          where: {
+            id: candidateId,
+            OR: [
+              { role: 'SUPER_ADMIN' },
+              { memberships: { some: { eventId: activeEventId } } },
+            ],
+          },
+          select: { id: true },
+        });
+        if (!validAssignee) {
+          return NextResponse.json(
+            { error: 'El usuario asignado no tiene acceso a este evento' },
+            { status: 400 }
+          );
+        }
+        assignedToId = validAssignee.id;
+      } else {
+        assignedToId = null;
+      }
+    }
 
     const incident = await createIncidentWithUniqueTicket(
       activeEventId,

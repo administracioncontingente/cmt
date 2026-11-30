@@ -201,7 +201,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           Ir al contenido principal
         </a>
-        <Navbar user={user} onEventChange={handleEventChange} />
+        <Navbar
+          user={user}
+          activeEventId={activeEvent?.id}
+          onEventChange={handleEventChange}
+        />
 
         <main id="main-content" tabIndex={-1} className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
           {children}

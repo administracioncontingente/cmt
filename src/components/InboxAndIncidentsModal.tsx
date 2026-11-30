@@ -19,6 +19,7 @@ import {
   Send,
   Loader2,
   ArrowRight,
+  Bell,
   Unlink,
   ExternalLink,
 } from 'lucide-react';
@@ -40,6 +41,7 @@ export interface CrmWorkspaceProps {
   permissions?: EventPermissions | null;
   onSelectParticipant?: (participantId: string) => void;
   embedded?: boolean;
+  initialFilter?: string | null;
   onClose?: () => void;
 }
 
@@ -69,6 +71,13 @@ interface IncidentMetrics {
   EN_PROCESO: number;
   RESUELTA: number;
   CERRADA: number;
+  myPending?: number;
+}
+
+interface AssignableUserDTO {
+  id: string;
+  name: string;
+  email: string;
 }
 
 interface GoogleEmailAccountDTO {
@@ -109,6 +118,7 @@ const EMPTY_INCIDENT_METRICS: IncidentMetrics = {
   EN_PROCESO: 0,
   RESUELTA: 0,
   CERRADA: 0,
+  myPending: 0,
 };
 
 export function CrmWorkspace({
@@ -117,9 +127,12 @@ export function CrmWorkspace({
   permissions,
   onSelectParticipant,
   embedded = false,
+  initialFilter = null,
   onClose,
 }: CrmWorkspaceProps) {
-  const [activeTab, setActiveTab] = useState<'inbox' | 'incidents' | 'bulk'>('inbox');
+  const [activeTab, setActiveTab] = useState<'inbox' | 'incidents' | 'bulk'>(
+    initialFilter === 'my-pending' ? 'incidents' : 'inbox'
+  );
   const [loadingInbox, setLoadingInbox] = useState(false);
   const [loadingIncidents, setLoadingIncidents] = useState(false);
   const [submittingTicket, setSubmittingTicket] = useState(false);
@@ -142,12 +155,19 @@ export function CrmWorkspace({
 
   // Incidents state
   const [incidents, setIncidents] = useState<IncidentDTO[]>([]);
+  const [assignableUsers, setAssignableUsers] = useState<AssignableUserDTO[]>([]);
   const [incidentMetrics, setIncidentMetrics] = useState<IncidentMetrics>(EMPTY_INCIDENT_METRICS);
-  const [incidentFilterStatus, setIncidentFilterStatus] = useState('ALL');
+  const [incidentFilterStatus, setIncidentFilterStatus] = useState(
+    initialFilter === 'my-pending' ? 'PENDING' : 'ALL'
+  );
   const [incidentFilterCategory, setIncidentFilterCategory] = useState('ALL');
+  const [incidentFilterAssignee, setIncidentFilterAssignee] = useState(
+    initialFilter === 'my-pending' ? 'ME' : 'ALL'
+  );
   const [incidentSearch, setIncidentSearch] = useState('');
   const [selectedIncident, setSelectedIncident] = useState<IncidentDTO | null>(null);
   const [loadingIncidentDetail, setLoadingIncidentDetail] = useState(false);
+  const [updatingAssignee, setUpdatingAssignee] = useState(false);
 
   // New ticket modal state
   const [showNewTicketModal, setShowNewTicketModal] = useState(false);
@@ -155,6 +175,7 @@ export function CrmWorkspace({
   const [newTicketTitle, setNewTicketTitle] = useState('');
   const [newTicketCategory, setNewTicketCategory] = useState('CONSULTA_GENERAL');
   const [newTicketPriority, setNewTicketPriority] = useState('MEDIA');
+  const [newTicketAssignedToId, setNewTicketAssignedToId] = useState('');
   const [newTicketDescription, setNewTicketDescription] = useState('');
   const [newTicketParticipantId, setNewTicketParticipantId] = useState('');
   const [selectedNewTicketParticipant, setSelectedNewTicketParticipant] = useState<ParticipantDTO | null>(null);
@@ -265,6 +286,7 @@ export function CrmWorkspace({
       const params = new URLSearchParams({ eventId: activeEventId });
       if (incidentFilterStatus !== 'ALL') params.append('status', incidentFilterStatus);
       if (incidentFilterCategory !== 'ALL') params.append('category', incidentFilterCategory);
+      if (incidentFilterAssignee !== 'ALL') params.append('assignedToId', incidentFilterAssignee);
       if (incidentSearch) params.append('search', incidentSearch);
 
       const res = await fetch(`/api/incidents?${params.toString()}`, {
@@ -273,12 +295,17 @@ export function CrmWorkspace({
       if (res.ok) {
         const data = (await res.json()) as {
           incidents?: IncidentDTO[];
+          assignableUsers?: AssignableUserDTO[];
           metrics?: IncidentMetrics;
         };
         setIncidents(data.incidents || []);
+        if (Array.isArray(data.assignableUsers)) {
+          setAssignableUsers(data.assignableUsers);
+        }
         if (data.metrics) {
           setIncidentMetrics(data.metrics);
         }
+        window.dispatchEvent(new Event('agsch:incidents-updated'));
       }
     } catch (err: unknown) {
       if (!(err instanceof DOMException && err.name === 'AbortError')) {
@@ -289,7 +316,7 @@ export function CrmWorkspace({
         setLoadingIncidents(false);
       }
     }
-  }, [activeEventId, incidentFilterStatus, incidentFilterCategory, incidentSearch]);
+  }, [activeEventId, incidentFilterStatus, incidentFilterCategory, incidentFilterAssignee, incidentSearch]);
 
   useEffect(() => {
     if (!activeEventId) return;
@@ -556,6 +583,7 @@ export function CrmWorkspace({
     setNewTicketDescription('');
     setNewTicketCategory('CONSULTA_GENERAL');
     setNewTicketPriority('MEDIA');
+    setNewTicketAssignedToId(currentUser?.id || '');
     setNewTicketParticipantId('');
     setSelectedNewTicketParticipant(null);
     setNewTicketParticipantQuery('');
@@ -646,6 +674,7 @@ export function CrmWorkspace({
             title: newTicketTitle,
             category: newTicketCategory,
             priority: newTicketPriority,
+            assignedToId: newTicketAssignedToId || undefined,
             customNotes: newTicketDescription,
           }),
         });
@@ -660,6 +689,7 @@ export function CrmWorkspace({
             description: newTicketDescription,
             category: newTicketCategory,
             priority: newTicketPriority,
+            assignedToId: newTicketAssignedToId,
           }),
         });
       }
@@ -784,10 +814,18 @@ export function CrmWorkspace({
   const handleUpdateIncidentStatus = async (status: string, notes?: string) => {
     if (!selectedIncident?.id || !canManageCrm) return;
     try {
+      const payload: {
+        status: string;
+        resolutionNotes?: string;
+        assignedToId?: string;
+      } = { status, resolutionNotes: notes };
+      if (status === 'EN_PROCESO' && !selectedIncident.assignedToId && currentUser?.id) {
+        payload.assignedToId = currentUser.id;
+      }
       const res = await fetch(`/api/incidents/${selectedIncident.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status, resolutionNotes: notes }),
+        body: JSON.stringify(payload),
       });
       if (res.ok) {
         const data = (await res.json()) as { incident: IncidentDTO };
@@ -805,6 +843,49 @@ export function CrmWorkspace({
       }
     } catch (err: unknown) {
       console.error(err);
+    }
+  };
+
+  // Asignar / reasignar incidencia a usuario
+  const handleUpdateIncidentAssignee = async (assignedToId: string) => {
+    if (!selectedIncident?.id || !canManageCrm) return;
+    setUpdatingAssignee(true);
+    try {
+      const res = await fetch(`/api/incidents/${selectedIncident.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assignedToId: assignedToId || null }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { incident: IncidentDTO };
+        setSelectedIncident((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...data.incident,
+                comments: data.incident.comments ?? prev.comments,
+                messages: data.incident.messages ?? prev.messages,
+              }
+            : data.incident
+        );
+        setNotification({
+          type: 'success',
+          text: data.incident.assignedTo
+            ? `Ticket asignado a ${data.incident.assignedTo.name}.`
+            : 'Ticket marcado como sin asignar.',
+        });
+        await loadIncidents();
+      } else {
+        const errData = (await res.json()) as { error?: string };
+        setNotification({
+          type: 'error',
+          text: errData.error || 'No se pudo actualizar la asignación.',
+        });
+      }
+    } catch (err: unknown) {
+      console.error(err);
+    } finally {
+      setUpdatingAssignee(false);
     }
   };
 
@@ -1055,6 +1136,40 @@ export function CrmWorkspace({
             </button>
           )}
         </div>
+
+        {/* My Pending Tickets Alert Banner */}
+        {(incidentMetrics.myPending ?? 0) > 0 && (
+          <div
+            role="status"
+            className="px-4 sm:px-6 py-2.5 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950"
+          >
+            <div className="flex items-center gap-2 font-bold">
+              <Bell className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
+              <span>
+                Tienes{' '}
+                <strong className="text-[#001558]">
+                  {incidentMetrics.myPending}
+                </strong>{' '}
+                {incidentMetrics.myPending === 1
+                  ? 'ticket pendiente asignado'
+                  : 'tickets pendientes asignados'}
+                .
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('incidents');
+                setSelectedIncident(null);
+                setIncidentFilterAssignee('ME');
+                setIncidentFilterStatus('PENDING');
+              }}
+              className="px-3 py-1 rounded-lg bg-[#001558] hover:bg-[#0b2370] text-white text-[11px] font-bold transition cursor-pointer shrink-0"
+            >
+              Ver mis pendientes
+            </button>
+          </div>
+        )}
 
         {/* Status Notification */}
         {notification && (
@@ -1307,7 +1422,7 @@ export function CrmWorkspace({
                     />
                   </div>
 
-                  <div className="flex items-center gap-2 text-xs">
+                  <div className="flex flex-wrap items-center gap-2 text-xs">
                     <select
                       aria-label="Filtrar incidencias por estado"
                       value={incidentFilterStatus}
@@ -1315,6 +1430,7 @@ export function CrmWorkspace({
                       className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none font-medium"
                     >
                       <option value="ALL">Todos los Estados</option>
+                      <option value="PENDING">Pendientes (Abierta / En Proceso)</option>
                       <option value="ABIERTA">Abierta</option>
                       <option value="EN_PROCESO">En Proceso</option>
                       <option value="RESUELTA">Resuelta</option>
@@ -1333,6 +1449,24 @@ export function CrmWorkspace({
                       <option value="PASAJES_LOGISTICA">Pasajes / Logística</option>
                       <option value="CEDULA_LEGAL">Cédula / Documentos</option>
                       <option value="CONSULTA_GENERAL">Consulta General</option>
+                    </select>
+
+                    <select
+                      aria-label="Filtrar incidencias por asignatario"
+                      value={incidentFilterAssignee}
+                      onChange={(e) => setIncidentFilterAssignee(e.target.value)}
+                      className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none font-medium"
+                    >
+                      <option value="ALL">Todos los Asignatarios</option>
+                      {currentUser && (
+                        <option value="ME">Mis tickets ({currentUser.name})</option>
+                      )}
+                      <option value="UNASSIGNED">Sin asignar</option>
+                      {assignableUsers.map((u) => (
+                        <option key={u.id} value={u.id}>
+                          {u.name}
+                        </option>
+                      ))}
                     </select>
                   </div>
                 </div>
@@ -1387,10 +1521,25 @@ export function CrmWorkspace({
                             ({inc.participant?.rut})
                           </p>
 
-                          <div className="flex items-center justify-between text-[10px] text-slate-500">
-                            <span className="px-2 py-0.5 rounded bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 font-semibold">
-                              {inc.category}
-                            </span>
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-slate-500">
+                            <div className="flex items-center gap-1.5">
+                              <span className="px-2 py-0.5 rounded bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 font-semibold">
+                                {inc.category}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded border font-semibold ${
+                                  inc.assignedTo
+                                    ? inc.assignedTo.id === currentUser?.id
+                                      ? 'bg-amber-50 text-amber-900 border-amber-300'
+                                      : 'bg-slate-100 text-slate-700 border-slate-200'
+                                    : 'bg-white text-slate-400 border-dashed border-slate-300'
+                                }`}
+                              >
+                                {inc.assignedTo
+                                  ? `Asignado: ${inc.assignedTo.name}`
+                                  : 'Sin asignar'}
+                              </span>
+                            </div>
                             <span className="font-bold text-red-700">Prioridad: {inc.priority}</span>
                           </div>
                         </button>
@@ -1466,6 +1615,52 @@ export function CrmWorkspace({
                             )}
                           </div>
                         )}
+                      </div>
+
+                      {/* Assignee Row */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F8FAFC] px-3 py-2 rounded-xl border border-slate-200 text-xs">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <User className="w-3.5 h-3.5 text-[#001558] shrink-0" aria-hidden="true" />
+                          <span className="text-[11px] font-bold text-slate-600 shrink-0">
+                            Asignado a:
+                          </span>
+                          {canManageCrm ? (
+                            <select
+                              aria-label="Asignar ticket a usuario"
+                              disabled={updatingAssignee}
+                              value={selectedIncident.assignedToId || ''}
+                              onChange={(e) =>
+                                void handleUpdateIncidentAssignee(e.target.value)
+                              }
+                              className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#001558] focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none disabled:opacity-50"
+                            >
+                              <option value="">Sin asignar</option>
+                              {assignableUsers.map((u) => (
+                                <option key={u.id} value={u.id}>
+                                  {u.name}
+                                </option>
+                              ))}
+                            </select>
+                          ) : (
+                            <span className="font-bold text-[#001558] truncate">
+                              {selectedIncident.assignedTo?.name || 'Sin asignar'}
+                            </span>
+                          )}
+                        </div>
+                        {canManageCrm &&
+                          currentUser &&
+                          selectedIncident.assignedToId !== currentUser.id && (
+                            <button
+                              type="button"
+                              disabled={updatingAssignee}
+                              onClick={() =>
+                                void handleUpdateIncidentAssignee(currentUser.id)
+                              }
+                              className="px-2.5 py-1 rounded-lg bg-white hover:bg-[#FFFBF0] border border-[#FEB135] text-[#001558] text-[11px] font-bold transition cursor-pointer disabled:opacity-50"
+                            >
+                              Asignarme
+                            </button>
+                          )}
                       </div>
 
                       {/* Participant Snapshot */}
@@ -2138,6 +2333,35 @@ export function CrmWorkspace({
                     <option value="URGENTE">Urgente</option>
                   </select>
                 </div>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="crm-ticket-assignee"
+                  className="block text-[11px] font-bold text-slate-700 mb-1"
+                >
+                  Asignar a (Responsable)
+                </label>
+                <select
+                  id="crm-ticket-assignee"
+                  value={newTicketAssignedToId}
+                  onChange={(e) => setNewTicketAssignedToId(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
+                >
+                  <option value="">Sin asignar</option>
+                  {currentUser && (
+                    <option value={currentUser.id}>
+                      Asignarme a mí ({currentUser.name})
+                    </option>
+                  )}
+                  {assignableUsers
+                    .filter((u) => u.id !== currentUser?.id)
+                    .map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.name} ({u.email})
+                      </option>
+                    ))}
+                </select>
               </div>
 
               <div>
