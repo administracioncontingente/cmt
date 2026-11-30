@@ -9,6 +9,7 @@ import {
   FileText,
   Heart,
   HeartPulse,
+  LayoutDashboard,
   LogOut,
   Mail,
   Shirt,
@@ -27,6 +28,7 @@ interface NavbarProps {
 }
 
 const NAV_ITEMS = [
+  { href: '/panel', label: 'Panel', icon: LayoutDashboard },
   { href: '/', label: 'Nómina', icon: Users },
   { href: '/finanzas', label: 'Tesorería', icon: Wallet },
   { href: '/salud', label: 'Salud', icon: HeartPulse },

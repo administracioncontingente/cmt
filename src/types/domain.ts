@@ -733,3 +733,206 @@ export interface KitMatrixSummaryDTO {
   totalActiveParticipants: number;
   participants: KitParticipantRowDTO[];
 }
+
+export interface PanelEventSummary {
+  id: string;
+  code: string;
+  name: string;
+  shortName?: string | null;
+  currency: string;
+  country?: string | null;
+  city?: string | null;
+  flagEmoji?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  daysToStart: number | null;
+}
+
+export interface PanelUnitRow {
+  name: string;
+  total: number;
+  jovenes: number;
+  dirigentes: number;
+  otros: number;
+  patrolsCount: number;
+  targetSize: number;
+}
+
+export interface PanelCrmStatusCounts {
+  ABIERTA: number;
+  EN_PROCESO: number;
+  ESPERANDO_RESPUESTA: number;
+  RESUELTA: number;
+  CERRADA: number;
+}
+
+export interface PanelCrmUserRow {
+  userId: string | null;
+  userName: string;
+  userEmail?: string | null;
+  isUnassigned: boolean;
+  total: number;
+  openCount: number;
+  counts: PanelCrmStatusCounts;
+}
+
+export interface PanelKitItemProgress {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  isRequired: boolean;
+  confirmedCount: number;
+  completionPct: number;
+}
+
+export interface PanelBulkCampaignRow {
+  id: string;
+  subjectTemplate: string;
+  createdAt: string;
+  status: string;
+  sentCount: number;
+  failedCount: number;
+  openedCount: number;
+  openRate: number;
+  createdByName?: string | null;
+}
+
+export interface PanelDistributionRow {
+  name: string;
+  count: number;
+  pct: number;
+}
+
+export interface PanelDashboardDTO {
+  event: PanelEventSummary | null;
+  participants: {
+    totalRegistered: number;
+    activeConfirmed: number;
+    activeNonBaja: number;
+    preInscritos: number;
+    listaEspera: number;
+    bajas: number;
+    retentionRatePct: number;
+    byRole: {
+      JOVEN: number;
+      DIRIGENTE: number;
+      IST: number;
+      CMT: number;
+    };
+    byStatus: {
+      CONFIRMADO: number;
+      PRE_INSCRITO: number;
+      LISTA_ESPERA: number;
+      RETIRADO: number;
+    };
+  };
+  organization: {
+    totalUnits: number;
+    totalPatrols: number;
+    unitEligibleCount: number;
+    assignedToUnitCount: number;
+    unitCoveragePct: number;
+    unassignedUnitCount: number;
+    youthCount: number;
+    assignedToPatrolCount: number;
+    patrolCoveragePct: number;
+    unassignedPatrolCount: number;
+    avgPerUnit: number;
+    avgPerPatrol: number;
+    units: PanelUnitRow[];
+  };
+  finance: {
+    currency: string;
+    totalProjected: number;
+    totalCollected: number;
+    bajaCollected: number;
+    totalOutstanding: number;
+    totalOverdue: number;
+    collectionPct: number;
+    counts: {
+      completado: number;
+      alDia: number;
+      enMora: number;
+      baja: number;
+    };
+    pendingReviewCount: number;
+    pendingReviewAmount: number;
+    paymentsLast30DaysCount: number;
+    paymentsLast30DaysAmount: number;
+  };
+  kit: {
+    totalActiveParticipants: number;
+    completedParticipants: number;
+    partialParticipants: number;
+    pendingParticipants: number;
+    completionPct: number;
+    requiredItemsCount: number;
+    totalActiveItemsCount: number;
+    itemsProgress: PanelKitItemProgress[];
+    uniformSheet: {
+      informedCount: number;
+      missingCount: number;
+      informedPct: number;
+    };
+  };
+  medical: {
+    totalActive: number;
+    verified: number;
+    completed: number;
+    pending: number;
+    completionPct: number;
+    alerts: {
+      severeAllergies: number;
+      epiPen: number;
+      coldChain: number;
+      chronicConditions: number;
+      regularMedication: number;
+      missingConsent: number;
+    };
+  };
+  bulkEmail: {
+    totalCampaigns: number;
+    totalRecipients: number;
+    totalSent: number;
+    totalFailed: number;
+    totalSkipped: number;
+    totalOpened: number;
+    overallSuccessRate: number;
+    overallOpenRate: number;
+    recentCampaigns: PanelBulkCampaignRow[];
+  };
+  crm: {
+    total: number;
+    openTotal: number;
+    unassignedOpen: number;
+    myPending: number;
+    unassociatedEmailsCount: number;
+    byStatus: PanelCrmStatusCounts;
+    byPriority: {
+      URGENTE: number;
+      ALTA: number;
+      MEDIA: number;
+      BAJA: number;
+    };
+    byCategory: Record<string, number>;
+    byUser: PanelCrmUserRow[];
+  };
+  strategic: {
+    polandRegistration: {
+      registered: number;
+      notRegistered: number;
+      pct: number;
+    };
+    portalAdoption: {
+      activeUsersCount: number;
+      pct: number;
+    };
+    documents: {
+      publishedCount: number;
+      totalDownloads: number;
+    };
+    byTerritorium: PanelDistributionRow[];
+    topScoutZones: PanelDistributionRow[];
+  };
+}

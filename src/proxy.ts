@@ -11,6 +11,7 @@ const PUBLIC_PATH_PREFIXES = [
   '/api/webhooks/fillout',
   '/api/public',
   '/pagos',
+  '/inscripcion',
   '/ficha-medica',
   '/medico',
   '/api/medical',
