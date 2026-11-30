@@ -40,6 +40,7 @@ import { ParticipantProfileForm } from '@/components/portal/ParticipantProfileFo
 import { PortalMedicalForm } from '@/components/portal/PortalMedicalForm';
 import { EventDocumentsList } from '@/components/EventDocumentsList';
 import { PortalSupportTickets } from '@/components/portal/PortalSupportTickets';
+import { PortalRefundRequestCard } from '@/components/portal/PortalRefundRequestCard';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatCurrency, type FinancialSummary } from '@/lib/finance';
 import { prepareReceiptFileForUpload } from '@/lib/imageCompression';
@@ -3130,6 +3131,19 @@ function PortalParticipanteContent() {
                 </div>
               )}
             </section>
+
+            <PortalRefundRequestCard
+              participantName={`${participant.firstName} ${participant.lastName}`}
+              participantRut={participant.rut}
+              currency={currency}
+              approvedPaid={fin.totalPaid}
+              overpayment={Math.max(
+                0,
+                Math.round((fin.totalPaid - fin.totalRequired) * 100) / 100
+              )}
+              onSuccessRefresh={refreshPortalMe}
+              onGoToTickets={() => setActiveTab('soporte')}
+            />
           </div>
         )}
 
