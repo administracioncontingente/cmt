@@ -1071,7 +1071,7 @@ export function CrmWorkspace({
       )}
 
         {/* Tab Navigation */}
-        <div className="flex items-center justify-between px-4 sm:px-6 bg-[#F5F6F8] border-b border-slate-200 overflow-x-auto">
+        <div className="flex shrink-0 items-center justify-between px-4 sm:px-6 bg-[#F5F6F8] border-b border-slate-200 overflow-x-auto">
           <div className="flex gap-1">
             <button
               type="button"
@@ -1225,7 +1225,7 @@ export function CrmWorkspace({
                     />
                   </div>
 
-                  <div className="flex items-center gap-1.5 overflow-x-auto text-[11px]">
+                  <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto text-[11px]">
                     <button
                       type="button"
                       onClick={() => setInboxFilter('all')}

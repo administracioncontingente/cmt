@@ -2482,7 +2482,7 @@ function PortalParticipanteContent() {
           <div
             role="tablist"
             aria-label="Secciones del Portal del Participante"
-            className="max-w-6xl mx-auto px-4 sm:px-6 flex overflow-x-auto whitespace-nowrap gap-1"
+            className="max-w-6xl mx-auto px-4 sm:px-6 flex shrink-0 overflow-x-auto whitespace-nowrap gap-1"
           >
             {tabs.map((tab) => {
               const Icon = tab.icon;

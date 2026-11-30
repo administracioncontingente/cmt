@@ -882,7 +882,7 @@ function KitWorkspace() {
       {/* Local Tabs */}
       <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-4 sm:px-6 border-b border-slate-200 bg-[#F5F6F8]">
-          <div className="flex items-center overflow-x-auto whitespace-nowrap">
+          <div className="flex shrink-0 items-center overflow-x-auto whitespace-nowrap">
             <button
               type="button"
               onClick={() => setActiveTab('supplier')}

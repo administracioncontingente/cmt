@@ -451,7 +451,7 @@ export function ParticipantDetailModal({
         className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden"
       >
         {/* Header */}
-        <div className="px-6 py-4 bg-[#001558] border-b-4 border-b-[#FEB135] flex items-center justify-between gap-4">
+        <div className="px-6 py-4 bg-[#001558] border-b-4 border-b-[#FEB135] flex items-center justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-11 h-11 rounded-xl bg-[#FEB135] text-[#001558] flex items-center justify-center font-black text-lg shadow-sm shrink-0">
               {data.firstName?.[0] || ''}
@@ -515,8 +515,8 @@ export function ParticipantDetailModal({
           </div>
         </div>
 
-        {/* Tab navigation (scrollable horizontally) */}
-        <div className="flex border-b border-slate-200 px-4 sm:px-6 bg-[#F5F6F8] overflow-x-auto whitespace-nowrap">
+        {/* Tab navigation (scrollable horizontally without vertical squish) */}
+        <div className="flex shrink-0 border-b border-slate-200 px-4 sm:px-6 bg-[#F5F6F8] overflow-x-auto whitespace-nowrap">
           <button
             onClick={() => setActiveTab('finance')}
             className={`py-3 px-4 text-xs font-bold flex items-center gap-2 border-b-2 transition-colors cursor-pointer shrink-0 ${
