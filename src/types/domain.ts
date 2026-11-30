@@ -266,7 +266,7 @@ export interface IncidentDTO {
   id: string;
   ticketNumber: string;
   eventId: string;
-  participantId: string;
+  participantId?: string | null;
   title: string;
   description: string;
   category: string;

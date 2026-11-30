@@ -562,6 +562,7 @@ export function CrmWorkspace({
       liveSnippet || `Caso originado desde correo: ${msg.subject}`
     );
     setNewTicketParticipantId(msg.participantId || '');
+    setNewTicketAssignedToId(currentUser?.id || '');
     setSelectedNewTicketParticipant(null);
     setNewTicketParticipantQuery('');
     setNewTicketParticipantCandidates([]);
@@ -658,11 +659,6 @@ export function CrmWorkspace({
 
     if (!activeEvent?.id) return;
 
-    if (!newTicketParticipantId) {
-      setNewTicketError('Debes buscar y seleccionar un participante antes de guardar la incidencia.');
-      return;
-    }
-
     setSubmittingTicket(true);
     try {
       let res: Response;
@@ -684,7 +680,7 @@ export function CrmWorkspace({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             eventId: activeEvent.id,
-            participantId: newTicketParticipantId,
+            participantId: newTicketParticipantId || null,
             title: newTicketTitle,
             description: newTicketDescription,
             category: newTicketCategory,
@@ -1514,11 +1510,20 @@ export function CrmWorkspace({
                           </h4>
 
                           <p className="text-[11px] text-slate-600 mb-2">
-                            Participante:{' '}
-                            <strong className="text-slate-800">
-                              {inc.participant?.firstName} {inc.participant?.lastName}
-                            </strong>{' '}
-                            ({inc.participant?.rut})
+                            {inc.participant ? (
+                              <>
+                                Participante:{' '}
+                                <strong className="text-slate-800">
+                                  {inc.participant.firstName}{' '}
+                                  {inc.participant.lastName}
+                                </strong>{' '}
+                                ({inc.participant.rut})
+                              </>
+                            ) : (
+                              <span className="italic text-slate-500">
+                                Sin participante asociado
+                              </span>
+                            )}
                           </p>
 
                           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-slate-500">
@@ -2049,7 +2054,7 @@ export function CrmWorkspace({
                       Asociar a Participante
                     </button>
                   )}
-                  {selectedMessage.participantId && !selectedMessage.ticketId && (
+                  {!selectedMessage.ticketId && (
                     <button
                       type="button"
                       onClick={() => {
@@ -2186,14 +2191,14 @@ export function CrmWorkspace({
                 </div>
               )}
 
-              {/* Selector obligatorio de participante cuando es incidencia independiente */}
+              {/* Selector opcional de participante cuando es incidencia independiente */}
               {!ticketFromMessage && (
                 <div className="space-y-2">
                   <label
                     htmlFor="crm-ticket-participant-search"
                     className="block text-[11px] font-bold text-slate-700"
                   >
-                    Participante Asociado *
+                    Participante Asociado (Opcional)
                   </label>
                   {selectedNewTicketParticipant ? (
                     <div className="bg-[#FFFBF0] border border-[#FEB135]/40 border-l-4 border-l-[#FEB135] rounded-xl p-3 flex items-center justify-between text-xs">

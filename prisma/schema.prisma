@@ -450,8 +450,8 @@ model Incident {
   ticketNumber    String            @unique // Ej: "INC-2027-001"
   eventId         String
   event           Event             @relation(fields: [eventId], references: [id], onDelete: Cascade)
-  participantId   String
-  participant     Participant       @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  participantId   String?
+  participant     Participant?      @relation(fields: [participantId], references: [id], onDelete: Cascade)
 
   title           String
   description     String

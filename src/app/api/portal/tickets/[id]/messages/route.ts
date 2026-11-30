@@ -52,8 +52,9 @@ export async function POST(
           ? 'EN_PROCESO'
           : ticket.status;
 
-    const authorName =
-      `${ticket.participant.firstName} ${ticket.participant.lastName}`.trim() || session.email;
+    const authorName = ticket.participant
+      ? `${ticket.participant.firstName} ${ticket.participant.lastName}`.trim() || session.email
+      : session.email;
 
     const updated = await prisma.$transaction(async (tx) => {
       await tx.incidentComment.create({

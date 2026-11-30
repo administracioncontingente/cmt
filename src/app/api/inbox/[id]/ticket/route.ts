@@ -53,17 +53,7 @@ export async function POST(
       );
     }
 
-    if (!message.participantId) {
-      return NextResponse.json(
-        {
-          error:
-            'Para convertir un correo en Incidencia, primero debe estar asociado a un participante.',
-        },
-        { status: 400 }
-      );
-    }
-
-    const participantId = message.participantId;
+    const participantId = message.participantId || null;
 
     let resolvedCategory = 'CONSULTA_GENERAL';
     if (body.category !== undefined && body.category !== null && body.category !== '') {

@@ -220,12 +220,14 @@ export async function POST(req: NextRequest) {
     }
 
     const participantId =
-      typeof body.participantId === 'string' ? body.participantId.trim() : '';
+      typeof body.participantId === 'string' && body.participantId.trim()
+        ? body.participantId.trim()
+        : null;
     const title = typeof body.title === 'string' ? body.title.trim() : '';
 
-    if (!activeEventId || !participantId || !title) {
+    if (!activeEventId || !title) {
       return NextResponse.json(
-        { error: 'Evento, participante y título son obligatorios.' },
+        { error: 'Evento y título son obligatorios.' },
         { status: 400 }
       );
     }
@@ -237,23 +239,25 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const participant = await prisma.participant.findUnique({
-      where: { id: participantId },
-      select: { id: true, eventId: true },
-    });
+    if (participantId) {
+      const participant = await prisma.participant.findUnique({
+        where: { id: participantId },
+        select: { id: true, eventId: true },
+      });
 
-    if (!participant) {
-      return NextResponse.json(
-        { error: 'Participante no encontrado' },
-        { status: 404 }
-      );
-    }
+      if (!participant) {
+        return NextResponse.json(
+          { error: 'Participante no encontrado' },
+          { status: 404 }
+        );
+      }
 
-    if (participant.eventId !== activeEventId) {
-      return NextResponse.json(
-        { error: 'El participante no pertenece al evento seleccionado' },
-        { status: 400 }
-      );
+      if (participant.eventId !== activeEventId) {
+        return NextResponse.json(
+          { error: 'El participante no pertenece al evento seleccionado' },
+          { status: 400 }
+        );
+      }
     }
 
     let resolvedCategory = 'CONSULTA_GENERAL';
