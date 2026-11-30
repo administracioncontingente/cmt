@@ -28,8 +28,8 @@ interface NavbarProps {
 }
 
 const NAV_ITEMS = [
-  { href: '/panel', label: 'Panel', icon: LayoutDashboard },
-  { href: '/', label: 'Nómina', icon: Users },
+  { href: '/', label: 'Panel', icon: LayoutDashboard },
+  { href: '/nomina', label: 'Nómina', icon: Users },
   { href: '/finanzas', label: 'Tesorería', icon: Wallet },
   { href: '/salud', label: 'Salud', icon: HeartPulse },
   { href: '/kit', label: 'Kit & Tallas', icon: Shirt },

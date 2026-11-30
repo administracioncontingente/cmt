@@ -233,14 +233,14 @@ export function ExecutiveDashboard() {
       label: 'Unidades Asignadas',
       pct: data.organization.unitCoveragePct,
       detail: `${data.organization.assignedToUnitCount}/${data.organization.unitEligibleCount}`,
-      href: '/',
+      href: '/nomina',
       color: 'bg-[#001558]',
     },
     {
       label: 'Registro Oficial',
       pct: data.strategic.polandRegistration.pct,
       detail: `${data.strategic.polandRegistration.registered}/${data.participants.activeNonBaja}`,
-      href: '/',
+      href: '/nomina',
       color: 'bg-sky-600',
     },
     {
@@ -380,7 +380,7 @@ export function ExecutiveDashboard() {
               </div>
             </div>
             <Link
-              href="/"
+              href="/nomina"
               className="text-xs font-bold text-[#001558] hover:underline inline-flex items-center gap-1 shrink-0"
             >
               <span>Ver Nómina</span>
