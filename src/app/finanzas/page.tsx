@@ -16,6 +16,7 @@ import {
   FilterX,
   Layers,
   Loader2,
+  Pencil,
   PlusCircle,
   RefreshCw,
   Search,
@@ -28,6 +29,7 @@ import {
 import { AppShell, useAppShell } from '@/components/AppShell';
 import { ParticipantDetailModal } from '@/components/ParticipantDetailModal';
 import { DirectPaymentModal } from '@/components/DirectPaymentModal';
+import { EditPaymentModal } from '@/components/EditPaymentModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatCurrency } from '@/lib/finance';
@@ -247,6 +249,8 @@ function FinanzasWorkspace() {
   const [paymentToApprove, setPaymentToApprove] =
     useState<PaymentLedgerItemDTO | null>(null);
   const [paymentToReject, setPaymentToReject] =
+    useState<PaymentLedgerItemDTO | null>(null);
+  const [paymentToEdit, setPaymentToEdit] =
     useState<PaymentLedgerItemDTO | null>(null);
   const [rejectionReason, setRejectionReason] = useState('');
   const [verifyingPayment, setVerifyingPayment] = useState(false);
@@ -897,7 +901,7 @@ function FinanzasWorkspace() {
                         <th className="py-3 px-4">Estado</th>
                         <th className="py-3 px-4">Comprobante</th>
                         <th className="py-3 px-4">Notas / Registrado por</th>
-                        <th className="py-3 px-4 text-right">Validación</th>
+                        <th className="py-3 px-4 text-right">Acciones</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-200 text-xs">
@@ -1029,28 +1033,42 @@ function FinanzasWorkspace() {
                             </td>
 
                             <td className="py-3.5 px-4 text-right whitespace-nowrap">
-                              {isPendingReview && permissions?.canManageFinance ? (
+                              {permissions?.canManageFinance ? (
                                 <div className="inline-flex items-center gap-1.5">
+                                  {isPendingReview && (
+                                    <>
+                                      <button
+                                        type="button"
+                                        onClick={() => setPaymentToApprove(p)}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                                        title="Aprobar comprobante y acreditar al saldo"
+                                      >
+                                        <CheckCircle2 className="w-3 h-3" />
+                                        Aprobar
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setRejectionReason('');
+                                          setPaymentToReject(p);
+                                        }}
+                                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-bold cursor-pointer"
+                                        title="Rechazar comprobante"
+                                      >
+                                        <XCircle className="w-3 h-3" />
+                                        Rechazar
+                                      </button>
+                                    </>
+                                  )}
                                   <button
                                     type="button"
-                                    onClick={() => setPaymentToApprove(p)}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
-                                    title="Aprobar comprobante y acreditar al saldo"
+                                    onClick={() => setPaymentToEdit(p)}
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-[#EEF2FF] text-[#001558] border border-slate-300 hover:border-[#001558]/40 text-[11px] font-bold cursor-pointer"
+                                    title="Editar registro de pago"
+                                    aria-label={`Editar pago de ${p.participant.firstName} ${p.participant.lastName}`}
                                   >
-                                    <CheckCircle2 className="w-3 h-3" />
-                                    Aprobar
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setRejectionReason('');
-                                      setPaymentToReject(p);
-                                    }}
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-bold cursor-pointer"
-                                    title="Rechazar comprobante"
-                                  >
-                                    <XCircle className="w-3 h-3" />
-                                    Rechazar
+                                    <Pencil className="w-3 h-3" />
+                                    Editar
                                   </button>
                                 </div>
                               ) : (
@@ -1154,8 +1172,7 @@ function FinanzasWorkspace() {
                           </div>
                         )}
 
-                        {(p.receiptUrl ||
-                          (isPendingReview && permissions?.canManageFinance)) && (
+                        {(p.receiptUrl || permissions?.canManageFinance) && (
                           <div className="pt-1 flex flex-wrap items-center gap-2">
                             {p.receiptUrl && (
                               <a
@@ -1190,6 +1207,16 @@ function FinanzasWorkspace() {
                                   Rechazar
                                 </button>
                               </>
+                            )}
+                            {permissions?.canManageFinance && (
+                              <button
+                                type="button"
+                                onClick={() => setPaymentToEdit(p)}
+                                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white text-[#001558] border border-slate-300 text-xs font-bold cursor-pointer"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                Editar
+                              </button>
                             )}
                           </div>
                         )}
@@ -1385,6 +1412,21 @@ function FinanzasWorkspace() {
         onClose={() => setShowDirectPaymentModal(false)}
         onSuccess={handleReload}
       />
+
+      {/* Edit Payment Modal */}
+      {paymentToEdit && (
+        <EditPaymentModal
+          key={paymentToEdit.id}
+          payment={paymentToEdit}
+          activeEvent={activeEvent}
+          currency={effectiveCurrency}
+          onClose={() => setPaymentToEdit(null)}
+          onSuccess={() => {
+            setPaymentToEdit(null);
+            handleReload();
+          }}
+        />
+      )}
 
       {/* Approve Payment Confirm Dialog */}
       <ConfirmDialog
