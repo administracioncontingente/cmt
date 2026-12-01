@@ -39,9 +39,14 @@ export async function POST(req: NextRequest) {
     const explicitFormKind = searchParams.get('formType');
 
     const payload = (await req.json()) as FilloutWebhookPayload;
-    if (!payload || !payload.submission) {
+    if (
+      !payload ||
+      typeof payload !== 'object' ||
+      Array.isArray(payload) ||
+      Object.keys(payload).length === 0
+    ) {
       return NextResponse.json(
-        { error: 'Payload de Fillout inválido (falta submission)' },
+        { error: 'Payload de Fillout inválido (cuerpo JSON vacío)' },
         { status: 400 }
       );
     }

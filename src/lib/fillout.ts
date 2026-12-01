@@ -30,6 +30,7 @@ export interface FilloutWebhookPayload {
     questions?: FilloutQuestionItem[];
     urlParameters?: FilloutUrlParamItem[];
   };
+  [key: string]: unknown;
 }
 
 export type FilloutFormKind = 'main' | 'subform';
@@ -111,6 +112,17 @@ export function buildFilloutFieldMap(payload: FilloutWebhookPayload): Record<str
     }
     if (q.id) {
       map[normalizeFieldKey(q.id)] = q.value;
+    }
+  }
+
+  // Support Fillout "Advanced" mode flat JSON Body key-value pairs
+  for (const [key, value] of Object.entries(payload)) {
+    if (key === 'submission' || key === 'formId' || key === 'formName') {
+      continue;
+    }
+    const norm = normalizeFieldKey(key);
+    if (norm && !(norm in map)) {
+      map[norm] = value;
     }
   }
 
@@ -300,7 +312,14 @@ export async function processFilloutWebhook(
 ): Promise<FilloutProcessResult> {
   const fieldMap = buildFilloutFieldMap(payload);
   const formKind = detectFilloutFormKind(payload, fieldMap, options?.explicitFormKind);
-  const submissionId = payload.submission?.submissionId?.trim() || null;
+  const submissionId =
+    payload.submission?.submissionId?.trim() ||
+    getField(fieldMap, 'submission_id', 'submissionId', 'fillout_submission_id') ||
+    null;
+  const submissionTimeFallback =
+    payload.submission?.submissionTime ||
+    getField(fieldMap, 'submission_time', 'submissionTime') ||
+    undefined;
 
   const eventId = await resolveEventId(options?.eventCode);
   if (!eventId) {
@@ -308,10 +327,21 @@ export async function processFilloutWebhook(
   }
 
   if (formKind === 'subform') {
-    const rutRaw = getField(fieldMap, 'RUT Participante', 'rut_participante', 'RUT');
-    const amount = parseOptionalFloat(getField(fieldMap, 'Monto asignado USD', 'monto_asignado_usd', 'Monto USD'));
-    const comprobante = getField(fieldMap, 'comprobante', 'Número del Comprobante') || null;
-    const fechaRaw = getField(fieldMap, 'fecha_pago', 'Fecha del Depósito') || payload.submission?.submissionTime;
+    const rutRaw = getField(fieldMap, 'RUT Participante', 'rut_participante', 'RUT', 'rut');
+    const amount = parseOptionalFloat(
+      getField(fieldMap, 'Monto asignado USD', 'monto_asignado_usd', 'Monto USD', 'monto', 'amount')
+    );
+    const comprobante =
+      getField(
+        fieldMap,
+        'comprobante',
+        'Número del Comprobante',
+        'numero_comprobante',
+        'referencia'
+      ) || null;
+    const fechaRaw =
+      getField(fieldMap, 'fecha_pago', 'Fecha del Depósito', 'fecha', 'payment_date') ||
+      submissionTimeFallback;
     const rutPrincipal = getField(fieldMap, 'rut_principal');
     const grupo = getField(fieldMap, 'grupo');
 
@@ -344,23 +374,66 @@ export async function processFilloutWebhook(
   }
 
   // Formulario principal (1qPV7xVVsjus)
-  const rutRaw = getField(fieldMap, 'RUT');
-  const amount = parseOptionalFloat(getField(fieldMap, 'Monto USD', 'monto_usd'));
-  const comprobante = getField(fieldMap, 'Número del Comprobante', 'numero_del_comprobante') || null;
-  const fechaRaw = getField(fieldMap, 'Fecha del Depósito', 'fecha_del_deposito') || payload.submission?.submissionTime;
-  const sucursal = getField(fieldMap, 'Sucursal');
-  const comentarios = getField(fieldMap, 'Comentarios Adicionales', 'comentarios_adicionales');
-  const receiptUrl = getField(fieldMap, 'Comprobante') || null;
-  const multiRaw = getField(fieldMap, 'El comprobante incluye a más personas', 'el_comprobante_incluye_a_mas_personas');
+  const rutRaw = getField(fieldMap, 'RUT', 'rut', 'rut_participante');
+  const amount = parseOptionalFloat(
+    getField(fieldMap, 'Monto USD', 'monto_usd', 'monto', 'amount')
+  );
+  const comprobante =
+    getField(
+      fieldMap,
+      'Número del Comprobante',
+      'numero_del_comprobante',
+      'numero_comprobante',
+      'transaction_reference',
+      'referencia'
+    ) || null;
+  const fechaRaw =
+    getField(
+      fieldMap,
+      'Fecha del Depósito',
+      'fecha_del_deposito',
+      'fecha_pago',
+      'fecha',
+      'payment_date'
+    ) || submissionTimeFallback;
+  const sucursal = getField(fieldMap, 'Sucursal', 'sucursal', 'banco');
+  const comentarios = getField(
+    fieldMap,
+    'Comentarios Adicionales',
+    'comentarios_adicionales',
+    'comentarios',
+    'notas',
+    'notes'
+  );
+  const receiptUrl =
+    getField(fieldMap, 'comprobante_url', 'receipt_url', 'Comprobante') || null;
+  const multiRaw = getField(
+    fieldMap,
+    'El comprobante incluye a más personas',
+    'el_comprobante_incluye_a_mas_personas',
+    'incluye_mas_personas',
+    'mas_personas',
+    'multi_persona'
+  );
   const isMultiPerson =
     multiRaw.toLowerCase() === 'sí' || multiRaw.toLowerCase() === 'si' || multiRaw.toLowerCase() === 'yes';
 
   if (isMultiPerson) {
-    const opcion = getField(fieldMap, 'Opción de envío del detalle del comprobante');
-    const nombres = getField(fieldMap, 'Nombres Participantes del Comprobante');
+    const opcion = getField(
+      fieldMap,
+      'Opción de envío del detalle del comprobante',
+      'opcion_detalle'
+    );
+    const nombres = getField(
+      fieldMap,
+      'Nombres Participantes del Comprobante',
+      'nombres_participantes'
+    );
     const excelUrl = getField(
       fieldMap,
-      'Archivo con detalle de los Nombres de los Participantes del Comprobante'
+      'Archivo con detalle de los Nombres de los Participantes del Comprobante',
+      'archivo_excel',
+      'excel_url'
     );
 
     if (opcion.toLowerCase().includes('excel') || excelUrl) {
