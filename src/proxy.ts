@@ -7,7 +7,10 @@ const PARTICIPANT_SESSION_COOKIE_NAME = 'agsch_participant_session';
 
 const PUBLIC_PATH_PREFIXES = [
   '/login',
+  '/recuperar-contrasena',
   '/api/auth/login',
+  '/api/auth/forgot-password',
+  '/api/auth/reset-password',
   '/api/webhooks/fillout',
   '/api/public',
   '/pagos',

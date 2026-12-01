@@ -220,12 +220,20 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label
-                    htmlFor="login-password"
-                    className="block text-xs font-bold text-[#001558] uppercase tracking-wider mb-1.5"
-                  >
-                    Contraseña
-                  </label>
+                  <div className="flex items-center justify-between gap-2 mb-1.5">
+                    <label
+                      htmlFor="login-password"
+                      className="block text-xs font-bold text-[#001558] uppercase tracking-wider"
+                    >
+                      Contraseña
+                    </label>
+                    <Link
+                      href="/recuperar-contrasena"
+                      className="text-[11px] font-bold text-[#001558] hover:underline"
+                    >
+                      ¿Olvidaste tu contraseña?
+                    </Link>
+                  </div>
                   <div className="relative">
                     <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
                       <Lock className="w-4 h-4" />

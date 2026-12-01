@@ -338,3 +338,183 @@ export async function sendMedicalOtpEmail(params: {
   }
   return { delivered: false, provider: 'console' };
 }
+
+/**
+ * Sends a single-use organizer password reset link via Google Workspace OAuth
+ * (trying the member's event first, then the default event account), Resend fallback,
+ * or non-production console logging.
+ */
+export async function sendPasswordResetEmail(params: {
+  toEmail: string;
+  recipientName: string;
+  resetUrl: string;
+  eventId?: string | null;
+  expiresMinutes?: number;
+}): Promise<{ delivered: boolean; provider: 'google' | 'resend' | 'console' }> {
+  const expiresMinutes =
+    typeof params.expiresMinutes === 'number' && params.expiresMinutes > 0
+      ? Math.round(params.expiresMinutes)
+      : 30;
+
+  const cleanRecipientName =
+    params.recipientName.replace(/[\r\n]+/g, ' ').trim() || 'Integrante';
+  const safeHref = escapeHtml(sanitizeHttpUrl(params.resetUrl));
+  const safeUrlText = escapeHtml(params.resetUrl.trim());
+  const safeRecipient = escapeHtml(cleanRecipientName);
+
+  const subject = 'Recuperación de contraseña • Equipo Organizador AGSCH';
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml(subject)}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#F5F6F8;font-family:'Nunito Sans',Arial,Helvetica,sans-serif;color:#1E293B;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F5F6F8;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;background-color:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E2E8F0;">
+            <tr>
+              <td style="background-color:#001558;padding:24px 32px;border-bottom:4px solid #FEB135;">
+                <p style="margin:0;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;color:#FEB135;font-weight:700;">
+                  Asociación de Guías y Scouts de Chile
+                </p>
+                <h1 style="margin:6px 0 0 0;font-size:20px;line-height:1.3;color:#FFFFFF;font-weight:700;">
+                  Recuperación de Contraseña • Equipo Organizador
+                </h1>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:32px;">
+                <p style="margin:0 0 16px 0;font-size:16px;line-height:1.5;color:#0F172A;">
+                  Hola <strong>${safeRecipient}</strong>,
+                </p>
+                <p style="margin:0 0 24px 0;font-size:15px;line-height:1.6;color:#334155;">
+                  Recibimos una solicitud para restablecer la contraseña de tu cuenta de administración en la plataforma de <strong>Gestión de Contingentes AGSCH</strong>.
+                </p>
+                <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 24px 0;">
+                  <tr>
+                    <td align="center" style="border-radius:8px;background-color:#FEB135;">
+                      <a href="${safeHref}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 28px;font-size:15px;font-weight:700;color:#001558;text-decoration:none;border-radius:8px;">
+                        Restablecer Contraseña
+                      </a>
+                    </td>
+                  </tr>
+                </table>
+                <div style="margin:0 0 24px 0;padding:14px 16px;background-color:#FFFBF0;border:1px solid #FDE68A;border-radius:8px;">
+                  <p style="margin:0;font-size:13px;line-height:1.5;color:#78350F;">
+                    <strong>Importante:</strong> Este enlace es personal, de un solo uso y vence en <strong>${expiresMinutes} minutos</strong>. Si no solicitaste este cambio, puedes ignorar este correo y tu contraseña actual seguirá activa.
+                  </p>
+                </div>
+                <p style="margin:0 0 8px 0;font-size:13px;line-height:1.5;color:#64748B;">
+                  Si el botón no funciona, copia y pega el siguiente enlace en tu navegador:
+                </p>
+                <p style="margin:0;font-size:12px;line-height:1.5;word-break:break-all;color:#001558;background-color:#F8FAFC;padding:12px;border-radius:6px;border:1px solid #E2E8F0;">
+                  ${safeUrlText}
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:18px 32px;background-color:#F8FAFC;border-top:1px solid #E2E8F0;">
+                <p style="margin:0;font-size:12px;line-height:1.5;color:#64748B;">
+                  AGSCH Eventos • Plataforma de Equipo Organizador
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  const text = [
+    'Asociación de Guías y Scouts de Chile — Recuperación de Contraseña',
+    '',
+    `Hola ${cleanRecipientName},`,
+    '',
+    'Recibimos una solicitud para restablecer la contraseña de tu cuenta de equipo organizador.',
+    `Ingresa al siguiente enlace para definir una nueva contraseña (válido por ${expiresMinutes} minutos, un solo uso):`,
+    params.resetUrl.trim(),
+    '',
+    'Si no solicitaste este cambio, puedes ignorar este mensaje.',
+  ].join('\n');
+
+  if (params.eventId) {
+    const scopedGoogle = await sendEmailViaGoogleWorkspace({
+      eventId: params.eventId,
+      toEmail: params.toEmail,
+      subject,
+      html,
+      text,
+    });
+    if (scopedGoogle.delivered) {
+      return { delivered: true, provider: 'google' };
+    }
+  }
+
+  const defaultGoogle = await sendEmailViaGoogleWorkspace({
+    eventId: null,
+    toEmail: params.toEmail,
+    subject,
+    html,
+    text,
+  });
+  if (defaultGoogle.delivered) {
+    return { delivered: true, provider: 'google' };
+  }
+
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (apiKey) {
+    const from =
+      process.env.MAIL_FROM?.trim() || 'AGSCH Eventos <onboarding@resend.dev>';
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from,
+          to: [params.toEmail],
+          subject,
+          html,
+          text,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        return { delivered: true, provider: 'resend' };
+      }
+      const errorBody = await res.text().catch(() => '');
+      console.error(
+        `[AGSCH Mailer] Error enviando recuperación con Resend (HTTP ${res.status}): ${errorBody.slice(0, 200)}`
+      );
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error ? err.message : 'Error de red desconocido';
+      console.error(
+        `[AGSCH Mailer] Excepción enviando recuperación con Resend: ${message}`
+      );
+    }
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(`
+======================================================
+🔐 [AGSCH DEV] RECUPERACIÓN DE CONTRASEÑA EQUIPO ORGANIZADOR
+Para: ${cleanRecipientName} <${params.toEmail}>
+Enlace: ${params.resetUrl.trim()}
+Vigencia: ${expiresMinutes} minutos (un solo uso)
+======================================================
+    `);
+  } else {
+    console.warn(
+      '[AGSCH Mailer] No se pudo entregar correo de recuperación por proveedor externo.'
+    );
+  }
+  return { delivered: false, provider: 'console' };
+}
