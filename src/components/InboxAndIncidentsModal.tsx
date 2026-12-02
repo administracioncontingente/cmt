@@ -1730,23 +1730,51 @@ export function CrmWorkspace({
                             )}
                             )
                           </span>
-                          {selectedIncident.messages.map((msg) => (
-                            <div
-                              key={msg.id}
-                              className="bg-white border border-slate-200 p-3 rounded-xl text-xs space-y-1.5 shadow-2xs"
-                            >
-                              <div className="flex items-center justify-between text-[11px] text-slate-500 pb-1 border-b border-slate-100">
-                                <strong className="text-[#001558]">
-                                  {msg.senderName || msg.senderEmail}
-                                </strong>
-                                <span>{new Date(msg.date).toLocaleString('es-CL')}</span>
+                          {selectedIncident.messages.map((msg) => {
+                            const gmailRef =
+                              msg.googleThreadId?.trim() ||
+                              msg.googleMessageId?.trim();
+                            const gmailUrl = gmailRef
+                              ? `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(gmailRef)}`
+                              : null;
+
+                            return (
+                              <div
+                                key={msg.id}
+                                className="bg-white border border-slate-200 p-3 rounded-xl text-xs space-y-1.5 shadow-2xs"
+                              >
+                                <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 pb-1 border-b border-slate-100">
+                                  <strong className="text-[#001558] truncate">
+                                    {msg.senderName || msg.senderEmail}
+                                  </strong>
+                                  <span className="shrink-0">
+                                    {new Date(msg.date).toLocaleString('es-CL')}
+                                  </span>
+                                </div>
+                                <p className="font-bold text-slate-800">{msg.subject}</p>
+                                <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                                  <p className="text-[11px] text-slate-500 italic">
+                                    Referencia almacenada (
+                                    {msg.googleThreadId
+                                      ? `Hilo: ${msg.googleThreadId}`
+                                      : msg.googleMessageId}
+                                    )
+                                  </p>
+                                  {gmailUrl && (
+                                    <a
+                                      href={gmailUrl}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EEF2FF] hover:bg-[#001558] text-[#001558] hover:text-white border border-[#001558]/20 text-[11px] font-bold transition-colors shrink-0"
+                                    >
+                                      <ExternalLink className="w-3 h-3" />
+                                      <span>Abrir en Gmail</span>
+                                    </a>
+                                  )}
+                                </div>
                               </div>
-                              <p className="font-bold text-slate-800">{msg.subject}</p>
-                              <p className="text-[11px] text-slate-500 italic">
-                                Referencia almacenada ({msg.googleThreadId ? `Hilo: ${msg.googleThreadId}` : msg.googleMessageId})
-                              </p>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
 
