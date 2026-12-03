@@ -229,6 +229,7 @@ function PresupuestoContent() {
   } | null>(null);
   const [nodeCode, setNodeCode] = useState('');
   const [nodeName, setNodeName] = useState('');
+  const [nodeDescription, setNodeDescription] = useState('');
   const [nodePlanned, setNodePlanned] = useState('0');
   const [nodeLinkPayments, setNodeLinkPayments] = useState(false);
   const [savingNode, setSavingNode] = useState(false);
@@ -474,6 +475,7 @@ function PresupuestoContent() {
           kind: nodeModal.kind,
           code: nodeCode.trim() || null,
           name: nodeName.trim(),
+          description: nodeDescription.trim() || null,
           plannedAmount: Number(nodePlanned) || 0,
           linksParticipantPayments: nodeLinkPayments,
         }),
@@ -928,6 +930,7 @@ function PresupuestoContent() {
                     onClick={() => {
                       setNodeCode('');
                       setNodeName('');
+                      setNodeDescription('');
                       setNodePlanned('0');
                       setNodeLinkPayments(false);
                       setNodeModal({
@@ -990,6 +993,11 @@ function PresupuestoContent() {
                                 {l1.name}
                               </span>
                             </div>
+                            {l1.description && (
+                              <p className="text-[11px] font-normal text-slate-600 ml-7 mt-0.5">
+                                {l1.description}
+                              </p>
+                            )}
                           </td>
                           <td className="py-2.5 px-3 text-right tabular-nums">
                             {formatBudgetMoney(l1.plannedAmount, baseCurrency)}
@@ -1013,6 +1021,7 @@ function PresupuestoContent() {
                                   onClick={() => {
                                     setNodeCode('');
                                     setNodeName('');
+                                    setNodeDescription('');
                                     setNodePlanned('0');
                                     setNodeLinkPayments(false);
                                     setNodeModal({
@@ -1031,6 +1040,7 @@ function PresupuestoContent() {
                                   onClick={() => {
                                     setNodeCode(l1.code || '');
                                     setNodeName(l1.name);
+                                    setNodeDescription(l1.description || '');
                                     setNodeModal({
                                       mode: 'edit',
                                       parentId: null,
@@ -1072,6 +1082,11 @@ function PresupuestoContent() {
                                       {l2.name}
                                     </span>
                                   </div>
+                                  {l2.description && (
+                                    <p className="text-[11px] font-normal text-slate-500 ml-6 mt-0.5">
+                                      {l2.description}
+                                    </p>
+                                  )}
                                 </td>
                                 <td className="py-2 px-3 text-right tabular-nums">
                                   {formatBudgetMoney(l2.plannedAmount, baseCurrency)}
@@ -1095,6 +1110,7 @@ function PresupuestoContent() {
                                         onClick={() => {
                                           setNodeCode('');
                                           setNodeName('');
+                                          setNodeDescription('');
                                           setNodePlanned('0');
                                           setNodeLinkPayments(false);
                                           setNodeModal({
@@ -1112,6 +1128,7 @@ function PresupuestoContent() {
                                         onClick={() => {
                                           setNodeCode(l2.code || '');
                                           setNodeName(l2.name);
+                                          setNodeDescription(l2.description || '');
                                           setNodeModal({
                                             mode: 'edit',
                                             parentId: l2.parentId,
@@ -1159,12 +1176,22 @@ function PresupuestoContent() {
                                             {l3.code ? `${l3.code} ` : ''}
                                             {l3.name}
                                           </span>
-                                          {l3.linksParticipantPayments && (
+                                          {l3.description && (
+                                          <span className="text-[11px] text-slate-500 ml-8 mt-0.5">
+                                            {l3.description}
+                                          </span>
+                                        )}
+                                        {l3.linksParticipantPayments && (
                                             <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                               Pagos Participantes (Auto)
                                             </span>
                                           )}
                                         </div>
+                                        {l3.description && (
+                                          <span className="text-[11px] text-slate-500 ml-8 mt-0.5">
+                                            {l3.description}
+                                          </span>
+                                        )}
                                         {l3.linksParticipantPayments && (
                                           <span className="text-[11px] text-slate-500 ml-8 mt-0.5">
                                             Verificados:{' '}
@@ -1199,6 +1226,7 @@ function PresupuestoContent() {
                                             onClick={() => {
                                               setNodeCode(l3.code || '');
                                               setNodeName(l3.name);
+                                              setNodeDescription(l3.description || '');
                                               setNodePlanned(String(l3.plannedAmount || 0));
                                               setNodeLinkPayments(
                                                 l3.linksParticipantPayments
@@ -1890,6 +1918,13 @@ function PresupuestoContent() {
               onChange={(e) => setNodeName(e.target.value)}
               placeholder="Nombre de la partida *"
               required
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            />
+            <textarea
+              value={nodeDescription}
+              onChange={(e) => setNodeDescription(e.target.value)}
+              placeholder="Descripción o glosa de la partida"
+              rows={2}
               className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
             />
             {nodeModal.level === 3 && (
