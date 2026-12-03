@@ -62,6 +62,8 @@ model Event {
   budgetVersions      BudgetVersion[]
   budgetTransactions  BudgetTransaction[]
   cashAdvances        CashAdvance[]
+  insurancePolicies   EventInsurancePolicy[]
+  participantInsurances ParticipantInsurance[]
 }
 
 model EventMembership {
@@ -247,6 +249,7 @@ model Participant {
   magicLinks           ParticipantMagicLink[]
   kitSizes             ParticipantKitSize[]
   bulkEmailDeliveries  BulkEmailDelivery[]
+  insurance            ParticipantInsurance?
 
   notes                String?
   createdAt            DateTime      @default(now())
@@ -813,4 +816,53 @@ model CashAdvanceItem {
 
   @@index([cashAdvanceId])
   @@index([nodeId])
+}
+
+// -------------------------------------------------------------
+// SEGURO DE ASISTENCIA EN VIAJE
+// -------------------------------------------------------------
+
+model EventInsurancePolicy {
+  id              String                 @id @default(cuid())
+  eventId         String
+  event           Event                  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  providerName    String
+  policyNumber    String
+  planName        String?
+  coverageSummary String?
+  emergencyPhone  String?
+  emergencyEmail  String?
+  validFrom       DateTime?
+  validTo         DateTime?
+  certificateUrl  String?
+  isActive        Boolean                @default(true)
+  notes           String?
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+
+  enrollments     ParticipantInsurance[]
+
+  @@index([eventId, isActive])
+}
+
+model ParticipantInsurance {
+  id                String                @id @default(cuid())
+  eventId           String
+  event             Event                 @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participantId     String                @unique
+  participant       Participant           @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  policyId          String?
+  policy            EventInsurancePolicy? @relation(fields: [policyId], references: [id], onDelete: SetNull)
+  status            String                @default("PENDIENTE") // PENDIENTE | EMITIDO | ACTIVO | EXCLUIDO | CANCELADO
+  certificateNumber String?
+  certificateUrl    String?
+  validFrom         DateTime?
+  validTo           DateTime?
+  issuedAt          DateTime?
+  notes             String?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  @@index([eventId, status])
+  @@index([policyId])
 }
