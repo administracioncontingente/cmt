@@ -65,6 +65,7 @@ model Event {
   insurancePolicies   EventInsurancePolicy[]
   participantInsurances ParticipantInsurance[]
   participantLogistics  ParticipantLogistics[]
+  units                 EventUnit[]
 }
 
 model EventMembership {
@@ -908,4 +909,42 @@ model ParticipantLogistics {
   @@index([eventId, departureStatus])
   @@index([eventId, arrivalDateTime])
   @@index([eventId, departureDateTime])
+}
+
+// -------------------------------------------------------------
+// MANTENEDOR DE UNIDADES Y PATRULLAS
+// -------------------------------------------------------------
+
+model EventUnit {
+  id          String        @id @default(cuid())
+  eventId     String
+  event       Event         @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  code        String?
+  name        String
+  territorium String?
+  notes       String?
+  sortOrder   Int           @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  patrols     EventPatrol[]
+
+  @@unique([eventId, name])
+  @@index([eventId])
+}
+
+model EventPatrol {
+  id          String    @id @default(cuid())
+  unitId      String
+  unit        EventUnit @relation(fields: [unitId], references: [id], onDelete: Cascade)
+  code        String?
+  name        String
+  maxCapacity Int       @default(10)
+  notes       String?
+  sortOrder   Int       @default(0)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([unitId, name])
+  @@index([unitId])
 }

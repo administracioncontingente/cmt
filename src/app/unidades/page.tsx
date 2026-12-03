@@ -6,12 +6,18 @@ import {
   CheckCircle2,
   Flag,
   Loader2,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
   Shield,
+  Trash2,
+  UserPlus,
   Users,
+  X,
 } from 'lucide-react';
 import { AppShell, useAppShell } from '@/components/AppShell';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 
 interface UnitMemberDTO {
@@ -27,8 +33,12 @@ interface UnitMemberDTO {
 }
 
 interface PatrolDTO {
+  patrolId: string | null;
   patrolName: string;
   patrolCode: string | null;
+  maxCapacity: number;
+  notes: string | null;
+  isAssignedPatrol: boolean;
   memberCount: number;
   adultCount: number;
   hasMultipleAdults: boolean;
@@ -39,7 +49,11 @@ interface PatrolDTO {
 }
 
 interface UnitDTO {
+  unitId: string | null;
   unitName: string;
+  code: string | null;
+  territorium: string | null;
+  notes: string | null;
   isAssignedUnit: boolean;
   memberCount: number;
   adultCount: number;
@@ -58,6 +72,13 @@ interface UnitsResponse {
     patrolsMultiAdultPending: number;
   };
   units: UnitDTO[];
+  allMembers: Array<{
+    id: string;
+    rut: string;
+    fullName: string;
+    unitName: string | null;
+    patrolName: string | null;
+  }>;
 }
 
 function UnidadesContent() {
@@ -71,6 +92,45 @@ function UnidadesContent() {
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState<'ALL' | 'PENDING' | 'MULTI_ADULT'>('ALL');
   const [savingKey, setSavingKey] = useState<string | null>(null);
+
+  // Unit modal
+  const [unitModal, setUnitModal] = useState<{
+    mode: 'create' | 'edit';
+    unit?: UnitDTO;
+  } | null>(null);
+  const [uName, setUName] = useState('');
+  const [uCode, setUCode] = useState('');
+  const [uTerritorium, setUTerritorium] = useState('');
+  const [uNotes, setUNotes] = useState('');
+  const [savingUnit, setSavingUnit] = useState(false);
+
+  // Patrol modal
+  const [patrolModal, setPatrolModal] = useState<{
+    mode: 'create' | 'edit';
+    unitName: string;
+    patrol?: PatrolDTO;
+  } | null>(null);
+  const [pName, setPName] = useState('');
+  const [pCode, setPCode] = useState('');
+  const [pCapacity, setPCapacity] = useState('10');
+  const [pNotes, setPNotes] = useState('');
+  const [savingPatrol, setSavingPatrol] = useState(false);
+
+  // Assign member modal
+  const [assignModal, setAssignModal] = useState<{
+    unitName: string;
+    patrolName: string;
+    patrolCode: string | null;
+  } | null>(null);
+  const [assignSearch, setAssignSearch] = useState('');
+  const [selectedMemberId, setSelectedMemberId] = useState('');
+  const [savingAssign, setSavingAssign] = useState(false);
+
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    description: string;
+    onConfirm: () => Promise<void>;
+  } | null>(null);
 
   const fetchUnits = useCallback(async (eventId: string) => {
     const res = await fetch(`/api/units?eventId=${encodeURIComponent(eventId)}`);
@@ -181,6 +241,101 @@ function UnidadesContent() {
     }
   };
 
+  const handleSaveUnit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeEventId || !unitModal || !uName.trim()) return;
+    setSavingUnit(true);
+    try {
+      const res = await fetch('/api/units', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: unitModal.mode === 'edit' ? 'updateUnit' : 'createUnit',
+          eventId: activeEventId,
+          unitId: unitModal.unit?.unitId,
+          oldName: unitModal.unit?.unitName,
+          name: uName.trim(),
+          code: uCode.trim() || null,
+          territorium: uTerritorium.trim() || null,
+          notes: uNotes.trim() || null,
+        }),
+      });
+      const d = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(d.error || 'Error guardando unidad');
+      toast.success(unitModal.mode === 'edit' ? 'Unidad actualizada' : 'Unidad creada');
+      setUnitModal(null);
+      await reload();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setSavingUnit(false);
+    }
+  };
+
+  const handleSavePatrol = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeEventId || !patrolModal || !pName.trim()) return;
+    setSavingPatrol(true);
+    try {
+      const res = await fetch('/api/units', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: patrolModal.mode === 'edit' ? 'updatePatrol' : 'createPatrol',
+          eventId: activeEventId,
+          unitName: patrolModal.unitName,
+          patrolId: patrolModal.patrol?.patrolId,
+          oldName: patrolModal.patrol?.patrolName,
+          name: pName.trim(),
+          code: pCode.trim() || null,
+          maxCapacity: Number(pCapacity) || 10,
+          notes: pNotes.trim() || null,
+        }),
+      });
+      const d = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(d.error || 'Error guardando patrulla');
+      toast.success(
+        patrolModal.mode === 'edit' ? 'Patrulla actualizada' : 'Patrulla creada'
+      );
+      setPatrolModal(null);
+      await reload();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setSavingPatrol(false);
+    }
+  };
+
+  const handleAssignMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeEventId || !assignModal || !selectedMemberId) return;
+    setSavingAssign(true);
+    try {
+      const res = await fetch('/api/units', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'assignMember',
+          eventId: activeEventId,
+          participantId: selectedMemberId,
+          unitName: assignModal.unitName,
+          patrolName: assignModal.patrolName,
+          patrolCode: assignModal.patrolCode,
+        }),
+      });
+      const d = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(d.error || 'Error asignando integrante');
+      toast.success('Integrante asignado a la patrulla');
+      setAssignModal(null);
+      setSelectedMemberId('');
+      await reload();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setSavingAssign(false);
+    }
+  };
+
   const filteredUnits = useMemo(() => {
     if (!data) return [];
     const q = search.trim().toLowerCase();
@@ -208,6 +363,19 @@ function UnidadesContent() {
       );
     });
   }, [data, search, filterMode]);
+
+  const assignableCandidates = useMemo(() => {
+    if (!data) return [];
+    const q = assignSearch.trim().toLowerCase();
+    return data.allMembers
+      .filter(
+        (m) =>
+          !q ||
+          m.fullName.toLowerCase().includes(q) ||
+          m.rut.toLowerCase().includes(q)
+      )
+      .slice(0, 60);
+  }, [data, assignSearch]);
 
   const canManage = Boolean(data?.permissions.canManage);
 
@@ -248,19 +416,37 @@ function UnidadesContent() {
             </h1>
           </div>
           <p className="text-xs sm:text-sm text-slate-500 mt-1">
-            Designa al responsable de cada Unidad y al adulto responsable de cada Patrulla
-            (especialmente en patrullas donde viaja más de un adulto).
+            Mantenedor de unidades y patrullas, asignación de integrantes, responsable de
+            cada Unidad y adulto responsable de cada Patrulla.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => void reload()}
-          aria-label="Actualizar unidades"
-          className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer self-start"
-        >
-          <RefreshCw className="w-4 h-4" />
-        </button>
+        <div className="flex items-center gap-2 self-start">
+          {canManage && (
+            <button
+              type="button"
+              onClick={() => {
+                setUName('');
+                setUCode('');
+                setUTerritorium('');
+                setUNotes('');
+                setUnitModal({ mode: 'create' });
+              }}
+              className="px-3.5 py-2 rounded-xl bg-[#001558] hover:bg-[#002080] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              Nueva Unidad
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => void reload()}
+            aria-label="Actualizar unidades"
+            className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+          </button>
+        </div>
       </div>
 
       {/* KPIs */}
@@ -359,12 +545,18 @@ function UnidadesContent() {
             key={unit.unitName}
             className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
           >
-            <div className="p-4 bg-[#001558]/[0.03] border-b border-slate-200 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div className="p-4 bg-[#001558]/[0.03] border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-base font-black text-[#001558]">
+                    {unit.code ? `${unit.code} — ` : ''}
                     {unit.unitName}
                   </h2>
+                  {unit.territorium && (
+                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EEF2FF] text-[#001558]">
+                      {unit.territorium}
+                    </span>
+                  )}
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
                     {unit.memberCount} integrantes ({unit.adultCount} adultos)
                   </span>
@@ -384,124 +576,485 @@ function UnidadesContent() {
               </div>
 
               {canManage && unit.isAssignedUnit && (
-                <div className="flex items-center gap-2">
-                  <label className="text-[11px] font-bold text-slate-600 shrink-0">
-                    Responsable Unidad:
-                  </label>
-                  <select
-                    disabled={savingKey === `unit:${unit.unitName}`}
-                    value={unit.unitLeader?.id || ''}
-                    onChange={(e) =>
-                      void handleSetUnitLeader(unit.unitName, e.target.value)
-                    }
-                    className="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold max-w-xs"
-                  >
-                    <option value="">-- Sin designar --</option>
-                    {(unit.unitAdults.length > 0 ? unit.unitAdults : unit.patrols.flatMap((p) => p.members)).map(
-                      (m) => (
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <label className="text-[11px] font-bold text-slate-600 shrink-0">
+                      Resp. Unidad:
+                    </label>
+                    <select
+                      disabled={savingKey === `unit:${unit.unitName}`}
+                      value={unit.unitLeader?.id || ''}
+                      onChange={(e) =>
+                        void handleSetUnitLeader(unit.unitName, e.target.value)
+                      }
+                      className="px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold max-w-[220px]"
+                    >
+                      <option value="">-- Sin designar --</option>
+                      {(unit.unitAdults.length > 0
+                        ? unit.unitAdults
+                        : unit.patrols.flatMap((p) => p.members)
+                      ).map((m) => (
                         <option key={m.id} value={m.id}>
                           {m.fullName} ({m.contingentRole})
                         </option>
-                      )
-                    )}
-                  </select>
+                      ))}
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPName('');
+                      setPCode('');
+                      setPCapacity('10');
+                      setPNotes('');
+                      setPatrolModal({ mode: 'create', unitName: unit.unitName });
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-[#001558] text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Patrulla
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label={`Editar unidad ${unit.unitName}`}
+                    onClick={() => {
+                      setUName(unit.unitName);
+                      setUCode(unit.code || '');
+                      setUTerritorium(unit.territorium || '');
+                      setUNotes(unit.notes || '');
+                      setUnitModal({ mode: 'edit', unit });
+                    }}
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-[#001558] cursor-pointer"
+                  >
+                    <Pencil className="w-3.5 h-3.5" />
+                  </button>
+
+                  <button
+                    type="button"
+                    aria-label={`Eliminar unidad ${unit.unitName}`}
+                    onClick={() =>
+                      setConfirmAction({
+                        title: 'Eliminar unidad',
+                        description: `¿Eliminar la unidad "${unit.unitName}"? Sus ${unit.memberCount} integrantes quedarán sin unidad/patrulla asignada.`,
+                        onConfirm: async () => {
+                          const res = await fetch('/api/units', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              action: 'deleteUnit',
+                              eventId: activeEventId,
+                              unitId: unit.unitId,
+                              unitName: unit.unitName,
+                            }),
+                          });
+                          if (!res.ok) throw new Error('No se pudo eliminar la unidad');
+                          toast.success('Unidad eliminada');
+                          await reload();
+                        },
+                      })
+                    }
+                    className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-400 hover:text-rose-600 cursor-pointer"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
               )}
             </div>
 
             <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3">
-              {unit.patrols.map((pt) => (
-                <div
-                  key={pt.patrolName}
-                  className={`rounded-xl border p-3.5 space-y-2.5 ${
-                    pt.needsPatrolLeaderSelection
-                      ? 'border-amber-300 bg-amber-50/40'
-                      : 'border-slate-200 bg-slate-50/50'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="text-xs font-black text-[#001558]">
-                        {pt.patrolName}
-                      </span>
-                      {pt.patrolCode && (
-                        <span className="ml-1.5 font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
-                          {pt.patrolCode}
+              {unit.patrols.length === 0 ? (
+                <p className="text-xs text-slate-500 col-span-2">
+                  Esta unidad aún no tiene patrullas registradas.
+                </p>
+              ) : (
+                unit.patrols.map((pt) => (
+                  <div
+                    key={pt.patrolName}
+                    className={`rounded-xl border p-3.5 space-y-2.5 ${
+                      pt.needsPatrolLeaderSelection
+                        ? 'border-amber-300 bg-amber-50/40'
+                        : 'border-slate-200 bg-slate-50/50'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <span className="text-xs font-black text-[#001558]">
+                          {pt.patrolName}
                         </span>
-                      )}
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11px] font-semibold text-slate-500">
-                        {pt.memberCount} miemb. • {pt.adultCount} adult.
-                      </span>
-                      {pt.needsPatrolLeaderSelection && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
-                          Elegir Adulto Resp.
-                        </span>
-                      )}
-                    </div>
-                  </div>
-
-                  {pt.adults.length > 0 && canManage && (
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold text-slate-600 shrink-0">
-                        Adulto Resp.:
-                      </span>
-                      <select
-                        disabled={
-                          savingKey === `patrol:${unit.unitName}:${pt.patrolName}`
-                        }
-                        value={pt.patrolLeaderAdult?.id || ''}
-                        onChange={(e) =>
-                          void handleSetPatrolLeader(
-                            unit.unitName,
-                            pt.patrolName,
-                            e.target.value
-                          )
-                        }
-                        className="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs bg-white font-semibold"
-                      >
-                        <option value="">-- Seleccionar adulto responsable --</option>
-                        {pt.adults.map((a) => (
-                          <option key={a.id} value={a.id}>
-                            {a.fullName} ({a.contingentRole})
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  )}
-
-                  <div className="space-y-1 text-[11px]">
-                    {pt.members.map((m) => (
-                      <div
-                        key={m.id}
-                        className="flex items-center justify-between gap-2 py-0.5 border-b border-slate-200/60 last:border-0"
-                      >
-                        <span className="text-slate-800 truncate">
-                          {m.fullName}
-                          <span className="text-slate-400 ml-1">({m.contingentRole})</span>
-                        </span>
-                        <div className="flex items-center gap-1 shrink-0">
-                          {m.isUnitLeader && (
-                            <span className="px-1.5 py-0.5 rounded bg-[#001558] text-white text-[9px] font-black">
-                              RESP. UNIDAD
-                            </span>
-                          )}
-                          {m.isPatrolLeaderAdult && (
-                            <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black">
-                              ADULTO RESP.
-                            </span>
-                          )}
-                        </div>
+                        {pt.patrolCode && (
+                          <span className="ml-1.5 font-mono text-[10px] px-1.5 py-0.5 rounded bg-white border border-slate-200 text-slate-600">
+                            {pt.patrolCode}
+                          </span>
+                        )}
                       </div>
-                    ))}
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-semibold text-slate-500">
+                          {pt.memberCount}/{pt.maxCapacity} • {pt.adultCount} adult.
+                        </span>
+                        {pt.needsPatrolLeaderSelection && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
+                            Elegir Adulto Resp.
+                          </span>
+                        )}
+                        {canManage && pt.isAssignedPatrol && (
+                          <>
+                            <button
+                              type="button"
+                              aria-label={`Asignar integrante a ${pt.patrolName}`}
+                              onClick={() => {
+                                setAssignSearch('');
+                                setSelectedMemberId('');
+                                setAssignModal({
+                                  unitName: unit.unitName,
+                                  patrolName: pt.patrolName,
+                                  patrolCode: pt.patrolCode,
+                                });
+                              }}
+                              className="p-1 text-[#001558] hover:bg-white rounded cursor-pointer"
+                              title="Asignar / mover participante"
+                            >
+                              <UserPlus className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Editar patrulla ${pt.patrolName}`}
+                              onClick={() => {
+                                setPName(pt.patrolName);
+                                setPCode(pt.patrolCode || '');
+                                setPCapacity(String(pt.maxCapacity || 10));
+                                setPNotes(pt.notes || '');
+                                setPatrolModal({
+                                  mode: 'edit',
+                                  unitName: unit.unitName,
+                                  patrol: pt,
+                                });
+                              }}
+                              className="p-1 text-slate-500 hover:text-[#001558] rounded cursor-pointer"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              aria-label={`Eliminar patrulla ${pt.patrolName}`}
+                              onClick={() =>
+                                setConfirmAction({
+                                  title: 'Eliminar patrulla',
+                                  description: `¿Eliminar la patrulla "${pt.patrolName}"? Sus integrantes quedarán sin patrulla asignada.`,
+                                  onConfirm: async () => {
+                                    const res = await fetch('/api/units', {
+                                      method: 'POST',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({
+                                        action: 'deletePatrol',
+                                        eventId: activeEventId,
+                                        patrolId: pt.patrolId,
+                                        unitName: unit.unitName,
+                                        patrolName: pt.patrolName,
+                                      }),
+                                    });
+                                    if (!res.ok)
+                                      throw new Error('No se pudo eliminar la patrulla');
+                                    toast.success('Patrulla eliminada');
+                                    await reload();
+                                  },
+                                })
+                              }
+                              className="p-1 text-slate-400 hover:text-rose-600 rounded cursor-pointer"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {pt.adults.length > 0 && canManage && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold text-slate-600 shrink-0">
+                          Adulto Resp.:
+                        </span>
+                        <select
+                          disabled={
+                            savingKey === `patrol:${unit.unitName}:${pt.patrolName}`
+                          }
+                          value={pt.patrolLeaderAdult?.id || ''}
+                          onChange={(e) =>
+                            void handleSetPatrolLeader(
+                              unit.unitName,
+                              pt.patrolName,
+                              e.target.value
+                            )
+                          }
+                          className="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs bg-white font-semibold"
+                        >
+                          <option value="">-- Seleccionar adulto responsable --</option>
+                          {pt.adults.map((a) => (
+                            <option key={a.id} value={a.id}>
+                              {a.fullName} ({a.contingentRole})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
+
+                    <div className="space-y-1 text-[11px]">
+                      {pt.members.map((m) => (
+                        <div
+                          key={m.id}
+                          className="flex items-center justify-between gap-2 py-0.5 border-b border-slate-200/60 last:border-0"
+                        >
+                          <span className="text-slate-800 truncate">
+                            {m.fullName}
+                            <span className="text-slate-400 ml-1">({m.contingentRole})</span>
+                          </span>
+                          <div className="flex items-center gap-1 shrink-0">
+                            {m.isUnitLeader && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#001558] text-white text-[9px] font-black">
+                                RESP. UNIDAD
+                              </span>
+                            )}
+                            {m.isPatrolLeaderAdult && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black">
+                                ADULTO RESP.
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         ))}
       </div>
+
+      {/* Modal: Create/Edit Unit */}
+      {unitModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+        >
+          <form
+            onSubmit={handleSaveUnit}
+            className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-[#001558]">
+                {unitModal.mode === 'edit' ? 'Editar Unidad' : 'Nueva Unidad'}
+              </h3>
+              <button
+                type="button"
+                aria-label="Cerrar modal"
+                onClick={() => setUnitModal(null)}
+                className="p-1 text-slate-400 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              value={uName}
+              onChange={(e) => setUName(e.target.value)}
+              placeholder="Nombre de la unidad *"
+              required
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={uCode}
+                onChange={(e) => setUCode(e.target.value)}
+                placeholder="Código (ej. U-01)"
+                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+              <input
+                value={uTerritorium}
+                onChange={(e) => setUTerritorium(e.target.value)}
+                placeholder="Territorio (ej. SUR)"
+                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <textarea
+              value={uNotes}
+              onChange={(e) => setUNotes(e.target.value)}
+              placeholder="Observaciones"
+              rows={2}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setUnitModal(null)}
+                className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={savingUnit}
+                className="px-4 py-2 rounded-xl bg-[#001558] text-white text-xs font-bold cursor-pointer"
+              >
+                {savingUnit ? 'Guardando...' : 'Guardar Unidad'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal: Create/Edit Patrol */}
+      {patrolModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+        >
+          <form
+            onSubmit={handleSavePatrol}
+            className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-[#001558]">
+                {patrolModal.mode === 'edit' ? 'Editar Patrulla' : 'Nueva Patrulla'} —{' '}
+                {patrolModal.unitName}
+              </h3>
+              <button
+                type="button"
+                aria-label="Cerrar modal"
+                onClick={() => setPatrolModal(null)}
+                className="p-1 text-slate-400 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              value={pName}
+              onChange={(e) => setPName(e.target.value)}
+              placeholder="Nombre de la patrulla *"
+              required
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            />
+            <div className="grid grid-cols-2 gap-2">
+              <input
+                value={pCode}
+                onChange={(e) => setPCode(e.target.value)}
+                placeholder="Código (ej. P-01A)"
+                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+              <input
+                type="number"
+                min={1}
+                value={pCapacity}
+                onChange={(e) => setPCapacity(e.target.value)}
+                placeholder="Capacidad"
+                className="px-3 py-2 rounded-xl border border-slate-300 text-sm"
+              />
+            </div>
+            <textarea
+              value={pNotes}
+              onChange={(e) => setPNotes(e.target.value)}
+              placeholder="Observaciones"
+              rows={2}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            />
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setPatrolModal(null)}
+                className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={savingPatrol}
+                className="px-4 py-2 rounded-xl bg-[#001558] text-white text-xs font-bold cursor-pointer"
+              >
+                {savingPatrol ? 'Guardando...' : 'Guardar Patrulla'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal: Assign / Move Member */}
+      {assignModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+        >
+          <form
+            onSubmit={handleAssignMember}
+            className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-[#001558]">
+                Asignar a {assignModal.patrolName}
+              </h3>
+              <button
+                type="button"
+                aria-label="Cerrar modal"
+                onClick={() => setAssignModal(null)}
+                className="p-1 text-slate-400 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <input
+              value={assignSearch}
+              onChange={(e) => setAssignSearch(e.target.value)}
+              placeholder="Buscar participante por nombre o RUT..."
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+            />
+            <select
+              required
+              value={selectedMemberId}
+              onChange={(e) => setSelectedMemberId(e.target.value)}
+              className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+            >
+              <option value="">-- Seleccionar participante --</option>
+              {assignableCandidates.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.fullName} ({c.rut})
+                  {c.unitName ? ` — Actual: ${c.unitName}` : ''}
+                </option>
+              ))}
+            </select>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setAssignModal(null)}
+                className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={savingAssign}
+                className="px-4 py-2 rounded-xl bg-[#001558] text-white text-xs font-bold cursor-pointer"
+              >
+                {savingAssign ? 'Asignando...' : 'Asignar'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <ConfirmDialog
+        isOpen={Boolean(confirmAction)}
+        title={confirmAction?.title || ''}
+        description={confirmAction?.description || ''}
+        onConfirm={async () => {
+          if (confirmAction) {
+            await confirmAction.onConfirm();
+            setConfirmAction(null);
+          }
+        }}
+        onCancel={() => setConfirmAction(null)}
+      />
     </div>
   );
 }

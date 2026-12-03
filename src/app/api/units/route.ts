@@ -55,63 +55,117 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: 'Sin permisos' }, { status: 403 });
     }
 
-    const participants = await prisma.participant.findMany({
-      where: { eventId, status: { not: 'RETIRADO' } },
-      orderBy: [{ unitName: 'asc' }, { patrolName: 'asc' }, { lastName: 'asc' }],
-      select: {
-        id: true,
-        rut: true,
-        firstName: true,
-        lastName: true,
-        secondLastName: true,
-        email: true,
-        phone: true,
-        birthDate: true,
-        contingentRole: true,
-        unit: true,
-        unitName: true,
-        patrol: true,
-        patrolName: true,
-        patrolCode: true,
-        isPatrolLeaderAdult: true,
-        isUnitLeader: true,
-      },
-    });
+    const [eventUnits, participants] = await Promise.all([
+      prisma.eventUnit.findMany({
+        where: { eventId },
+        orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+        include: {
+          patrols: {
+            orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+          },
+        },
+      }),
+      prisma.participant.findMany({
+        where: { eventId, status: { not: 'RETIRADO' } },
+        orderBy: [{ unitName: 'asc' }, { patrolName: 'asc' }, { lastName: 'asc' }],
+        select: {
+          id: true,
+          rut: true,
+          firstName: true,
+          lastName: true,
+          secondLastName: true,
+          email: true,
+          phone: true,
+          birthDate: true,
+          contingentRole: true,
+          territorium: true,
+          unit: true,
+          unitName: true,
+          patrol: true,
+          patrolName: true,
+          patrolCode: true,
+          isPatrolLeaderAdult: true,
+          isUnitLeader: true,
+        },
+      }),
+    ]);
+
+    interface MemberItem {
+      id: string;
+      rut: string;
+      fullName: string;
+      contingentRole: string;
+      isAdult: boolean;
+      isPatrolLeaderAdult: boolean;
+      isUnitLeader: boolean;
+      email: string | null;
+      phone: string | null;
+    }
 
     interface PatrolBucket {
+      patrolId: string | null;
       patrolName: string;
       patrolCode: string | null;
-      members: Array<{
-        id: string;
-        rut: string;
-        fullName: string;
-        contingentRole: string;
-        isAdult: boolean;
-        isPatrolLeaderAdult: boolean;
-        isUnitLeader: boolean;
-        email: string | null;
-        phone: string | null;
-      }>;
+      maxCapacity: number;
+      notes: string | null;
+      members: MemberItem[];
     }
 
     interface UnitBucket {
+      unitId: string | null;
       unitName: string;
-      members: PatrolBucket['members'];
+      code: string | null;
+      territorium: string | null;
+      notes: string | null;
+      members: MemberItem[];
       patrols: Map<string, PatrolBucket>;
     }
 
     const unitMap = new Map<string, UnitBucket>();
 
+    // 1. Seed from EventUnit & EventPatrol catalog first (so empty units/patrols appear too)
+    for (const eu of eventUnits) {
+      const patrolMap = new Map<string, PatrolBucket>();
+      for (const ep of eu.patrols) {
+        patrolMap.set(ep.name, {
+          patrolId: ep.id,
+          patrolName: ep.name,
+          patrolCode: ep.code,
+          maxCapacity: ep.maxCapacity,
+          notes: ep.notes,
+          members: [],
+        });
+      }
+      unitMap.set(eu.name, {
+        unitId: eu.id,
+        unitName: eu.name,
+        code: eu.code,
+        territorium: eu.territorium,
+        notes: eu.notes,
+        members: [],
+        patrols: patrolMap,
+      });
+    }
+
+    // 2. Merge active participants
     for (const p of participants) {
       const uName = p.unitName?.trim() || p.unit?.trim() || 'Sin Unidad Asignada';
       const pName = p.patrolName?.trim() || p.patrol?.trim() || 'Sin Patrulla';
 
       if (!unitMap.has(uName)) {
-        unitMap.set(uName, { unitName: uName, members: [], patrols: new Map() });
+        unitMap.set(uName, {
+          unitId: null,
+          unitName: uName,
+          code: null,
+          territorium: p.territorium || null,
+          notes: null,
+          members: [],
+          patrols: new Map(),
+        });
       }
       const uBucket = unitMap.get(uName)!;
 
-      const memberObj = {
+      const memberObj: MemberItem = {
         id: p.id,
         rut: p.rut,
         fullName: `${p.firstName} ${p.lastName} ${p.secondLastName || ''}`.trim(),
@@ -126,12 +180,17 @@ export async function GET(req: NextRequest) {
 
       if (!uBucket.patrols.has(pName)) {
         uBucket.patrols.set(pName, {
+          patrolId: null,
           patrolName: pName,
           patrolCode: p.patrolCode || null,
+          maxCapacity: 10,
+          notes: null,
           members: [],
         });
       }
-      uBucket.patrols.get(pName)!.members.push(memberObj);
+      const ptBucket = uBucket.patrols.get(pName)!;
+      if (!ptBucket.patrolCode && p.patrolCode) ptBucket.patrolCode = p.patrolCode;
+      ptBucket.members.push(memberObj);
     }
 
     let unitsWithoutLeader = 0;
@@ -156,8 +215,12 @@ export async function GET(req: NextRequest) {
         if (needsPatrolLeaderSelection) patrolsMultiAdultPending++;
 
         return {
+          patrolId: pt.patrolId,
           patrolName: pt.patrolName,
           patrolCode: pt.patrolCode,
+          maxCapacity: pt.maxCapacity,
+          notes: pt.notes,
+          isAssignedPatrol,
           memberCount: pt.members.length,
           adultCount: adults.length,
           hasMultipleAdults,
@@ -169,7 +232,11 @@ export async function GET(req: NextRequest) {
       });
 
       return {
+        unitId: u.unitId,
         unitName: u.unitName,
+        code: u.code,
+        territorium: u.territorium,
+        notes: u.notes,
         isAssignedUnit,
         memberCount: u.members.length,
         adultCount: unitAdults.length,
@@ -192,6 +259,13 @@ export async function GET(req: NextRequest) {
         patrolsMultiAdultPending,
       },
       units,
+      allMembers: participants.map((p) => ({
+        id: p.id,
+        rut: p.rut,
+        fullName: `${p.firstName} ${p.lastName} ${p.secondLastName || ''}`.trim(),
+        unitName: p.unitName || p.unit || null,
+        patrolName: p.patrolName || p.patrol || null,
+      })),
     });
   } catch (error: unknown) {
     return apiErrorResponse(error, 'Error al cargar unidades y patrullas');
@@ -205,15 +279,11 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const body = (await req.json()) as {
-      eventId?: string;
-      action?: 'setUnitLeader' | 'setPatrolLeaderAdult';
-      unitName?: string;
-      patrolName?: string;
-      participantId?: string | null;
-    };
-
-    const { eventId, forbidden } = await resolveAuthorizedEventId(user, body.eventId);
+    const body = (await req.json()) as Record<string, unknown>;
+    const { eventId, forbidden } = await resolveAuthorizedEventId(
+      user,
+      typeof body.eventId === 'string' ? body.eventId : null
+    );
     if (forbidden || !eventId) {
       return NextResponse.json({ error: 'Sin acceso al evento' }, { status: 403 });
     }
@@ -221,16 +291,21 @@ export async function POST(req: NextRequest) {
     const perms = getEventPermissions(user, eventId);
     if (!perms.canEditParticipants && !perms.isEventAdmin) {
       return NextResponse.json(
-        { error: 'No tienes permisos para asignar responsables' },
+        { error: 'No tienes permisos para gestionar unidades y patrullas' },
         { status: 403 }
       );
     }
 
-    if (body.action === 'setUnitLeader') {
-      const unitName = body.unitName?.trim();
+    const action = typeof body.action === 'string' ? body.action : '';
+
+    // 1. Set Unit Leader
+    if (action === 'setUnitLeader') {
+      const unitName = typeof body.unitName === 'string' ? body.unitName.trim() : '';
       if (!unitName) {
         return NextResponse.json({ error: 'unitName requerido' }, { status: 400 });
       }
+      const participantId =
+        typeof body.participantId === 'string' ? body.participantId.trim() : null;
 
       await prisma.$transaction(async (tx) => {
         await tx.participant.updateMany({
@@ -241,9 +316,9 @@ export async function POST(req: NextRequest) {
           },
           data: { isUnitLeader: false },
         });
-        if (body.participantId) {
+        if (participantId) {
           await tx.participant.updateMany({
-            where: { id: body.participantId, eventId },
+            where: { id: participantId, eventId },
             data: { isUnitLeader: true },
           });
         }
@@ -252,25 +327,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    if (body.action === 'setPatrolLeaderAdult') {
-      const patrolName = body.patrolName?.trim();
+    // 2. Set Patrol Leader Adult
+    if (action === 'setPatrolLeaderAdult') {
+      const patrolName =
+        typeof body.patrolName === 'string' ? body.patrolName.trim() : '';
+      const unitName = typeof body.unitName === 'string' ? body.unitName.trim() : '';
       if (!patrolName) {
         return NextResponse.json({ error: 'patrolName requerido' }, { status: 400 });
       }
+      const participantId =
+        typeof body.participantId === 'string' ? body.participantId.trim() : null;
 
       await prisma.$transaction(async (tx) => {
         await tx.participant.updateMany({
           where: {
             eventId,
             OR: [{ patrolName }, { patrol: patrolName }],
-            ...(body.unitName?.trim() ? { unitName: body.unitName.trim() } : {}),
+            ...(unitName ? { unitName } : {}),
             isPatrolLeaderAdult: true,
           },
           data: { isPatrolLeaderAdult: false },
         });
-        if (body.participantId) {
+        if (participantId) {
           await tx.participant.updateMany({
-            where: { id: body.participantId, eventId },
+            where: { id: participantId, eventId },
             data: { isPatrolLeaderAdult: true },
           });
         }
@@ -279,8 +359,250 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
+    // 3. Create Unit
+    if (action === 'createUnit') {
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!name) {
+        return NextResponse.json(
+          { error: 'El nombre de la unidad es obligatorio' },
+          { status: 400 }
+        );
+      }
+      const unit = await prisma.eventUnit.create({
+        data: {
+          eventId,
+          code: typeof body.code === 'string' ? body.code.trim() || null : null,
+          name,
+          territorium:
+            typeof body.territorium === 'string'
+              ? body.territorium.trim() || null
+              : null,
+          notes: typeof body.notes === 'string' ? body.notes.trim() || null : null,
+        },
+      });
+      return NextResponse.json({ unit }, { status: 201 });
+    }
+
+    // 4. Update Unit (and rename participants' unitName if changed)
+    if (action === 'updateUnit') {
+      const unitId = typeof body.unitId === 'string' ? body.unitId.trim() : '';
+      const oldName = typeof body.oldName === 'string' ? body.oldName.trim() : '';
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!name) {
+        return NextResponse.json(
+          { error: 'El nombre de la unidad es obligatorio' },
+          { status: 400 }
+        );
+      }
+      const code = typeof body.code === 'string' ? body.code.trim() || null : null;
+      const territorium =
+        typeof body.territorium === 'string' ? body.territorium.trim() || null : null;
+      const notes = typeof body.notes === 'string' ? body.notes.trim() || null : null;
+
+      await prisma.$transaction(async (tx) => {
+        if (unitId) {
+          await tx.eventUnit.updateMany({
+            where: { id: unitId, eventId },
+            data: { code, name, territorium, notes },
+          });
+        } else {
+          await tx.eventUnit.upsert({
+            where: { eventId_name: { eventId, name } },
+            update: { code, territorium, notes },
+            create: { eventId, code, name, territorium, notes },
+          });
+        }
+        const sourceName = oldName || name;
+        await tx.participant.updateMany({
+          where: {
+            eventId,
+            OR: [{ unitName: sourceName }, { unit: sourceName }],
+          },
+          data: {
+            unitName: name,
+            ...(territorium !== null ? { territorium } : {}),
+          },
+        });
+      });
+
+      return NextResponse.json({ ok: true });
+    }
+
+    // 5. Delete Unit
+    if (action === 'deleteUnit') {
+      const unitId = typeof body.unitId === 'string' ? body.unitId.trim() : '';
+      const unitName = typeof body.unitName === 'string' ? body.unitName.trim() : '';
+
+      await prisma.$transaction(async (tx) => {
+        if (unitId) {
+          await tx.eventUnit.deleteMany({ where: { id: unitId, eventId } });
+        }
+        if (unitName && unitName !== 'Sin Unidad Asignada') {
+          await tx.participant.updateMany({
+            where: { eventId, OR: [{ unitName }, { unit: unitName }] },
+            data: {
+              unitName: null,
+              unit: null,
+              patrolName: null,
+              patrol: null,
+              patrolCode: null,
+              isUnitLeader: false,
+              isPatrolLeaderAdult: false,
+            },
+          });
+        }
+      });
+
+      return NextResponse.json({ ok: true });
+    }
+
+    // 6. Create Patrol
+    if (action === 'createPatrol') {
+      const unitName = typeof body.unitName === 'string' ? body.unitName.trim() : '';
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!unitName || !name) {
+        return NextResponse.json(
+          { error: 'Unidad y nombre de patrulla son obligatorios' },
+          { status: 400 }
+        );
+      }
+
+      const unitRecord = await prisma.eventUnit.upsert({
+        where: { eventId_name: { eventId, name: unitName } },
+        update: {},
+        create: { eventId, name: unitName },
+      });
+
+      const patrol = await prisma.eventPatrol.create({
+        data: {
+          unitId: unitRecord.id,
+          code: typeof body.code === 'string' ? body.code.trim() || null : null,
+          name,
+          maxCapacity: Math.max(1, Number(body.maxCapacity) || 10),
+          notes: typeof body.notes === 'string' ? body.notes.trim() || null : null,
+        },
+      });
+      return NextResponse.json({ patrol }, { status: 201 });
+    }
+
+    // 7. Update Patrol
+    if (action === 'updatePatrol') {
+      const patrolId = typeof body.patrolId === 'string' ? body.patrolId.trim() : '';
+      const unitName = typeof body.unitName === 'string' ? body.unitName.trim() : '';
+      const oldName = typeof body.oldName === 'string' ? body.oldName.trim() : '';
+      const name = typeof body.name === 'string' ? body.name.trim() : '';
+      if (!unitName || !name) {
+        return NextResponse.json(
+          { error: 'Unidad y nombre de patrulla son obligatorios' },
+          { status: 400 }
+        );
+      }
+      const code = typeof body.code === 'string' ? body.code.trim() || null : null;
+      const maxCapacity = Math.max(1, Number(body.maxCapacity) || 10);
+      const notes = typeof body.notes === 'string' ? body.notes.trim() || null : null;
+
+      const unitRecord = await prisma.eventUnit.upsert({
+        where: { eventId_name: { eventId, name: unitName } },
+        update: {},
+        create: { eventId, name: unitName },
+      });
+
+      await prisma.$transaction(async (tx) => {
+        if (patrolId) {
+          await tx.eventPatrol.updateMany({
+            where: { id: patrolId, unit: { eventId } },
+            data: { code, name, maxCapacity, notes },
+          });
+        } else {
+          await tx.eventPatrol.upsert({
+            where: { unitId_name: { unitId: unitRecord.id, name } },
+            update: { code, maxCapacity, notes },
+            create: { unitId: unitRecord.id, code, name, maxCapacity, notes },
+          });
+        }
+        const sourceName = oldName || name;
+        await tx.participant.updateMany({
+          where: {
+            eventId,
+            unitName,
+            OR: [{ patrolName: sourceName }, { patrol: sourceName }],
+          },
+          data: {
+            patrolName: name,
+            ...(code !== null ? { patrolCode: code } : {}),
+          },
+        });
+      });
+
+      return NextResponse.json({ ok: true });
+    }
+
+    // 8. Delete Patrol
+    if (action === 'deletePatrol') {
+      const patrolId = typeof body.patrolId === 'string' ? body.patrolId.trim() : '';
+      const unitName = typeof body.unitName === 'string' ? body.unitName.trim() : '';
+      const patrolName =
+        typeof body.patrolName === 'string' ? body.patrolName.trim() : '';
+
+      await prisma.$transaction(async (tx) => {
+        if (patrolId) {
+          await tx.eventPatrol.deleteMany({
+            where: { id: patrolId, unit: { eventId } },
+          });
+        }
+        if (patrolName && patrolName !== 'Sin Patrulla') {
+          await tx.participant.updateMany({
+            where: {
+              eventId,
+              ...(unitName && unitName !== 'Sin Unidad Asignada' ? { unitName } : {}),
+              OR: [{ patrolName }, { patrol: patrolName }],
+            },
+            data: {
+              patrolName: null,
+              patrol: null,
+              patrolCode: null,
+              isPatrolLeaderAdult: false,
+            },
+          });
+        }
+      });
+
+      return NextResponse.json({ ok: true });
+    }
+
+    // 9. Assign / Move Member to Unit & Patrol
+    if (action === 'assignMember') {
+      const participantId =
+        typeof body.participantId === 'string' ? body.participantId.trim() : '';
+      const unitName = typeof body.unitName === 'string' ? body.unitName.trim() : '';
+      const patrolName =
+        typeof body.patrolName === 'string' ? body.patrolName.trim() : '';
+      const patrolCode =
+        typeof body.patrolCode === 'string' ? body.patrolCode.trim() || null : null;
+      if (!participantId || !unitName) {
+        return NextResponse.json(
+          { error: 'Participante y unidad son obligatorios' },
+          { status: 400 }
+        );
+      }
+
+      await prisma.participant.updateMany({
+        where: { id: participantId, eventId },
+        data: {
+          unitName: unitName === 'Sin Unidad Asignada' ? null : unitName,
+          patrolName:
+            !patrolName || patrolName === 'Sin Patrulla' ? null : patrolName,
+          patrolCode,
+          isUnitLeader: false,
+          isPatrolLeaderAdult: false,
+        },
+      });
+
+      return NextResponse.json({ ok: true });
+    }
+
     return NextResponse.json({ error: 'Acción no soportada' }, { status: 400 });
   } catch (error: unknown) {
-    return apiErrorResponse(error, 'Error al actualizar responsable');
+    return apiErrorResponse(error, 'Error al gestionar unidades y patrullas');
   }
 }
