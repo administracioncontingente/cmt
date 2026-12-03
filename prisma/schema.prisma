@@ -64,6 +64,7 @@ model Event {
   cashAdvances        CashAdvance[]
   insurancePolicies   EventInsurancePolicy[]
   participantInsurances ParticipantInsurance[]
+  participantLogistics  ParticipantLogistics[]
 }
 
 model EventMembership {
@@ -250,6 +251,7 @@ model Participant {
   kitSizes             ParticipantKitSize[]
   bulkEmailDeliveries  BulkEmailDelivery[]
   insurance            ParticipantInsurance?
+  logistics            ParticipantLogistics?
 
   notes                String?
   createdAt            DateTime      @default(now())
@@ -865,4 +867,43 @@ model ParticipantInsurance {
 
   @@index([eventId, status])
   @@index([policyId])
+}
+
+// -------------------------------------------------------------
+// LOGÍSTICA: LLEGADAS Y SALIDAS DEL JAMBOREE
+// -------------------------------------------------------------
+
+model ParticipantLogistics {
+  id                     String      @id @default(cuid())
+  eventId                String
+  event                  Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participantId          String      @unique
+  participant            Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+
+  // Llegada
+  arrivalStatus          String      @default("PENDIENTE") // PENDIENTE | CONFIRMADO | EN_TRANSITO | LLEGO | NO_APLICA
+  arrivalTransportMode   String?     // AVION | BUS | TREN | AUTO | BARCO | TRANSFER_OFICIAL | OTRO
+  arrivalLocation        String?     // Ej: Aeropuerto Gdańsk (GDN), Campo Jamboree, Estación
+  arrivalDateTime        DateTime?
+  arrivalCarrier         String?     // Aerolínea / Empresa
+  arrivalReference       String?     // N° de vuelo / bus / reserva
+
+  // Salida
+  departureStatus        String      @default("PENDIENTE") // PENDIENTE | CONFIRMADO | EN_TRANSITO | SALIO | NO_APLICA
+  departureTransportMode String?     // AVION | BUS | TREN | AUTO | BARCO | TRANSFER_OFICIAL | OTRO
+  departureLocation      String?
+  departureDateTime      DateTime?
+  departureCarrier       String?
+  departureReference     String?
+
+  needsTransfer          Boolean     @default(false)
+  transferGroup          String?
+  notes                  String?
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  @@index([eventId, arrivalStatus])
+  @@index([eventId, departureStatus])
+  @@index([eventId, arrivalDateTime])
+  @@index([eventId, departureDateTime])
 }
