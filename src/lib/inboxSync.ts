@@ -100,12 +100,38 @@ export async function ingestEmailMessage(
   data: SyncedMessageData
 ) {
   // Intentar match inteligente solo con remitente y asunto (sin almacenar cuerpo)
-  const { participantId, method } = await matchParticipantForMessage(
+  const directMatch = await matchParticipantForMessage(
     eventId,
     data.senderEmail,
     data.subject,
     ''
   );
+
+  // Heredar participante o ticket si el hilo (googleThreadId) ya está asociado
+  let threadParticipantId: string | null = null;
+  let threadTicketId: string | null = null;
+  if (data.googleThreadId) {
+    const existingInThread = await prisma.emailMessage.findMany({
+      where: {
+        eventId,
+        googleThreadId: data.googleThreadId,
+        OR: [{ participantId: { not: null } }, { ticketId: { not: null } }],
+      },
+      select: { participantId: true, ticketId: true },
+      take: 10,
+    });
+    for (const row of existingInThread) {
+      if (!threadParticipantId && row.participantId) threadParticipantId = row.participantId;
+      if (!threadTicketId && row.ticketId) threadTicketId = row.ticketId;
+    }
+  }
+
+  const participantId = directMatch.participantId || threadParticipantId;
+  const method = directMatch.participantId
+    ? directMatch.method
+    : threadParticipantId
+      ? 'THREAD_INHERIT'
+      : null;
 
   const message = await prisma.emailMessage.upsert({
     where: {
@@ -127,6 +153,7 @@ export async function ingestEmailMessage(
       hasAttachments: Boolean(data.hasAttachments),
       labels: data.labels ? JSON.stringify(data.labels) : null,
       ...(participantId ? { participantId, matchMethod: method } : {}),
+      ...(threadTicketId ? { ticketId: threadTicketId } : {}),
     },
     create: {
       eventId,
@@ -145,6 +172,7 @@ export async function ingestEmailMessage(
       labels: data.labels ? JSON.stringify(data.labels) : null,
       participantId,
       matchMethod: method,
+      ticketId: threadTicketId,
     },
     include: {
       participant: {
@@ -159,6 +187,21 @@ export async function ingestEmailMessage(
       },
     },
   });
+
+  // Si este mensaje resolvió participante para un hilo previo sin participante, propagarlo al hilo
+  if (participantId && !threadParticipantId && data.googleThreadId) {
+    await prisma.emailMessage.updateMany({
+      where: {
+        eventId,
+        googleThreadId: data.googleThreadId,
+        participantId: null,
+      },
+      data: {
+        participantId,
+        matchMethod: 'THREAD_INHERIT',
+      },
+    });
+  }
 
   return message;
 }

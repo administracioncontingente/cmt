@@ -104,7 +104,7 @@ export async function PUT(
   try {
     const existingMessage = await prisma.emailMessage.findUnique({
       where: { id },
-      select: { id: true, eventId: true },
+      select: { id: true, eventId: true, googleThreadId: true },
     });
 
     if (!existingMessage) {
@@ -163,6 +163,20 @@ export async function PUT(
       },
     });
 
+    if (existingMessage.googleThreadId) {
+      await prisma.emailMessage.updateMany({
+        where: {
+          eventId: existingMessage.eventId,
+          googleThreadId: existingMessage.googleThreadId,
+          id: { not: id },
+        },
+        data: {
+          participantId,
+          matchMethod: participantId ? 'THREAD_INHERIT' : null,
+        },
+      });
+    }
+
     return NextResponse.json({
       message: participantId
         ? 'Mensaje asociado al participante exitosamente'
@@ -188,7 +202,7 @@ export async function DELETE(
   try {
     const existingMessage = await prisma.emailMessage.findUnique({
       where: { id },
-      select: { id: true, eventId: true },
+      select: { id: true, eventId: true, googleThreadId: true },
     });
 
     if (!existingMessage) {
