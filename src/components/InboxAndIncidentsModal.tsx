@@ -860,6 +860,34 @@ export function CrmWorkspace({
     }
   };
 
+  // Actualizar categoría de incidencia
+  const handleUpdateIncidentCategory = async (category: string) => {
+    if (!selectedIncident?.id || !canManageCrm) return;
+    try {
+      const res = await fetch(`/api/incidents/${selectedIncident.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { incident: IncidentDTO };
+        setSelectedIncident((prev) =>
+          prev
+            ? {
+                ...prev,
+                ...data.incident,
+                comments: data.incident.comments ?? prev.comments,
+                messages: data.incident.messages ?? prev.messages,
+              }
+            : data.incident
+        );
+        await loadIncidents();
+      }
+    } catch (err: unknown) {
+      console.error(err);
+    }
+  };
+
   // Asignar / reasignar incidencia a usuario
   const handleUpdateIncidentAssignee = async (assignedToId: string) => {
     if (!selectedIncident?.id || !canManageCrm) return;
@@ -1621,28 +1649,49 @@ export function CrmWorkspace({
 
                         {/* Status Switcher */}
                         {canManageCrm && (
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {selectedIncident.status !== 'RESUELTA' && (
-                              <button
-                                onClick={() =>
-                                  void handleUpdateIncidentStatus(
-                                    'RESUELTA',
-                                    'Resuelto satisfactoriamente por el equipo.'
-                                  )
-                                }
-                                className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer"
-                              >
-                                Marcar Resuelta
-                              </button>
-                            )}
-                            {selectedIncident.status === 'ABIERTA' && (
-                              <button
-                                onClick={() => void handleUpdateIncidentStatus('EN_PROCESO')}
-                                className="px-2.5 py-1 rounded-lg bg-[#001558] hover:bg-[#0b2370] text-white font-bold text-xs transition cursor-pointer"
-                              >
-                                Tomar Caso
-                              </button>
-                            )}
+                          <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                            <select
+                              aria-label="Cambiar estado del ticket"
+                              value={selectedIncident.status}
+                              onChange={(e) =>
+                                void handleUpdateIncidentStatus(e.target.value)
+                              }
+                              className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-[#001558] focus:border-[#001558] focus:outline-none cursor-pointer"
+                            >
+                              <option value="ABIERTA">Abierta</option>
+                              <option value="EN_PROCESO">En Proceso</option>
+                              <option value="ESPERANDO_RESPUESTA">Esperando Respuesta</option>
+                              <option value="RESUELTA">Resuelta</option>
+                              <option value="CERRADA">Cerrada</option>
+                            </select>
+                            <select
+                              aria-label="Cambiar categoría del ticket"
+                              value={selectedIncident.category}
+                              onChange={(e) =>
+                                void handleUpdateIncidentCategory(e.target.value)
+                              }
+                              className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-bold text-[#001558] focus:border-[#001558] focus:outline-none cursor-pointer"
+                            >
+                              {PORTAL_TICKET_CATEGORIES.map((c) => (
+                                <option key={c.value} value={c.value}>
+                                  {c.label}
+                                </option>
+                              ))}
+                            </select>
+                            {selectedIncident.status !== 'RESUELTA' &&
+                              selectedIncident.status !== 'CERRADA' && (
+                                <button
+                                  onClick={() =>
+                                    void handleUpdateIncidentStatus(
+                                      'RESUELTA',
+                                      'Resuelto satisfactoriamente por el equipo.'
+                                    )
+                                  }
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition cursor-pointer"
+                                >
+                                  Marcar Resuelta
+                                </button>
+                              )}
                           </div>
                         )}
                       </div>
