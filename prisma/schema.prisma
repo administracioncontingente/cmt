@@ -219,6 +219,8 @@ model Participant {
   patrol               String?       // PATRULLA
   patrolName           String?       // PATROL-NAME
   patrolCode           String?       // COD PATRULLA
+  isPatrolLeaderAdult  Boolean       @default(false) // Adulto responsable de patrulla (cuando va más de uno)
+  isUnitLeader         Boolean       @default(false) // Responsable de la unidad
   uniformSize          String?       // TALLAS OK
   polandRegistered     String?       // REGISTRO POLAND (Sí / No)
 

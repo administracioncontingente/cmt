@@ -342,6 +342,8 @@ export interface ParticipantDTO {
   patrol?: string | null;
   patrolName?: string | null;
   patrolCode?: string | null;
+  isPatrolLeaderAdult?: boolean;
+  isUnitLeader?: boolean;
   uniformSize?: string | null;
   polandRegistered?: string | null;
   feeType?: string | null;

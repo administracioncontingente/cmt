@@ -68,6 +68,12 @@ export function ParticipantFormModal({
   const [patrolName, setPatrolName] = useState(
     initialData?.patrolName || initialData?.patrol || ''
   );
+  const [isUnitLeader, setIsUnitLeader] = useState(
+    Boolean(initialData?.isUnitLeader)
+  );
+  const [isPatrolLeaderAdult, setIsPatrolLeaderAdult] = useState(
+    Boolean(initialData?.isPatrolLeaderAdult)
+  );
   const [cupoCode, setCupoCode] = useState(initialData?.cupoCode || '');
   const [uniformSize, setUniformSize] = useState(initialData?.uniformSize || '');
 
@@ -168,6 +174,8 @@ export function ParticipantFormModal({
         scoutGroup,
         unitName,
         patrolName,
+        isUnitLeader,
+        isPatrolLeaderAdult,
         cupoCode,
         uniformSize,
         guardianName,
@@ -672,6 +680,22 @@ export function ParticipantFormModal({
                   className={INPUT_CLASS}
                 />
               </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 pt-1">
+                <input
+                  type="checkbox"
+                  checked={isUnitLeader}
+                  onChange={(e) => setIsUnitLeader(e.target.checked)}
+                />
+                Responsable de Unidad
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 pt-1">
+                <input
+                  type="checkbox"
+                  checked={isPatrolLeaderAdult}
+                  onChange={(e) => setIsPatrolLeaderAdult(e.target.checked)}
+                />
+                Adulto Responsable de Patrulla
+              </label>
             </div>
           </div>
 

@@ -652,9 +652,23 @@ export function ParticipantTable({
                         {p.unitName || p.unit || 'Por asignar'}
                       </span>
                       {p.patrolName && (
-                        <span className="text-[#001558]/80 text-[10px]">
+                        <span className="text-[#001558]/80 text-[10px] block">
                           Patrulla {p.patrolName}
                         </span>
+                      )}
+                      {(p.isUnitLeader || p.isPatrolLeaderAdult) && (
+                        <div className="flex flex-wrap gap-1 mt-0.5">
+                          {p.isUnitLeader && (
+                            <span className="px-1.5 py-0.2 rounded bg-[#001558] text-white text-[9px] font-black">
+                              Resp. Unidad
+                            </span>
+                          )}
+                          {p.isPatrolLeaderAdult && (
+                            <span className="px-1.5 py-0.2 rounded bg-emerald-600 text-white text-[9px] font-black">
+                              Adulto Resp. Patrulla
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -934,6 +948,20 @@ export function ParticipantTable({
                           {p.patrolName ? `Patrulla ${p.patrolName}` : ''}
                           {p.territorium ? ` • Territorio ${p.territorium}` : ''}
                         </div>
+                        {(p.isUnitLeader || p.isPatrolLeaderAdult) && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {p.isUnitLeader && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#001558] text-white text-[9px] font-black">
+                                Resp. Unidad
+                              </span>
+                            )}
+                            {p.isPatrolLeaderAdult && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-black">
+                                Adulto Resp. Patrulla
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </td>
 
                       {/* Progress / Paid */}

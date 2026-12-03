@@ -7,6 +7,7 @@ import Image from 'next/image';
 import {
   Bell,
   FileText,
+  Flag,
   FolderTree,
   Heart,
   HeartPulse,
@@ -33,6 +34,7 @@ interface NavbarProps {
 const NAV_ITEMS = [
   { href: '/', label: 'Panel', icon: LayoutDashboard },
   { href: '/nomina', label: 'Nómina', icon: Users },
+  { href: '/unidades', label: 'Unidades', icon: Flag },
   { href: '/finanzas', label: 'Tesorería', icon: Wallet },
   { href: '/presupuesto', label: 'Presupuesto', icon: FolderTree },
   { href: '/salud', label: 'Salud', icon: HeartPulse },

@@ -212,6 +212,14 @@ export async function PUT(
         unitName: optUpdate(body.unitName, existing.unitName),
         patrol: optUpdate(body.patrol, existing.patrol),
         patrolName: optUpdate(body.patrolName, existing.patrolName),
+        isPatrolLeaderAdult:
+          typeof body.isPatrolLeaderAdult === 'boolean'
+            ? body.isPatrolLeaderAdult
+            : existing.isPatrolLeaderAdult,
+        isUnitLeader:
+          typeof body.isUnitLeader === 'boolean'
+            ? body.isUnitLeader
+            : existing.isUnitLeader,
         uniformSize: optUpdate(body.uniformSize, existing.uniformSize),
         polandRegistered: optUpdate(body.polandRegistered, existing.polandRegistered),
         targetFeeUSD: body.targetFeeUSD !== undefined ? parseOptionalFloat(body.targetFeeUSD) : existing.targetFeeUSD,
