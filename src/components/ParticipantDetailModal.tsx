@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useId, useRef } from 'react';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { getTicketCategoryLabel } from '@/lib/supportTicketMeta';
 import {
   X,
   CreditCard,
@@ -420,6 +421,9 @@ export function ParticipantDetailModal({
     }
     if (status === 'EN_PROCESO') {
       return 'bg-[#EEF2FF] text-[#001558] border-[#001558]/20';
+    }
+    if (status === 'ESPERANDO_RESPUESTA') {
+      return 'bg-purple-50 text-purple-800 border-purple-200';
     }
     if (status === 'RESUELTA') {
       return 'bg-emerald-50 text-emerald-800 border-emerald-200';
@@ -1869,7 +1873,7 @@ export function ParticipantDetailModal({
                             {inc.ticketNumber}
                           </span>
                           <span className="text-[10px] px-2 py-0.5 rounded bg-[#EEF2FF] text-[#001558] font-bold border border-[#001558]/20">
-                            {inc.category}
+                            {getTicketCategoryLabel(inc.category)}
                           </span>
                         </div>
                         <span

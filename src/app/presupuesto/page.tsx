@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
+  AlertTriangle,
   ArrowDownCircle,
   ArrowUpCircle,
   Banknote,
@@ -196,6 +198,7 @@ function PresupuestoContent() {
 
   const [tab, setTab] = useState<BudgetTab>('tree');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [overview, setOverview] = useState<BudgetOverviewResponse | null>(null);
   const [selectedVersionId, setSelectedVersionId] = useState<string>('');
   const [expandedNodes, setExpandedNodes] = useState<Set<string>>(new Set());
@@ -272,57 +275,97 @@ function PresupuestoContent() {
     onConfirm: () => Promise<void>;
   } | null>(null);
 
+  const fetchBudgetData = useCallback(
+    async (eventId: string, versionId?: string) => {
+      const qs = new URLSearchParams({ eventId });
+      if (versionId) qs.set('versionId', versionId);
+      const [ovRes, txRes, advRes] = await Promise.all([
+        fetch(`/api/budget?${qs.toString()}`),
+        fetch(`/api/budget/transactions?eventId=${encodeURIComponent(eventId)}`),
+        fetch(`/api/budget/advances?eventId=${encodeURIComponent(eventId)}`),
+      ]);
+      if (!ovRes.ok) {
+        const errData = (await ovRes.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errData.error || 'No se pudo cargar el presupuesto');
+      }
+      const data = (await ovRes.json()) as BudgetOverviewResponse;
+      const td = txRes.ok
+        ? ((await txRes.json()) as { transactions?: BudgetTransactionDTO[] })
+        : { transactions: [] };
+      const ad = advRes.ok
+        ? ((await advRes.json()) as { advances?: CashAdvanceDTO[] })
+        : { advances: [] };
+      return { data, transactions: td.transactions || [], advances: ad.advances || [] };
+    },
+    []
+  );
+
   const loadBudget = useCallback(
     async (versionOverride?: string) => {
       if (!activeEventId) return;
       setLoading(true);
+      setLoadError(null);
       try {
         const vId = versionOverride ?? selectedVersionId;
-        const qs = new URLSearchParams({ eventId: activeEventId });
-        if (vId) qs.set('versionId', vId);
-        const [ovRes, txRes, advRes] = await Promise.all([
-          fetch(`/api/budget?${qs.toString()}`),
-          fetch(`/api/budget/transactions?eventId=${encodeURIComponent(activeEventId)}`),
-          fetch(`/api/budget/advances?eventId=${encodeURIComponent(activeEventId)}`),
-        ]);
-        if (ovRes.ok) {
-          const data = (await ovRes.json()) as BudgetOverviewResponse;
-          setOverview(data);
-          if (data.selectedVersion && !vId) {
-            setSelectedVersionId(data.selectedVersion.id);
+        const result = await fetchBudgetData(activeEventId, vId);
+        setOverview(result.data);
+        setTransactions(result.transactions);
+        setAdvances(result.advances);
+        if (result.data.selectedVersion && !vId) {
+          setSelectedVersionId(result.data.selectedVersion.id);
+        }
+        setExpandedNodes((prev) => {
+          if (prev.size > 0) return prev;
+          const next = new Set<string>();
+          for (const l1 of result.data.tree) {
+            next.add(l1.id);
+            for (const l2 of l1.children) next.add(l2.id);
           }
-          // Expand level 1 and 2 by default on first load
-          setExpandedNodes((prev) => {
-            if (prev.size > 0) return prev;
-            const next = new Set<string>();
-            for (const l1 of data.tree) {
-              next.add(l1.id);
-              for (const l2 of l1.children) next.add(l2.id);
-            }
-            return next;
-          });
-        }
-        if (txRes.ok) {
-          const td = (await txRes.json()) as { transactions?: BudgetTransactionDTO[] };
-          setTransactions(td.transactions || []);
-        }
-        if (advRes.ok) {
-          const ad = (await advRes.json()) as { advances?: CashAdvanceDTO[] };
-          setAdvances(ad.advances || []);
-        }
-      } catch (err) {
+          return next;
+        });
+      } catch (err: unknown) {
         console.error('Error loading budget:', err);
-        showToast('error', 'Error al cargar el presupuesto');
+        const msg = err instanceof Error ? err.message : 'Error al cargar el presupuesto';
+        setLoadError(msg);
+        showToast('error', msg);
       } finally {
         setLoading(false);
       }
     },
-    [activeEventId, selectedVersionId, showToast]
+    [activeEventId, selectedVersionId, fetchBudgetData, showToast]
   );
 
   useEffect(() => {
-    loadBudget();
-  }, [loadBudget]);
+    if (!activeEventId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const result = await fetchBudgetData(activeEventId);
+        if (cancelled) return;
+        setLoadError(null);
+        setOverview(result.data);
+        setTransactions(result.transactions);
+        setAdvances(result.advances);
+        setSelectedVersionId(result.data.selectedVersion?.id || '');
+        const next = new Set<string>();
+        for (const l1 of result.data.tree) {
+          next.add(l1.id);
+          for (const l2 of l1.children) next.add(l2.id);
+        }
+        setExpandedNodes(next);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        const msg = err instanceof Error ? err.message : 'Error al cargar el presupuesto';
+        setLoadError(msg);
+        showToast('error', msg);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeEventId, fetchBudgetData, showToast]);
 
   const baseCurrency =
     overview?.selectedVersion?.baseCurrency || overview?.event.currency || 'USD';
@@ -628,7 +671,22 @@ function PresupuestoContent() {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+    <div className="space-y-6">
+      {loadError && (
+        <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3 text-rose-800 text-xs sm:text-sm">
+          <div className="flex items-center gap-2 font-semibold">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadBudget()}
+            className="px-3 py-1.5 rounded-xl bg-rose-700 hover:bg-rose-800 text-white text-xs font-bold cursor-pointer"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
       {/* Header & Version Selector */}
       <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
         <div>
@@ -705,8 +763,18 @@ function PresupuestoContent() {
             </button>
           )}
 
+          <Link
+            href="/finanzas"
+            className="px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-[#EEF2FF] text-xs font-bold text-[#001558] flex items-center gap-1.5"
+          >
+            <Wallet className="w-3.5 h-3.5" />
+            Tesorería
+          </Link>
+
           <button
-            onClick={() => loadBudget()}
+            type="button"
+            onClick={() => void loadBudget()}
+            aria-label="Actualizar presupuesto"
             className="p-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 cursor-pointer"
             title="Actualizar"
           >
@@ -1494,7 +1562,7 @@ function PresupuestoContent() {
                   )}
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                   <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
                     <span className="text-slate-500 block">Solicitado/Entregado</span>
                     <strong className="text-[#001558] text-sm">

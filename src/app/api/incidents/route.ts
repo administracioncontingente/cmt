@@ -37,7 +37,14 @@ export async function GET(req: NextRequest) {
     if (!activeEventId) {
       return NextResponse.json({
         incidents: [],
-        metrics: { total: 0, ABIERTA: 0, EN_PROCESO: 0, RESUELTA: 0, CERRADA: 0 },
+        metrics: {
+          total: 0,
+          ABIERTA: 0,
+          EN_PROCESO: 0,
+          ESPERANDO_RESPUESTA: 0,
+          RESUELTA: 0,
+          CERRADA: 0,
+        },
       });
     }
 
@@ -137,24 +144,11 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const [
-      abiertaCount,
-      enProcesoCount,
-      resueltaCount,
-      cerradaCount,
-      assignableUsers,
-    ] = await Promise.all([
-      prisma.incident.count({
-        where: { eventId: activeEventId, status: 'ABIERTA' },
-      }),
-      prisma.incident.count({
-        where: { eventId: activeEventId, status: 'EN_PROCESO' },
-      }),
-      prisma.incident.count({
-        where: { eventId: activeEventId, status: 'RESUELTA' },
-      }),
-      prisma.incident.count({
-        where: { eventId: activeEventId, status: 'CERRADA' },
+    const [statusCountsRaw, assignableUsers] = await Promise.all([
+      prisma.incident.groupBy({
+        by: ['status'],
+        where: { eventId: activeEventId },
+        _count: true,
       }),
       prisma.user.findMany({
         where: {
@@ -168,15 +162,27 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
+    const statusCountMap: Record<string, number> = {
+      ABIERTA: 0,
+      EN_PROCESO: 0,
+      ESPERANDO_RESPUESTA: 0,
+      RESUELTA: 0,
+      CERRADA: 0,
+    };
+    for (const row of statusCountsRaw) {
+      statusCountMap[row.status] = row._count;
+    }
+
     return NextResponse.json({
       incidents,
       assignableUsers,
       metrics: {
         total: incidents.length,
-        ABIERTA: abiertaCount,
-        EN_PROCESO: enProcesoCount,
-        RESUELTA: resueltaCount,
-        CERRADA: cerradaCount,
+        ABIERTA: statusCountMap.ABIERTA,
+        EN_PROCESO: statusCountMap.EN_PROCESO,
+        ESPERANDO_RESPUESTA: statusCountMap.ESPERANDO_RESPUESTA,
+        RESUELTA: statusCountMap.RESUELTA,
+        CERRADA: statusCountMap.CERRADA,
         myPending: myPendingCount,
       },
     });

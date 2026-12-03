@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
-import { apiErrorResponse } from '@/lib/apiUtils';
+import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
 import { validateAndStoreFile } from '@/lib/paymentService';
 import {
   BUDGET_CURRENCIES,
   CASH_ADVANCE_STATUSES,
   computeBaseAmount,
+  DOCUMENT_TYPES,
 } from '@/lib/budget';
 
 export async function PATCH(
@@ -72,12 +73,52 @@ export async function PATCH(
         return NextResponse.json({ error: 'Moneda inválida' }, { status: 400 });
       }
 
-      const { baseAmount, effectiveRate } = computeBaseAmount(
-        originalAmount,
-        currency,
-        baseCurrency,
-        payload.exchangeRate ? Number(payload.exchangeRate) : existing.exchangeRate
-      );
+      let baseAmount: number;
+      let effectiveRate: number;
+      try {
+        const computed = computeBaseAmount(
+          originalAmount,
+          currency,
+          baseCurrency,
+          payload.exchangeRate ? Number(payload.exchangeRate) : existing.exchangeRate
+        );
+        baseAmount = computed.baseAmount;
+        effectiveRate = computed.effectiveRate;
+      } catch (err: unknown) {
+        return NextResponse.json(
+          { error: err instanceof Error ? err.message : 'Tipo de cambio inválido' },
+          { status: 400 }
+        );
+      }
+
+      const rawNodeId = payload.nodeId ? String(payload.nodeId).trim() : null;
+      if (rawNodeId) {
+        const targetNode = await prisma.budgetNode.findFirst({
+          where: { id: rawNodeId, version: { eventId: existing.eventId } },
+          select: { id: true },
+        });
+        if (!targetNode) {
+          return NextResponse.json(
+            { error: 'La partida presupuestaria no pertenece a este evento' },
+            { status: 400 }
+          );
+        }
+      }
+
+      const docType = String(payload.documentType || 'BOLETA').toUpperCase();
+      if (!DOCUMENT_TYPES.includes(docType as (typeof DOCUMENT_TYPES)[number])) {
+        return NextResponse.json({ error: 'Tipo de documento inválido' }, { status: 400 });
+      }
+
+      const itemStatus = payload.status ? String(payload.status).toUpperCase() : 'PENDIENTE';
+      if (!['PENDIENTE', 'APROBADO', 'RECHAZADO'].includes(itemStatus)) {
+        return NextResponse.json({ error: 'Estado de ítem inválido' }, { status: 400 });
+      }
+
+      const parsedItemDate = payload.date ? parseOptionalDate(String(payload.date)) : new Date();
+      if (payload.date && !parsedItemDate) {
+        return NextResponse.json({ error: 'Fecha inválida' }, { status: 400 });
+      }
 
       let receiptUrl: string | null = null;
       let receiptName: string | null = null;
@@ -95,11 +136,11 @@ export async function PATCH(
       const item = await prisma.cashAdvanceItem.create({
         data: {
           cashAdvanceId: id,
-          nodeId: payload.nodeId ? String(payload.nodeId) : null,
-          date: payload.date ? new Date(String(payload.date)) : new Date(),
+          nodeId: rawNodeId,
+          date: parsedItemDate || new Date(),
           description,
           merchant: payload.merchant ? String(payload.merchant).trim() : null,
-          documentType: String(payload.documentType || 'BOLETA').toUpperCase(),
+          documentType: docType,
           documentNumber: payload.documentNumber
             ? String(payload.documentNumber).trim()
             : null,
@@ -109,7 +150,7 @@ export async function PATCH(
           baseAmount,
           receiptUrl,
           receiptName,
-          status: payload.status ? String(payload.status).toUpperCase() : 'PENDIENTE',
+          status: itemStatus,
         },
         include: { node: { select: { id: true, code: true, name: true } } },
       });
@@ -123,6 +164,13 @@ export async function PATCH(
       if (!itemId || !['PENDIENTE', 'APROBADO', 'RECHAZADO'].includes(status)) {
         return NextResponse.json({ error: 'Datos de ítem inválidos' }, { status: 400 });
       }
+      const ownedItem = await prisma.cashAdvanceItem.findFirst({
+        where: { id: itemId, cashAdvanceId: id },
+        select: { id: true },
+      });
+      if (!ownedItem) {
+        return NextResponse.json({ error: 'Ítem no encontrado en este fondo' }, { status: 404 });
+      }
       const item = await prisma.cashAdvanceItem.update({
         where: { id: itemId },
         data: { status },
@@ -134,6 +182,13 @@ export async function PATCH(
       const itemId = String(payload.itemId || '');
       if (!itemId) {
         return NextResponse.json({ error: 'itemId requerido' }, { status: 400 });
+      }
+      const ownedItem = await prisma.cashAdvanceItem.findFirst({
+        where: { id: itemId, cashAdvanceId: id },
+        select: { id: true },
+      });
+      if (!ownedItem) {
+        return NextResponse.json({ error: 'Ítem no encontrado en este fondo' }, { status: 404 });
       }
       await prisma.cashAdvanceItem.delete({ where: { id: itemId } });
       return NextResponse.json({ deleted: true });

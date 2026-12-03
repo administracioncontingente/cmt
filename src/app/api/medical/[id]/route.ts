@@ -115,6 +115,31 @@ export async function GET(
       medicalRecord.qrAccessCode
     );
 
+    const isFullAccess = hasAdminAccess || hasTokenAccess;
+
+    if (!isFullAccess) {
+      const { lastUpdatedIp: _ip, declaredByRut: _rut, ...sanitizedRecord } = medicalRecord;
+      return NextResponse.json({
+        participant: {
+          id: participant.id,
+          rut: participant.rut,
+          firstName: participant.firstName,
+          lastName: participant.lastName,
+          secondLastName: participant.secondLastName,
+          birthDate: participant.birthDate,
+          gender: participant.gender,
+          guardianName: participant.guardianName,
+          guardianPhone: participant.guardianPhone,
+          guardianRelationship: participant.guardianRelationship,
+          contingentRole: participant.contingentRole,
+          cupoCode: participant.cupoCode,
+        },
+        medicalRecord: sanitizedRecord,
+        qrEmergencyUrl,
+        qrDataUrl,
+      });
+    }
+
     return NextResponse.json({
       participant: {
         id: participant.id,

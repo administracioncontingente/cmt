@@ -507,7 +507,7 @@ export function PublicRegistrationClient() {
                       Informar un Pago
                     </Link>
                     <Link
-                      href="/portal/acceso"
+                      href="/portal"
                       className="px-3 py-1 rounded-lg bg-[#001558] text-white font-bold hover:bg-[#0b2370]"
                     >
                       Ingresar al Portal

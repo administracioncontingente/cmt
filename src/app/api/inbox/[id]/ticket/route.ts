@@ -85,10 +85,31 @@ export async function POST(
       typeof body.customNotes === 'string' && body.customNotes.trim()
         ? body.customNotes.trim()
         : `Caso originado desde correo: ${message.subject}`;
-    const resolvedAssignedToId =
+    const requestedAssigneeId =
       typeof body.assignedToId === 'string' && body.assignedToId.trim()
         ? body.assignedToId.trim()
-        : user.id;
+        : null;
+
+    if (requestedAssigneeId) {
+      const targetUser = await prisma.user.findFirst({
+        where: {
+          id: requestedAssigneeId,
+          OR: [
+            { role: 'SUPER_ADMIN' },
+            { memberships: { some: { eventId: message.eventId } } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (!targetUser) {
+        return NextResponse.json(
+          { error: 'El usuario asignado no existe o no pertenece a este evento' },
+          { status: 400 }
+        );
+      }
+    }
+
+    const resolvedAssignedToId = requestedAssigneeId || user.id;
 
     const incident = await createIncidentWithUniqueTicket(
       message.eventId,

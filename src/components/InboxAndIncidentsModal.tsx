@@ -25,6 +25,10 @@ import {
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { BulkEmailPanel } from '@/components/BulkEmailPanel';
+import {
+  getTicketCategoryLabel,
+  PORTAL_TICKET_CATEGORIES,
+} from '@/lib/supportTicketMeta';
 import type {
   EmailMessageDTO,
   IncidentDTO,
@@ -69,6 +73,7 @@ interface IncidentMetrics {
   total: number;
   ABIERTA: number;
   EN_PROCESO: number;
+  ESPERANDO_RESPUESTA: number;
   RESUELTA: number;
   CERRADA: number;
   myPending?: number;
@@ -116,6 +121,7 @@ const EMPTY_INCIDENT_METRICS: IncidentMetrics = {
   total: 0,
   ABIERTA: 0,
   EN_PROCESO: 0,
+  ESPERANDO_RESPUESTA: 0,
   RESUELTA: 0,
   CERRADA: 0,
   myPending: 0,
@@ -567,13 +573,25 @@ export function CrmWorkspace({
     setNewTicketParticipantQuery('');
     setNewTicketParticipantCandidates([]);
     setNewTicketError(null);
-    setNewTicketCategory(
-      msg.subject.toLowerCase().includes('cuota') || msg.subject.toLowerCase().includes('pago')
-        ? 'FINANZAS'
-        : msg.subject.toLowerCase().includes('médic') || msg.subject.toLowerCase().includes('salud')
-        ? 'FICHA_MEDICA'
-        : 'CONSULTA_GENERAL'
-    );
+    const subj = msg.subject.toLowerCase();
+    const autoCategory = /rosterfy/.test(subj)
+      ? 'ROSTERFY'
+      : /reembolso|devoluci[oó]n|cartola|factura/.test(subj)
+      ? 'REEMBOLSOS_TESORERIA'
+      : /cuota|pago|comprobante|abono|transferencia/.test(subj)
+      ? 'CUOTAS_PAGOS'
+      : /m[eé]dic|salud|alergia|ficha/.test(subj)
+      ? 'FICHA_MEDICA'
+      : /patrulla|unidad|enroque/.test(subj)
+      ? 'PATRULLAS_UNIDADES'
+      : /kit|talla|camisa|polera|guayabera/.test(subj)
+      ? 'KIT_INDUMENTARIA'
+      : /inscripci[oó]n|portal|acceso|run/.test(subj)
+      ? 'SOPORTE_PLATAFORMA'
+      : /pasaje|vuelo|seguro|p[oó]liza/.test(subj)
+      ? 'PASAJES_LOGISTICA'
+      : 'CONSULTA_GENERAL';
+    setNewTicketCategory(autoCategory);
     setShowNewTicketModal(true);
   };
 
@@ -892,13 +910,19 @@ export function CrmWorkspace({
     if (status === 'EN_PROCESO') {
       return 'bg-[#EEF2FF] text-[#001558] border-[#001558]/20';
     }
+    if (status === 'ESPERANDO_RESPUESTA') {
+      return 'bg-purple-50 text-purple-800 border-purple-200';
+    }
     if (status === 'RESUELTA') {
       return 'bg-emerald-50 text-emerald-800 border-emerald-200';
     }
     return 'bg-slate-100 text-slate-600 border-slate-200';
   };
 
-  const openCasesCount = incidentMetrics.ABIERTA + incidentMetrics.EN_PROCESO;
+  const openCasesCount =
+    incidentMetrics.ABIERTA +
+    incidentMetrics.EN_PROCESO +
+    (incidentMetrics.ESPERANDO_RESPUESTA || 0);
 
   const workspaceCard = (
     <div
@@ -1426,9 +1450,10 @@ export function CrmWorkspace({
                       className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none font-medium"
                     >
                       <option value="ALL">Todos los Estados</option>
-                      <option value="PENDING">Pendientes (Abierta / En Proceso)</option>
+                      <option value="PENDING">Pendientes (Abierta / En Proceso / Esperando)</option>
                       <option value="ABIERTA">Abierta</option>
                       <option value="EN_PROCESO">En Proceso</option>
+                      <option value="ESPERANDO_RESPUESTA">Esperando Respuesta</option>
                       <option value="RESUELTA">Resuelta</option>
                       <option value="CERRADA">Cerrada</option>
                     </select>
@@ -1440,17 +1465,11 @@ export function CrmWorkspace({
                       className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none font-medium"
                     >
                       <option value="ALL">Todas las Categorías</option>
-                      <option value="CUOTAS_PAGOS">Cuotas y Pagos</option>
-                      <option value="REEMBOLSOS_TESORERIA">Reembolsos y Tesorería</option>
-                      <option value="FINANZAS">Finanzas / Pagos (Legacy)</option>
-                      <option value="FICHA_MEDICA">Ficha Médica</option>
-                      <option value="PASAJES_LOGISTICA">Pasajes / Logística</option>
-                      <option value="PATRULLAS_UNIDADES">Patrullas y Unidades</option>
-                      <option value="KIT_INDUMENTARIA">Kit e Indumentaria</option>
-                      <option value="CEDULA_LEGAL">Cédula / Documentos</option>
-                      <option value="SOPORTE_PLATAFORMA">Soporte y Plataforma</option>
-                      <option value="ROSTERFY">Rosterfy</option>
-                      <option value="CONSULTA_GENERAL">Consulta General</option>
+                      {PORTAL_TICKET_CATEGORIES.map((c) => (
+                        <option key={c.value} value={c.value}>
+                          {c.label}
+                        </option>
+                      ))}
                     </select>
 
                     <select
@@ -1535,7 +1554,7 @@ export function CrmWorkspace({
                           <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-slate-500">
                             <div className="flex items-center gap-1.5">
                               <span className="px-2 py-0.5 rounded bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 font-semibold">
-                                {inc.category}
+                                {getTicketCategoryLabel(inc.category)}
                               </span>
                               <span
                                 className={`px-2 py-0.5 rounded border font-semibold ${
@@ -1585,7 +1604,7 @@ export function CrmWorkspace({
                               {selectedIncident.ticketNumber}
                             </span>
                             <span className="text-xs px-2 py-0.5 rounded bg-[#EEF2FF] text-[#001558] font-bold border border-[#001558]/20">
-                              {selectedIncident.category}
+                              {getTicketCategoryLabel(selectedIncident.category)}
                             </span>
                             <span
                               className={`text-[10px] px-2 py-0.5 rounded font-bold border ${getIncidentStatusBadge(
@@ -2370,17 +2389,11 @@ export function CrmWorkspace({
                     onChange={(e) => setNewTicketCategory(e.target.value)}
                     className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
                   >
-                    <option value="CUOTAS_PAGOS">Cuotas y Pagos</option>
-                    <option value="REEMBOLSOS_TESORERIA">Reembolsos y Tesorería</option>
-                    <option value="FINANZAS">Finanzas / Pagos (Legacy)</option>
-                    <option value="FICHA_MEDICA">Ficha Médica</option>
-                    <option value="PASAJES_LOGISTICA">Pasajes / Logística</option>
-                    <option value="PATRULLAS_UNIDADES">Patrullas y Unidades</option>
-                    <option value="KIT_INDUMENTARIA">Kit e Indumentaria</option>
-                    <option value="CEDULA_LEGAL">Cédula / Documentos</option>
-                    <option value="SOPORTE_PLATAFORMA">Soporte y Plataforma</option>
-                    <option value="ROSTERFY">Rosterfy</option>
-                    <option value="CONSULTA_GENERAL">Consulta General</option>
+                    {PORTAL_TICKET_CATEGORIES.map((c) => (
+                      <option key={c.value} value={c.value}>
+                        {c.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

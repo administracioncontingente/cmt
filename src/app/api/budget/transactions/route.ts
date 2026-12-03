@@ -153,12 +153,37 @@ export async function POST(req: NextRequest) {
     });
 
     const baseCurrency = activeVersion?.baseCurrency || event?.currency || 'USD';
-    const { baseAmount, effectiveRate } = computeBaseAmount(
-      originalAmount,
-      currency,
-      baseCurrency,
-      payload.exchangeRate ? Number(payload.exchangeRate) : null
-    );
+    let baseAmount: number;
+    let effectiveRate: number;
+    try {
+      const computed = computeBaseAmount(
+        originalAmount,
+        currency,
+        baseCurrency,
+        payload.exchangeRate ? Number(payload.exchangeRate) : null
+      );
+      baseAmount = computed.baseAmount;
+      effectiveRate = computed.effectiveRate;
+    } catch (err: unknown) {
+      return NextResponse.json(
+        { error: err instanceof Error ? err.message : 'Tipo de cambio inválido' },
+        { status: 400 }
+      );
+    }
+
+    const rawNodeId = payload.nodeId?.trim() || null;
+    if (rawNodeId) {
+      const targetNode = await prisma.budgetNode.findFirst({
+        where: { id: rawNodeId, version: { eventId } },
+        select: { id: true },
+      });
+      if (!targetNode) {
+        return NextResponse.json(
+          { error: 'La partida presupuestaria no pertenece a este evento' },
+          { status: 400 }
+        );
+      }
+    }
 
     const status = (payload.status || 'APROBADO').toUpperCase();
     if (!TRANSACTION_STATUSES.includes(status as (typeof TRANSACTION_STATUSES)[number])) {
@@ -179,7 +204,7 @@ export async function POST(req: NextRequest) {
       data: {
         eventId,
         versionId: activeVersion?.id || null,
-        nodeId: payload.nodeId?.trim() || null,
+        nodeId: rawNodeId,
         type,
         status,
         date: payload.date ? new Date(payload.date) : new Date(),

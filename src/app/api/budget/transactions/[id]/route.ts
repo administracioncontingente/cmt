@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
-import { apiErrorResponse } from '@/lib/apiUtils';
-import { computeBaseAmount, TRANSACTION_STATUSES } from '@/lib/budget';
+import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
+import {
+  BUDGET_CURRENCIES,
+  computeBaseAmount,
+  EXECUTED_TRANSACTION_STATUSES,
+  TRANSACTION_STATUSES,
+} from '@/lib/budget';
 
 export async function PATCH(
   req: NextRequest,
@@ -51,18 +56,39 @@ export async function PATCH(
         return NextResponse.json({ error: 'Estado inválido' }, { status: 400 });
       }
       data.status = nextStatus;
-      if ((nextStatus === 'APROBADO' || nextStatus === 'CERRADO') && !existing.approvedAt) {
+      if (EXECUTED_TRANSACTION_STATUSES.has(nextStatus) && !existing.approvedAt) {
         data.approvedById = user.id;
         data.approvedAt = new Date();
       }
     }
 
-    if (body.nodeId !== undefined) data.nodeId = body.nodeId || null;
+    if (body.nodeId !== undefined) {
+      const rawNodeId = body.nodeId?.trim() || null;
+      if (rawNodeId) {
+        const targetNode = await prisma.budgetNode.findFirst({
+          where: { id: rawNodeId, version: { eventId: existing.eventId } },
+          select: { id: true },
+        });
+        if (!targetNode) {
+          return NextResponse.json(
+            { error: 'La partida presupuestaria no pertenece a este evento' },
+            { status: 400 }
+          );
+        }
+      }
+      data.nodeId = rawNodeId;
+    }
     if (body.description?.trim()) data.description = body.description.trim();
     if (body.counterparty !== undefined) data.counterparty = body.counterparty?.trim() || null;
     if (body.documentType !== undefined) data.documentType = body.documentType?.trim() || null;
     if (body.documentNumber !== undefined) data.documentNumber = body.documentNumber?.trim() || null;
-    if (body.date) data.date = new Date(body.date);
+    if (body.date) {
+      const parsedDate = parseOptionalDate(body.date);
+      if (!parsedDate) {
+        return NextResponse.json({ error: 'Fecha inválida' }, { status: 400 });
+      }
+      data.date = parsedDate;
+    }
     if (body.notes !== undefined) data.notes = body.notes?.trim() || null;
 
     if (
@@ -74,22 +100,38 @@ export async function PATCH(
         body.originalAmount !== undefined
           ? Number(body.originalAmount)
           : existing.originalAmount;
+      if (!Number.isFinite(orig) || orig <= 0) {
+        return NextResponse.json(
+          { error: 'El monto debe ser mayor a 0' },
+          { status: 400 }
+        );
+      }
       const cur = (body.currency || existing.currency).toUpperCase();
+      if (!BUDGET_CURRENCIES.includes(cur as 'USD' | 'CLP')) {
+        return NextResponse.json({ error: 'Moneda inválida' }, { status: 400 });
+      }
       const rate =
         body.exchangeRate !== undefined
           ? Number(body.exchangeRate)
           : existing.exchangeRate;
       const baseCurrency = existing.version?.baseCurrency || 'USD';
-      const { baseAmount, effectiveRate } = computeBaseAmount(
-        orig,
-        cur,
-        baseCurrency,
-        rate
-      );
-      data.currency = cur;
-      data.originalAmount = orig;
-      data.exchangeRate = effectiveRate;
-      data.baseAmount = baseAmount;
+      try {
+        const { baseAmount, effectiveRate } = computeBaseAmount(
+          orig,
+          cur,
+          baseCurrency,
+          rate
+        );
+        data.currency = cur;
+        data.originalAmount = orig;
+        data.exchangeRate = effectiveRate;
+        data.baseAmount = baseAmount;
+      } catch (err: unknown) {
+        return NextResponse.json(
+          { error: err instanceof Error ? err.message : 'Tipo de cambio inválido' },
+          { status: 400 }
+        );
+      }
     }
 
     const updated = await prisma.budgetTransaction.update({

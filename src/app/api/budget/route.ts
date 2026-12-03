@@ -125,10 +125,10 @@ export async function GET(req: NextRequest) {
     let pendingTotal = 0;
     let pendingCount = 0;
     for (const row of paymentStats) {
-      if (row.verificationStatus === 'VERIFIED') {
+      if (row.verificationStatus === 'APPROVED') {
         verifiedTotal = Number(row._sum.amount || 0);
         verifiedCount = row._count;
-      } else if (row.verificationStatus === 'PENDING') {
+      } else if (row.verificationStatus === 'PENDING_REVIEW') {
         pendingTotal = Number(row._sum.amount || 0);
         pendingCount = row._count;
       }

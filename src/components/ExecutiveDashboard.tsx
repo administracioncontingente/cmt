@@ -485,13 +485,22 @@ export function ExecutiveDashboard() {
                 </p>
               </div>
             </div>
-            <Link
-              href="/finanzas"
-              className="text-xs font-bold text-[#001558] hover:underline inline-flex items-center gap-1 shrink-0"
-            >
-              <span>Ir a Tesorería</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+            <div className="flex items-center gap-3 shrink-0">
+              <Link
+                href="/presupuesto"
+                className="text-xs font-bold text-[#001558] hover:underline inline-flex items-center gap-1"
+              >
+                <span>Presupuesto</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+              <Link
+                href="/finanzas"
+                className="text-xs font-bold text-[#001558] hover:underline inline-flex items-center gap-1"
+              >
+                <span>Ir a Tesorería</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -2916,7 +2916,7 @@ function PortalParticipanteContent() {
                   {/* Mobile Card View */}
                   <div className="md:hidden divide-y divide-slate-200">
                     {fin.breakdown.map((inst) => (
-                      <div key={inst.id} className="py-3.5 space-y-2">
+                      <div key={inst.id} className="py-3.5 px-4 space-y-2">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <span className="font-mono font-black text-xs text-[#001558] mr-1.5">

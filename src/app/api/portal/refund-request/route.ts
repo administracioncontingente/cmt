@@ -221,7 +221,7 @@ export async function POST(req: NextRequest) {
             participantId: participant.id,
             title,
             description: descriptionLines.join('\n'),
-            category: 'FINANZAS',
+            category: 'REEMBOLSOS_TESORERIA',
             priority: 'ALTA',
             status: 'ABIERTA',
             comments: {

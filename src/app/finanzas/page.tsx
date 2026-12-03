@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
   AlertTriangle,
@@ -555,6 +556,15 @@ function FinanzasWorkspace() {
               <Copy className="w-3.5 h-3.5 text-[#001558]" />
               <span>Copiar enlace de pagos</span>
             </button>
+
+            <Link
+              href="/presupuesto"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#EEF2FF] border border-slate-200 text-xs font-bold text-[#001558] transition-colors"
+              title="Ir al módulo de Presupuesto y Ejecución"
+            >
+              <Layers className="w-3.5 h-3.5" />
+              <span>Presupuesto</span>
+            </Link>
 
             <a
               href={portalPath}
