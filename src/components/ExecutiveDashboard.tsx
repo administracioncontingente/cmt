@@ -82,6 +82,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   KIT_INDUMENTARIA: 'Kit e Indumentaria',
   CEDULA_LEGAL: 'Cédula / Documentos',
   SOPORTE_PLATAFORMA: 'Soporte y Plataforma',
+  ROSTERFY: 'Rosterfy',
   CONSULTA_GENERAL: 'Consulta General',
 };
 

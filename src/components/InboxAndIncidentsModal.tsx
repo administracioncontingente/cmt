@@ -1449,6 +1449,7 @@ export function CrmWorkspace({
                       <option value="KIT_INDUMENTARIA">Kit e Indumentaria</option>
                       <option value="CEDULA_LEGAL">Cédula / Documentos</option>
                       <option value="SOPORTE_PLATAFORMA">Soporte y Plataforma</option>
+                      <option value="ROSTERFY">Rosterfy</option>
                       <option value="CONSULTA_GENERAL">Consulta General</option>
                     </select>
 
@@ -2378,6 +2379,7 @@ export function CrmWorkspace({
                     <option value="KIT_INDUMENTARIA">Kit e Indumentaria</option>
                     <option value="CEDULA_LEGAL">Cédula / Documentos</option>
                     <option value="SOPORTE_PLATAFORMA">Soporte y Plataforma</option>
+                    <option value="ROSTERFY">Rosterfy</option>
                     <option value="CONSULTA_GENERAL">Consulta General</option>
                   </select>
                 </div>

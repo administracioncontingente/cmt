@@ -51,7 +51,12 @@ export const PORTAL_TICKET_CATEGORIES = [
   {
     value: 'SOPORTE_PLATAFORMA',
     label: 'Soporte y plataforma',
-    hint: 'Acceso al portal, Rosterfy, errores de inscripción o RUN.',
+    hint: 'Acceso al portal, errores de inscripción o RUN.',
+  },
+  {
+    value: 'ROSTERFY',
+    label: 'Rosterfy',
+    hint: 'Registro, acceso, perfil o incidencias en la plataforma Rosterfy.',
   },
 ] as const;
 
