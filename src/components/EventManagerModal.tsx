@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Pencil,
   UserCheck,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -54,6 +55,16 @@ export function EventManagerModal({
   const [newMemberRole, setNewMemberRole] = useState('COORDINATOR');
   const [newMemberTitle, setNewMemberTitle] = useState('');
   const [newMemberPassword, setNewMemberPassword] = useState('');
+
+  // Form para editar usuario existente
+  const [editingMember, setEditingMember] = useState<TeamMemberDTO | null>(null);
+  const [editUserName, setEditUserName] = useState('');
+  const [editUserEmail, setEditUserEmail] = useState('');
+  const [editUserRole, setEditUserRole] = useState('COORDINATOR');
+  const [editUserTitle, setEditUserTitle] = useState('');
+  const [editUserPassword, setEditUserPassword] = useState('');
+  const [editUserGlobalRole, setEditUserGlobalRole] = useState('USER');
+  const [savingEditUser, setSavingEditUser] = useState(false);
 
   // Form para nuevo evento
   const [newCode, setNewCode] = useState('');
@@ -179,6 +190,52 @@ export function EventManagerModal({
   const handleRemoveMember = (userId: string, userName: string) => {
     if (!activeEvent?.id) return;
     setMemberToRemove({ userId, userName });
+  };
+
+  const openEditMember = (m: TeamMemberDTO) => {
+    setEditingMember(m);
+    setEditUserName(m.user?.name || '');
+    setEditUserEmail(m.user?.email || '');
+    setEditUserRole(m.role || 'COORDINATOR');
+    setEditUserTitle(m.title || '');
+    setEditUserPassword('');
+    setEditUserGlobalRole(m.user?.role || 'USER');
+  };
+
+  const handleSaveEditMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeEvent?.id || !editingMember) return;
+    setMessage(null);
+    setSavingEditUser(true);
+    try {
+      const res = await fetch(`/api/events/${activeEvent.id}/team`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: editingMember.userId,
+          name: editUserName,
+          email: editUserEmail,
+          role: editUserRole,
+          title: editUserTitle,
+          password: editUserPassword || undefined,
+          globalRole:
+            currentUser?.role === 'SUPER_ADMIN' ? editUserGlobalRole : undefined,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Error al actualizar usuario');
+      toast.success('Usuario actualizado exitosamente');
+      setMessage({ type: 'success', text: 'Datos del usuario actualizados.' });
+      setEditingMember(null);
+      await loadTeam();
+    } catch (err: unknown) {
+      const errorText =
+        err instanceof Error ? err.message : 'Error al actualizar usuario';
+      setMessage({ type: 'error', text: errorText });
+      toast.error(errorText);
+    } finally {
+      setSavingEditUser(false);
+    }
   };
 
   const confirmRemoveMember = async () => {
@@ -439,8 +496,8 @@ export function EventManagerModal({
                     </div>
                   ) : (
                     teamMembers.map((m) => (
+                      <div key={m.id}>
                       <div
-                        key={m.id}
                         className="p-4 flex items-center justify-between gap-4 hover:bg-[#FFFBF0]/50 transition-colors"
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -478,6 +535,18 @@ export function EventManagerModal({
                             {m.role}
                           </span>
 
+                          {canManageTeam && (
+                            <button
+                              type="button"
+                              onClick={() => openEditMember(m)}
+                              aria-label={`Editar a ${m.user?.name || 'usuario'}`}
+                              className="text-slate-500 hover:text-[#001558] p-1.5 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+                              title="Editar usuario"
+                            >
+                              <Pencil className="w-4 h-4" aria-hidden="true" />
+                            </button>
+                          )}
+
                           {canManageTeam && m.user?.id !== currentUser?.id && (
                             <button
                               type="button"
@@ -492,6 +561,80 @@ export function EventManagerModal({
                             </button>
                           )}
                         </div>
+                      </div>
+                      {editingMember?.id === m.id && (
+                        <form
+                          onSubmit={handleSaveEditMember}
+                          className="px-4 pb-4 pt-2 bg-[#F8FAFC] border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+                        >
+                          <input
+                            value={editUserName}
+                            onChange={(e) => setEditUserName(e.target.value)}
+                            placeholder="Nombre completo *"
+                            required
+                            className={INPUT_CLASS}
+                          />
+                          <input
+                            type="email"
+                            value={editUserEmail}
+                            onChange={(e) => setEditUserEmail(e.target.value)}
+                            placeholder="Correo electrónico *"
+                            required
+                            className={INPUT_CLASS}
+                          />
+                          <select
+                            value={editUserRole}
+                            onChange={(e) => setEditUserRole(e.target.value)}
+                            className={INPUT_CLASS}
+                          >
+                            <option value="EVENT_ADMIN">EVENT_ADMIN (Administrador)</option>
+                            <option value="TREASURER">TREASURER (Tesorería)</option>
+                            <option value="MEDICAL_STAFF">MEDICAL_STAFF (Equipo Salud)</option>
+                            <option value="COORDINATOR">COORDINATOR (Coordinador)</option>
+                            <option value="VIEWER">VIEWER (Solo Lectura)</option>
+                          </select>
+                          <input
+                            value={editUserTitle}
+                            onChange={(e) => setEditUserTitle(e.target.value)}
+                            placeholder="Cargo / Título (ej. Tesorero General)"
+                            className={INPUT_CLASS}
+                          />
+                          <input
+                            type="password"
+                            value={editUserPassword}
+                            onChange={(e) => setEditUserPassword(e.target.value)}
+                            placeholder="Nueva contraseña (opcional, mín. 6 car.)"
+                            className={INPUT_CLASS}
+                          />
+                          {currentUser?.role === 'SUPER_ADMIN' && (
+                            <select
+                              value={editUserGlobalRole}
+                              onChange={(e) => setEditUserGlobalRole(e.target.value)}
+                              className={INPUT_CLASS}
+                            >
+                              <option value="USER">Rol Global: USER</option>
+                              <option value="ADMIN">Rol Global: ADMIN</option>
+                              <option value="SUPER_ADMIN">Rol Global: SUPER_ADMIN</option>
+                            </select>
+                          )}
+                          <div className="sm:col-span-2 flex justify-end gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setEditingMember(null)}
+                              className="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white cursor-pointer"
+                            >
+                              Cancelar
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={savingEditUser}
+                              className="px-3.5 py-1.5 rounded-lg bg-[#001558] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                            >
+                              {savingEditUser ? 'Guardando...' : 'Guardar Cambios'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
                       </div>
                     ))
                   )}

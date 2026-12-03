@@ -158,6 +158,135 @@ export async function POST(
   }
 }
 
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  }
+
+  const { id: eventId } = await params;
+  const permissions = getEventPermissions(user, eventId);
+
+  if (!permissions.isEventAdmin) {
+    return NextResponse.json(
+      { error: 'Solo los administradores del evento o súper administradores pueden editar usuarios.' },
+      { status: 403 }
+    );
+  }
+
+  try {
+    const body = (await req.json()) as {
+      userId?: string;
+      name?: string;
+      email?: string;
+      role?: string;
+      title?: string | null;
+      password?: string;
+      globalRole?: string;
+    };
+
+    const targetUserId = body.userId?.trim();
+    if (!targetUserId) {
+      return NextResponse.json({ error: 'ID de usuario requerido' }, { status: 400 });
+    }
+
+    const existingUser = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true, email: true, role: true },
+    });
+    if (!existingUser) {
+      return NextResponse.json({ error: 'Usuario no encontrado' }, { status: 404 });
+    }
+
+    const cleanEmail = body.email?.trim().toLowerCase();
+    if (cleanEmail && cleanEmail !== existingUser.email) {
+      const emailTaken = await prisma.user.findUnique({
+        where: { email: cleanEmail },
+        select: { id: true },
+      });
+      if (emailTaken) {
+        return NextResponse.json(
+          { error: 'Ya existe otro usuario con ese correo electrónico' },
+          { status: 409 }
+        );
+      }
+    }
+
+    let passwordHash: string | undefined;
+    if (body.password && body.password.trim().length > 0) {
+      if (body.password.trim().length < 6) {
+        return NextResponse.json(
+          { error: 'La contraseña debe tener al menos 6 caracteres' },
+          { status: 400 }
+        );
+      }
+      passwordHash = await bcrypt.hash(body.password.trim(), 10);
+    }
+
+    let normalizedGlobalRole: string | undefined;
+    if (body.globalRole) {
+      const candidate = body.globalRole.trim().toUpperCase();
+      if (['USER', 'ADMIN', 'SUPER_ADMIN'].includes(candidate)) {
+        if (
+          (candidate === 'SUPER_ADMIN' || existingUser.role === 'SUPER_ADMIN') &&
+          user.role !== 'SUPER_ADMIN'
+        ) {
+          return NextResponse.json(
+            { error: 'Solo un SUPER_ADMIN puede cambiar roles de nivel SUPER_ADMIN' },
+            { status: 403 }
+          );
+        }
+        normalizedGlobalRole = candidate;
+      }
+    }
+
+    let normalizedEventRole: string | undefined;
+    if (body.role) {
+      const candidate = body.role.trim().toUpperCase();
+      if (!isValidEventRole(candidate)) {
+        return NextResponse.json({ error: 'Rol de evento inválido' }, { status: 400 });
+      }
+      normalizedEventRole = candidate;
+    }
+
+    const cleanTitle =
+      body.title !== undefined
+        ? body.title && body.title.trim()
+          ? body.title.trim()
+          : null
+        : undefined;
+
+    await prisma.$transaction(async (tx) => {
+      await tx.user.update({
+        where: { id: targetUserId },
+        data: {
+          ...(body.name?.trim() ? { name: body.name.trim() } : {}),
+          ...(cleanEmail ? { email: cleanEmail } : {}),
+          ...(passwordHash ? { passwordHash } : {}),
+          ...(normalizedGlobalRole ? { role: normalizedGlobalRole } : {}),
+        },
+      });
+
+      if (normalizedEventRole !== undefined || cleanTitle !== undefined) {
+        await tx.eventMembership.updateMany({
+          where: { userId: targetUserId, eventId },
+          data: {
+            ...(normalizedEventRole !== undefined ? { role: normalizedEventRole } : {}),
+            ...(cleanTitle !== undefined ? { title: cleanTitle } : {}),
+          },
+        });
+      }
+    });
+
+    return NextResponse.json({ message: 'Usuario actualizado exitosamente' });
+  } catch (error: unknown) {
+    return apiErrorResponse(error, 'Error al actualizar usuario del sistema', 500);
+  }
+}
+
 export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
