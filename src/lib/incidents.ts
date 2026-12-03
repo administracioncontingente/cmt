@@ -3,9 +3,14 @@ import { prisma } from '@/lib/prisma';
 
 export const INCIDENT_CATEGORIES = [
   'FINANZAS',
+  'CUOTAS_PAGOS',
+  'REEMBOLSOS_TESORERIA',
   'FICHA_MEDICA',
   'PASAJES_LOGISTICA',
+  'PATRULLAS_UNIDADES',
+  'KIT_INDUMENTARIA',
   'CEDULA_LEGAL',
+  'SOPORTE_PLATAFORMA',
   'CONSULTA_GENERAL',
 ] as const;
 

@@ -59,6 +59,9 @@ model Event {
   kitItems            EventKitItem[]
   documents           EventDocument[]
   bulkEmailCampaigns  BulkEmailCampaign[]
+  budgetVersions      BudgetVersion[]
+  budgetTransactions  BudgetTransaction[]
+  cashAdvances        CashAdvance[]
 }
 
 model EventMembership {
@@ -97,6 +100,9 @@ model User {
   uploadedDocuments   EventDocument[]
   bulkEmailCampaigns  BulkEmailCampaign[]
   passwordResetTokens PasswordResetToken[]
+  createdBudgetVersions BudgetVersion[]   @relation("CreatedBudgetVersions")
+  budgetTransactions    BudgetTransaction[] @relation("CreatedBudgetTransactions")
+  cashAdvances          CashAdvance[]       @relation("CreatedCashAdvances")
 }
 
 model PasswordResetToken {
@@ -660,4 +666,151 @@ model BulkEmailDelivery {
   @@unique([campaignId, participantId])
   @@index([campaignId, status])
   @@index([participantId])
+}
+
+// -------------------------------------------------------------
+// PRESUPUESTO Y EJECUCIÓN PRESUPUESTARIA
+// -------------------------------------------------------------
+
+model BudgetVersion {
+  id            String    @id @default(cuid())
+  eventId       String
+  event         Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name          String
+  description   String?
+  baseCurrency  String    @default("USD") // USD | CLP
+  isActive      Boolean   @default(false) // Solo una versión vigente por evento
+  createdById   String?
+  createdBy     User?     @relation("CreatedBudgetVersions", fields: [createdById], references: [id], onDelete: SetNull)
+  activatedAt   DateTime?
+  activatedById String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  nodes        BudgetNode[]
+  transactions BudgetTransaction[]
+  cashAdvances CashAdvance[]
+
+  @@index([eventId, isActive])
+}
+
+model BudgetNode {
+  id                       String        @id @default(cuid())
+  versionId                String
+  version                  BudgetVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  parentId                 String?
+  parent                   BudgetNode?   @relation("BudgetNodeHierarchy", fields: [parentId], references: [id], onDelete: Cascade)
+  children                 BudgetNode[]  @relation("BudgetNodeHierarchy")
+  level                    Int           // 1: Capítulo/Tipo, 2: Categoría/Área, 3: Ítem/Partida
+  kind                     String        // INCOME | EXPENSE
+  code                     String?
+  name                     String
+  description              String?
+  sortOrder                Int           @default(0)
+  plannedAmount            Float         @default(0)
+  linksParticipantPayments Boolean       @default(false)
+  createdAt                DateTime      @default(now())
+  updatedAt                DateTime      @updatedAt
+
+  transactions     BudgetTransaction[]
+  cashAdvanceItems CashAdvanceItem[]
+
+  @@index([versionId, parentId])
+  @@index([versionId, level])
+}
+
+model BudgetTransaction {
+  id             String         @id @default(cuid())
+  eventId        String
+  event          Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  versionId      String?
+  version        BudgetVersion? @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  nodeId         String?
+  node           BudgetNode?    @relation(fields: [nodeId], references: [id], onDelete: SetNull)
+  type           String         // INCOME | EXPENSE
+  status         String         @default("BORRADOR") // BORRADOR | SOLICITADO | APROBADO | CERRADO | RECHAZADO
+  date           DateTime       @default(now())
+  description    String
+  counterparty   String?
+  documentType   String?        // BOLETA | FACTURA | TRANSFERENCIA | COMPROBANTE | OTRO
+  documentNumber String?
+  currency       String         @default("USD") // USD | CLP
+  originalAmount Float
+  exchangeRate   Float          @default(1) // CLP por 1 USD cuando difiere de baseCurrency
+  baseAmount     Float          // Monto convertido a baseCurrency de la versión vigente
+  receiptUrl     String?
+  receiptName    String?
+  cashAdvanceId  String?
+  cashAdvance    CashAdvance?   @relation(fields: [cashAdvanceId], references: [id], onDelete: SetNull)
+  notes          String?
+  createdById    String?
+  createdBy      User?          @relation("CreatedBudgetTransactions", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedById   String?
+  approvedAt     DateTime?
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([eventId, status])
+  @@index([nodeId])
+  @@index([cashAdvanceId])
+}
+
+model CashAdvance {
+  id                 String              @id @default(cuid())
+  eventId            String
+  event              Event               @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  versionId          String?
+  version            BudgetVersion?      @relation(fields: [versionId], references: [id], onDelete: SetNull)
+  code               String
+  title              String
+  recipientName      String
+  recipientEmail     String?
+  status             String              @default("SOLICITADO") // BORRADOR | SOLICITADO | APROBADO | ENTREGADO | RENDIDO | CERRADO | RECHAZADO
+  currency           String              @default("CLP") // USD | CLP
+  requestedAmount    Float
+  exchangeRate       Float               @default(1)
+  baseAmount         Float
+  deliveredAt        DateTime?
+  dueDate            DateTime?
+  settledAt          DateTime?
+  returnedAmount     Float               @default(0)
+  reimbursedAmount   Float               @default(0)
+  deliveryReceiptUrl String?
+  notes              String?
+  createdById        String?
+  createdBy          User?               @relation("CreatedCashAdvances", fields: [createdById], references: [id], onDelete: SetNull)
+  approvedById       String?
+  approvedAt         DateTime?
+  createdAt          DateTime            @default(now())
+  updatedAt          DateTime            @updatedAt
+
+  items        CashAdvanceItem[]
+  transactions BudgetTransaction[]
+
+  @@index([eventId, status])
+}
+
+model CashAdvanceItem {
+  id             String      @id @default(cuid())
+  cashAdvanceId  String
+  cashAdvance    CashAdvance @relation(fields: [cashAdvanceId], references: [id], onDelete: Cascade)
+  nodeId         String?
+  node           BudgetNode? @relation(fields: [nodeId], references: [id], onDelete: SetNull)
+  date           DateTime    @default(now())
+  description    String
+  merchant       String?
+  documentType   String      @default("BOLETA") // BOLETA | FACTURA | RECIBO | OTRO
+  documentNumber String?
+  currency       String      @default("CLP")
+  originalAmount Float
+  exchangeRate   Float       @default(1)
+  baseAmount     Float
+  receiptUrl     String?
+  receiptName    String?
+  status         String      @default("PENDIENTE") // PENDIENTE | APROBADO | RECHAZADO
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  @@index([cashAdvanceId])
+  @@index([nodeId])
 }

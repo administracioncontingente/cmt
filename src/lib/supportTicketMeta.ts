@@ -10,8 +10,18 @@ export const PORTAL_TICKET_CATEGORIES = [
   },
   {
     value: 'FINANZAS',
-    label: 'Pagos y cuotas',
+    label: 'Finanzas / Pagos',
     hint: 'Abonos no reflejados, comprobantes, saldos o devoluciones.',
+  },
+  {
+    value: 'CUOTAS_PAGOS',
+    label: 'Cuotas y pagos',
+    hint: 'Comprobantes de cuotas, planes de pago o abonos pendientes.',
+  },
+  {
+    value: 'REEMBOLSOS_TESORERIA',
+    label: 'Reembolsos y tesorería',
+    hint: 'Devoluciones, reembolsos, rendiciones o facturación.',
   },
   {
     value: 'FICHA_MEDICA',
@@ -20,13 +30,28 @@ export const PORTAL_TICKET_CATEGORIES = [
   },
   {
     value: 'PASAJES_LOGISTICA',
-    label: 'Pasajes, kit y logística',
-    hint: 'Vuelos, traslados, tallas del kit o equipamiento.',
+    label: 'Pasajes y logística',
+    hint: 'Vuelos, traslados, seguros o equipamiento.',
+  },
+  {
+    value: 'PATRULLAS_UNIDADES',
+    label: 'Patrullas y unidades',
+    hint: 'Cambios de patrulla, enroques, unidades o responsables.',
+  },
+  {
+    value: 'KIT_INDUMENTARIA',
+    label: 'Kit e indumentaria',
+    hint: 'Tallas de camisas, guayaberas, pañolines o merchandising.',
   },
   {
     value: 'CEDULA_LEGAL',
     label: 'Documentos legales',
     hint: 'Cédula, pasaporte, autorizaciones notariales o permisos.',
+  },
+  {
+    value: 'SOPORTE_PLATAFORMA',
+    label: 'Soporte y plataforma',
+    hint: 'Acceso al portal, Rosterfy, errores de inscripción o RUN.',
   },
 ] as const;
 

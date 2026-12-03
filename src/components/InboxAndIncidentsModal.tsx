@@ -1440,10 +1440,15 @@ export function CrmWorkspace({
                       className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none font-medium"
                     >
                       <option value="ALL">Todas las Categorías</option>
-                      <option value="FINANZAS">Finanzas / Pagos</option>
+                      <option value="CUOTAS_PAGOS">Cuotas y Pagos</option>
+                      <option value="REEMBOLSOS_TESORERIA">Reembolsos y Tesorería</option>
+                      <option value="FINANZAS">Finanzas / Pagos (Legacy)</option>
                       <option value="FICHA_MEDICA">Ficha Médica</option>
                       <option value="PASAJES_LOGISTICA">Pasajes / Logística</option>
+                      <option value="PATRULLAS_UNIDADES">Patrullas y Unidades</option>
+                      <option value="KIT_INDUMENTARIA">Kit e Indumentaria</option>
                       <option value="CEDULA_LEGAL">Cédula / Documentos</option>
+                      <option value="SOPORTE_PLATAFORMA">Soporte y Plataforma</option>
                       <option value="CONSULTA_GENERAL">Consulta General</option>
                     </select>
 
@@ -1731,6 +1736,11 @@ export function CrmWorkspace({
                             )
                           </span>
                           {selectedIncident.messages.map((msg) => {
+                            const isSent = Boolean(
+                              msg.isSent ||
+                                (typeof msg.labels === 'string' &&
+                                  msg.labels.includes('"SENT"'))
+                            );
                             const gmailRef =
                               msg.googleThreadId?.trim() ||
                               msg.googleMessageId?.trim();
@@ -1741,17 +1751,37 @@ export function CrmWorkspace({
                             return (
                               <div
                                 key={msg.id}
-                                className="bg-white border border-slate-200 p-3 rounded-xl text-xs space-y-1.5 shadow-2xs"
+                                className={`border p-3 rounded-xl text-xs space-y-1.5 shadow-2xs ${
+                                  isSent
+                                    ? 'bg-[#EEF2FF]/70 border-[#001558]/20 ml-3 sm:ml-6'
+                                    : 'bg-white border-slate-200 mr-3 sm:mr-6'
+                                }`}
                               >
                                 <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500 pb-1 border-b border-slate-100">
-                                  <strong className="text-[#001558] truncate">
-                                    {msg.senderName || msg.senderEmail}
-                                  </strong>
+                                  <div className="flex items-center gap-1.5 min-w-0">
+                                    <span
+                                      className={`px-1.5 py-0.5 rounded text-[10px] font-black uppercase shrink-0 ${
+                                        isSent
+                                          ? 'bg-[#001558] text-white'
+                                          : 'bg-[#FFF8E1] text-[#001558] border border-[#FEB135]'
+                                      }`}
+                                    >
+                                      {isSent ? 'Enviado' : 'Recibido'}
+                                    </span>
+                                    <strong className="text-[#001558] truncate">
+                                      {msg.senderName || msg.senderEmail}
+                                    </strong>
+                                  </div>
                                   <span className="shrink-0">
                                     {new Date(msg.date).toLocaleString('es-CL')}
                                   </span>
                                 </div>
                                 <p className="font-bold text-slate-800">{msg.subject}</p>
+                                {(msg.bodyText || msg.snippet) && (
+                                  <p className="text-xs text-slate-700 whitespace-pre-wrap leading-relaxed break-words">
+                                    {msg.bodyText || msg.snippet}
+                                  </p>
+                                )}
                                 <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                                   <p className="text-[11px] text-slate-500 italic">
                                     Referencia almacenada (
@@ -2339,10 +2369,15 @@ export function CrmWorkspace({
                     onChange={(e) => setNewTicketCategory(e.target.value)}
                     className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
                   >
-                    <option value="FINANZAS">Finanzas / Pagos</option>
+                    <option value="CUOTAS_PAGOS">Cuotas y Pagos</option>
+                    <option value="REEMBOLSOS_TESORERIA">Reembolsos y Tesorería</option>
+                    <option value="FINANZAS">Finanzas / Pagos (Legacy)</option>
                     <option value="FICHA_MEDICA">Ficha Médica</option>
                     <option value="PASAJES_LOGISTICA">Pasajes / Logística</option>
+                    <option value="PATRULLAS_UNIDADES">Patrullas y Unidades</option>
+                    <option value="KIT_INDUMENTARIA">Kit e Indumentaria</option>
                     <option value="CEDULA_LEGAL">Cédula / Documentos</option>
+                    <option value="SOPORTE_PLATAFORMA">Soporte y Plataforma</option>
                     <option value="CONSULTA_GENERAL">Consulta General</option>
                   </select>
                 </div>

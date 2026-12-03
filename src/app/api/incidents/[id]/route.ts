@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
 import { apiErrorResponse } from '@/lib/apiUtils';
+import { fetchGoogleThreadLive, LiveThreadMessageDTO } from '@/lib/googleWorkspace';
 import {
   isValidIncidentCategory,
   isValidIncidentPriority,
@@ -67,7 +68,73 @@ export async function GET(
       );
     }
 
-    return NextResponse.json({ incident });
+    const threadIds = Array.from(
+      new Set(
+        incident.messages
+          .map((m) => m.googleThreadId?.trim())
+          .filter((tid): tid is string => Boolean(tid && !tid.startsWith('thread_')))
+      )
+    );
+
+    let mergedMessages: Array<Record<string, unknown>> = incident.messages.map((m) => ({
+      ...m,
+      isSent: m.labels ? m.labels.includes('"SENT"') : false,
+    }));
+
+    if (threadIds.length > 0) {
+      const liveResults = await Promise.allSettled(
+        threadIds.map((tid) => fetchGoogleThreadLive(incident.eventId, tid))
+      );
+
+      const liveByThread = new Map<string, LiveThreadMessageDTO[]>();
+      liveResults.forEach((res, idx) => {
+        if (res.status === 'fulfilled' && res.value.messages.length > 0) {
+          liveByThread.set(threadIds[idx], res.value.messages);
+        }
+      });
+
+      if (liveByThread.size > 0) {
+        const seenKeys = new Set<string>();
+        const combined: Array<Record<string, unknown>> = [];
+
+        for (const liveMsgs of liveByThread.values()) {
+          for (const lm of liveMsgs) {
+            const key = lm.googleMessageId || lm.id;
+            if (!seenKeys.has(key)) {
+              seenKeys.add(key);
+              combined.push({ ...lm, ticketId: incident.id, eventId: incident.eventId });
+            }
+          }
+        }
+
+        for (const dbMsg of incident.messages) {
+          const tid = dbMsg.googleThreadId?.trim();
+          if (tid && liveByThread.has(tid)) continue;
+          const key = dbMsg.googleMessageId || dbMsg.id;
+          if (!seenKeys.has(key)) {
+            seenKeys.add(key);
+            combined.push({
+              ...dbMsg,
+              isSent: dbMsg.labels ? dbMsg.labels.includes('"SENT"') : false,
+            });
+          }
+        }
+
+        combined.sort(
+          (a, b) =>
+            new Date(a.date as string | Date).getTime() -
+            new Date(b.date as string | Date).getTime()
+        );
+        mergedMessages = combined;
+      }
+    }
+
+    return NextResponse.json({
+      incident: {
+        ...incident,
+        messages: mergedMessages,
+      },
+    });
   } catch (error: unknown) {
     return apiErrorResponse(error, 'Error al obtener la incidencia');
   }

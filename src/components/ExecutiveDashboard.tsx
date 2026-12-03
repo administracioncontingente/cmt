@@ -74,9 +74,14 @@ const ROLE_META = [
 
 const CATEGORY_LABELS: Record<string, string> = {
   FINANZAS: 'Finanzas / Pagos',
+  CUOTAS_PAGOS: 'Cuotas y Pagos',
+  REEMBOLSOS_TESORERIA: 'Reembolsos y Tesorería',
   FICHA_MEDICA: 'Ficha Médica',
   PASAJES_LOGISTICA: 'Pasajes / Logística',
+  PATRULLAS_UNIDADES: 'Patrullas y Unidades',
+  KIT_INDUMENTARIA: 'Kit e Indumentaria',
   CEDULA_LEGAL: 'Cédula / Documentos',
+  SOPORTE_PLATAFORMA: 'Soporte y Plataforma',
   CONSULTA_GENERAL: 'Consulta General',
 };
 

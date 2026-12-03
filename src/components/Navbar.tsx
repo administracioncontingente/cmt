@@ -7,6 +7,7 @@ import Image from 'next/image';
 import {
   Bell,
   FileText,
+  FolderTree,
   Heart,
   HeartPulse,
   LayoutDashboard,
@@ -31,6 +32,7 @@ const NAV_ITEMS = [
   { href: '/', label: 'Panel', icon: LayoutDashboard },
   { href: '/nomina', label: 'Nómina', icon: Users },
   { href: '/finanzas', label: 'Tesorería', icon: Wallet },
+  { href: '/presupuesto', label: 'Presupuesto', icon: FolderTree },
   { href: '/salud', label: 'Salud', icon: HeartPulse },
   { href: '/kit', label: 'Kit & Tallas', icon: Shirt },
   { href: '/documentos', label: 'Evento & Docs', icon: FileText },
