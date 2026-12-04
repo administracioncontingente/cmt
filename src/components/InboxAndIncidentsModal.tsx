@@ -174,10 +174,6 @@ export function CrmWorkspace({
   const [selectedIncident, setSelectedIncident] = useState<IncidentDTO | null>(null);
   const [loadingIncidentDetail, setLoadingIncidentDetail] = useState(false);
   const [updatingAssignee, setUpdatingAssignee] = useState(false);
-  const [updatingSupervisor, setUpdatingSupervisor] = useState(false);
-  const [escalatingTicket, setEscalatingTicket] = useState(false);
-  const [showEscalationForm, setShowEscalationForm] = useState(false);
-  const [escalationReason, setEscalationReason] = useState('');
 
   // New ticket modal state
   const [showNewTicketModal, setShowNewTicketModal] = useState(false);
@@ -186,7 +182,6 @@ export function CrmWorkspace({
   const [newTicketCategory, setNewTicketCategory] = useState('CONSULTA_GENERAL');
   const [newTicketPriority, setNewTicketPriority] = useState('MEDIA');
   const [newTicketAssignedToId, setNewTicketAssignedToId] = useState('');
-  const [newTicketSupervisorId, setNewTicketSupervisorId] = useState('');
   const [newTicketDescription, setNewTicketDescription] = useState('');
   const [newTicketParticipantId, setNewTicketParticipantId] = useState('');
   const [selectedNewTicketParticipant, setSelectedNewTicketParticipant] = useState<ParticipantDTO | null>(null);
@@ -574,7 +569,6 @@ export function CrmWorkspace({
     );
     setNewTicketParticipantId(msg.participantId || '');
     setNewTicketAssignedToId(currentUser?.id || '');
-    setNewTicketSupervisorId('');
     setSelectedNewTicketParticipant(null);
     setNewTicketParticipantQuery('');
     setNewTicketParticipantCandidates([]);
@@ -611,7 +605,6 @@ export function CrmWorkspace({
     setNewTicketCategory('CONSULTA_GENERAL');
     setNewTicketPriority('MEDIA');
     setNewTicketAssignedToId(currentUser?.id || '');
-    setNewTicketSupervisorId('');
     setNewTicketParticipantId('');
     setSelectedNewTicketParticipant(null);
     setNewTicketParticipantQuery('');
@@ -698,7 +691,6 @@ export function CrmWorkspace({
             category: newTicketCategory,
             priority: newTicketPriority,
             assignedToId: newTicketAssignedToId || undefined,
-            supervisorId: newTicketSupervisorId || undefined,
             customNotes: newTicketDescription,
           }),
         });
@@ -714,7 +706,6 @@ export function CrmWorkspace({
             category: newTicketCategory,
             priority: newTicketPriority,
             assignedToId: newTicketAssignedToId,
-            supervisorId: newTicketSupervisorId || null,
           }),
         });
       }
@@ -939,95 +930,6 @@ export function CrmWorkspace({
       console.error(err);
     } finally {
       setUpdatingAssignee(false);
-    }
-  };
-
-  // Definir / actualizar supervisor del ticket
-  const handleUpdateIncidentSupervisor = async (supervisorId: string) => {
-    if (!selectedIncident?.id || !canManageCrm) return;
-    setUpdatingSupervisor(true);
-    try {
-      const res = await fetch(`/api/incidents/${selectedIncident.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ supervisorId: supervisorId || null }),
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { incident: IncidentDTO };
-        setSelectedIncident((prev) =>
-          prev
-            ? {
-                ...prev,
-                ...data.incident,
-                comments: data.incident.comments ?? prev.comments,
-                messages: data.incident.messages ?? prev.messages,
-              }
-            : data.incident
-        );
-        setNotification({
-          type: 'success',
-          text: data.incident.supervisor
-            ? `Supervisor definido: ${data.incident.supervisor.name}.`
-            : 'Ticket sin supervisor asignado.',
-        });
-        await loadIncidents();
-      } else {
-        const errData = (await res.json()) as { error?: string };
-        setNotification({
-          type: 'error',
-          text: errData.error || 'No se pudo actualizar el supervisor.',
-        });
-      }
-    } catch (err: unknown) {
-      console.error(err);
-    } finally {
-      setUpdatingSupervisor(false);
-    }
-  };
-
-  // Escalar ticket al supervisor asignado
-  const handleEscalateIncident = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedIncident?.id || !canManageCrm) return;
-    setEscalatingTicket(true);
-    try {
-      const res = await fetch(`/api/incidents/${selectedIncident.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          escalate: true,
-          escalatedReason: escalationReason.trim() || undefined,
-        }),
-      });
-      const data = (await res.json()) as { incident?: IncidentDTO; error?: string };
-      if (!res.ok || !data.incident) {
-        setNotification({
-          type: 'error',
-          text: data.error || 'No se pudo escalar el ticket.',
-        });
-        return;
-      }
-      setSelectedIncident((prev) =>
-        prev
-          ? {
-              ...prev,
-              ...data.incident,
-              comments: data.incident?.comments ?? prev.comments,
-              messages: data.incident?.messages ?? prev.messages,
-            }
-          : data.incident || null
-      );
-      setShowEscalationForm(false);
-      setEscalationReason('');
-      setNotification({
-        type: 'success',
-        text: `Ticket escalado a ${data.incident.supervisor?.name || 'supervisor'}.`,
-      });
-      await loadIncidents();
-    } catch (err: unknown) {
-      console.error(err);
-    } finally {
-      setEscalatingTicket(false);
     }
   };
 
@@ -1747,11 +1649,6 @@ export function CrmWorkspace({
                                   ? `Asignado: ${inc.assignedTo.name}`
                                   : 'Sin asignar'}
                               </span>
-                              {inc.escalatedAt && (
-                                <span className="px-2 py-0.5 rounded bg-red-100 text-red-800 border border-red-300 font-bold">
-                                  ESCALADO
-                                </span>
-                              )}
                             </div>
                             <span className="font-bold text-red-700">Prioridad: {inc.priority}</span>
                           </div>
@@ -1895,97 +1792,6 @@ export function CrmWorkspace({
                               Asignarme
                             </button>
                           )}
-                      </div>
-
-                      {/* Supervisor & Escalation Row */}
-                      <div className="bg-[#F8FAFC] px-3 py-2 rounded-xl border border-slate-200 text-xs space-y-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <AlertTriangle
-                              className={`w-3.5 h-3.5 shrink-0 ${
-                                selectedIncident.escalatedAt ? 'text-red-600' : 'text-[#001558]'
-                              }`}
-                              aria-hidden="true"
-                            />
-                            <span className="text-[11px] font-bold text-slate-600 shrink-0">
-                              Supervisor / Escalamiento:
-                            </span>
-                            {canManageCrm ? (
-                              <select
-                                aria-label="Seleccionar supervisor del ticket"
-                                disabled={updatingSupervisor}
-                                value={selectedIncident.supervisorId || ''}
-                                onChange={(e) =>
-                                  void handleUpdateIncidentSupervisor(e.target.value)
-                                }
-                                className="bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] font-bold text-[#001558] focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none disabled:opacity-50"
-                              >
-                                <option value="">Sin supervisor</option>
-                                {assignableUsers.map((u) => (
-                                  <option key={u.id} value={u.id}>
-                                    {u.name}
-                                  </option>
-                                ))}
-                              </select>
-                            ) : (
-                              <span className="font-bold text-[#001558] truncate">
-                                {selectedIncident.supervisor?.name || 'Sin supervisor'}
-                              </span>
-                            )}
-                            {selectedIncident.escalatedAt && (
-                              <span className="px-2 py-0.5 rounded bg-red-100 text-red-800 border border-red-300 text-[10px] font-bold">
-                                ESCALADO
-                              </span>
-                            )}
-                          </div>
-                          {canManageCrm && selectedIncident.supervisorId && (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setShowEscalationForm((v) => !v);
-                                setEscalationReason('');
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 border border-red-300 text-red-800 text-[11px] font-bold transition cursor-pointer"
-                            >
-                              {selectedIncident.escalatedAt ? 'Re-escalar' : 'Escalar a Supervisor'}
-                            </button>
-                          )}
-                        </div>
-
-                        {selectedIncident.escalatedAt && selectedIncident.escalatedReason && (
-                          <p className="text-[11px] text-red-800 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5">
-                            <strong>Motivo de escalamiento:</strong> {selectedIncident.escalatedReason}
-                          </p>
-                        )}
-
-                        {showEscalationForm && canManageCrm && (
-                          <form
-                            onSubmit={(e) => void handleEscalateIncident(e)}
-                            className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-200"
-                          >
-                            <input
-                              type="text"
-                              value={escalationReason}
-                              onChange={(e) => setEscalationReason(e.target.value)}
-                              placeholder="Motivo del escalamiento (opcional)..."
-                              className="flex-1 min-w-[180px] bg-white border border-slate-300 rounded-lg px-2.5 py-1 text-[11px] text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:outline-none"
-                            />
-                            <button
-                              type="submit"
-                              disabled={escalatingTicket}
-                              className="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-bold cursor-pointer disabled:opacity-50"
-                            >
-                              {escalatingTicket ? 'Escalando...' : 'Confirmar'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setShowEscalationForm(false)}
-                              className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 text-[11px] font-bold cursor-pointer"
-                            >
-                              Cancelar
-                            </button>
-                          </form>
-                        )}
                       </div>
 
                       {/* Participant Snapshot */}
@@ -2713,57 +2519,33 @@ export function CrmWorkspace({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label
-                    htmlFor="crm-ticket-assignee"
-                    className="block text-[11px] font-bold text-slate-700 mb-1"
-                  >
-                    Asignar a (Responsable)
-                  </label>
-                  <select
-                    id="crm-ticket-assignee"
-                    value={newTicketAssignedToId}
-                    onChange={(e) => setNewTicketAssignedToId(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
-                  >
-                    <option value="">Sin asignar</option>
-                    {currentUser && (
-                      <option value={currentUser.id}>
-                        Asignarme a mí ({currentUser.name})
-                      </option>
-                    )}
-                    {assignableUsers
-                      .filter((u) => u.id !== currentUser?.id)
-                      .map((u) => (
-                        <option key={u.id} value={u.id}>
-                          {u.name} ({u.email})
-                        </option>
-                      ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="crm-ticket-supervisor"
-                    className="block text-[11px] font-bold text-slate-700 mb-1"
-                  >
-                    Supervisor / Escalamiento
-                  </label>
-                  <select
-                    id="crm-ticket-supervisor"
-                    value={newTicketSupervisorId}
-                    onChange={(e) => setNewTicketSupervisorId(e.target.value)}
-                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
-                  >
-                    <option value="">Sin supervisor</option>
-                    {assignableUsers.map((u) => (
+              <div>
+                <label
+                  htmlFor="crm-ticket-assignee"
+                  className="block text-[11px] font-bold text-slate-700 mb-1"
+                >
+                  Asignar a (Responsable)
+                </label>
+                <select
+                  id="crm-ticket-assignee"
+                  value={newTicketAssignedToId}
+                  onChange={(e) => setNewTicketAssignedToId(e.target.value)}
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
+                >
+                  <option value="">Sin asignar</option>
+                  {currentUser && (
+                    <option value={currentUser.id}>
+                      Asignarme a mí ({currentUser.name})
+                    </option>
+                  )}
+                  {assignableUsers
+                    .filter((u) => u.id !== currentUser?.id)
+                    .map((u) => (
                       <option key={u.id} value={u.id}>
                         {u.name} ({u.email})
                       </option>
                     ))}
-                  </select>
-                </div>
+                </select>
               </div>
 
               <div>

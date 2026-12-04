@@ -98,9 +98,8 @@ model User {
   updatedAt         DateTime          @updatedAt
   payments          Payment[]
   memberships       EventMembership[]
-  assignedIncidents   Incident[]        @relation("AssignedIncidents")
-  createdIncidents    Incident[]        @relation("CreatedIncidents")
-  supervisedIncidents Incident[]        @relation("SupervisedIncidents")
+  assignedIncidents Incident[]        @relation("AssignedIncidents")
+  createdIncidents  Incident[]        @relation("CreatedIncidents")
   incidentComments    IncidentComment[]
   uploadedDocuments   EventDocument[]
   bulkEmailCampaigns  BulkEmailCampaign[]
@@ -496,11 +495,6 @@ model Incident {
   assignedTo      User?             @relation("AssignedIncidents", fields: [assignedToId], references: [id], onDelete: SetNull)
   createdById     String?
   createdBy       User?             @relation("CreatedIncidents", fields: [createdById], references: [id], onDelete: SetNull)
-  supervisorId    String?
-  supervisor      User?             @relation("SupervisedIncidents", fields: [supervisorId], references: [id], onDelete: SetNull)
-
-  escalatedAt     DateTime?
-  escalatedReason String?
 
   resolutionNotes String?
   resolvedAt      DateTime?

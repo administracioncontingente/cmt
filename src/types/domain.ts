@@ -284,14 +284,6 @@ export interface IncidentDTO {
     name: string;
     email?: string;
   } | null;
-  supervisorId?: string | null;
-  supervisor?: {
-    id: string;
-    name: string;
-    email?: string;
-  } | null;
-  escalatedAt?: string | Date | null;
-  escalatedReason?: string | null;
   resolutionNotes?: string | null;
   resolvedAt?: string | Date | null;
   createdAt: string | Date;
