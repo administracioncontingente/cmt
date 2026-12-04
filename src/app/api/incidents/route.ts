@@ -135,6 +135,9 @@ export async function GET(req: NextRequest) {
         createdBy: {
           select: { id: true, name: true, email: true },
         },
+        supervisor: {
+          select: { id: true, name: true, email: true },
+        },
         _count: {
           select: {
             messages: true,
@@ -206,6 +209,7 @@ export async function POST(req: NextRequest) {
       category?: unknown;
       priority?: unknown;
       assignedToId?: unknown;
+      supervisorId?: unknown;
     };
 
     const paramEventId =
@@ -290,30 +294,42 @@ export async function POST(req: NextRequest) {
 
     const description =
       typeof body.description === 'string' ? body.description.trim() : '';
+    const resolveEventUser = async (rawId: unknown, errorMessage: string) => {
+      if (typeof rawId !== 'string' || !rawId.trim()) return { id: null as string | null };
+      const valid = await prisma.user.findFirst({
+        where: {
+          id: rawId.trim(),
+          OR: [
+            { role: 'SUPER_ADMIN' },
+            { memberships: { some: { eventId: activeEventId } } },
+          ],
+        },
+        select: { id: true },
+      });
+      if (!valid) {
+        return { error: NextResponse.json({ error: errorMessage }, { status: 400 }) };
+      }
+      return { id: valid.id };
+    };
+
     let assignedToId: string | null = user.id;
     if (body.assignedToId !== undefined) {
-      if (typeof body.assignedToId === 'string' && body.assignedToId.trim()) {
-        const candidateId = body.assignedToId.trim();
-        const validAssignee = await prisma.user.findFirst({
-          where: {
-            id: candidateId,
-            OR: [
-              { role: 'SUPER_ADMIN' },
-              { memberships: { some: { eventId: activeEventId } } },
-            ],
-          },
-          select: { id: true },
-        });
-        if (!validAssignee) {
-          return NextResponse.json(
-            { error: 'El usuario asignado no tiene acceso a este evento' },
-            { status: 400 }
-          );
-        }
-        assignedToId = validAssignee.id;
-      } else {
-        assignedToId = null;
-      }
+      const res = await resolveEventUser(
+        body.assignedToId,
+        'El usuario asignado no tiene acceso a este evento'
+      );
+      if (res.error) return res.error;
+      assignedToId = res.id;
+    }
+
+    let supervisorId: string | null = null;
+    if (body.supervisorId !== undefined) {
+      const res = await resolveEventUser(
+        body.supervisorId,
+        'El supervisor seleccionado no tiene acceso a este evento'
+      );
+      if (res.error) return res.error;
+      supervisorId = res.id;
     }
 
     const incident = await createIncidentWithUniqueTicket(
@@ -331,6 +347,7 @@ export async function POST(req: NextRequest) {
             status: 'ABIERTA',
             assignedToId,
             createdById: user.id,
+            supervisorId,
             comments: {
               create: {
                 userId: user.id,
@@ -351,6 +368,9 @@ export async function POST(req: NextRequest) {
               },
             },
             assignedTo: {
+              select: { id: true, name: true, email: true },
+            },
+            supervisor: {
               select: { id: true, name: true, email: true },
             },
           },

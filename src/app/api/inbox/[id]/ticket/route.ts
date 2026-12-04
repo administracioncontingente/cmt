@@ -24,6 +24,7 @@ export async function POST(
       category?: unknown;
       priority?: unknown;
       assignedToId?: unknown;
+      supervisorId?: unknown;
       title?: unknown;
       customNotes?: unknown;
     };
@@ -85,15 +86,11 @@ export async function POST(
       typeof body.customNotes === 'string' && body.customNotes.trim()
         ? body.customNotes.trim()
         : `Caso originado desde correo: ${message.subject}`;
-    const requestedAssigneeId =
-      typeof body.assignedToId === 'string' && body.assignedToId.trim()
-        ? body.assignedToId.trim()
-        : null;
-
-    if (requestedAssigneeId) {
+    const validateEventUser = async (candidateId: string | null, errorMessage: string) => {
+      if (!candidateId) return null;
       const targetUser = await prisma.user.findFirst({
         where: {
-          id: requestedAssigneeId,
+          id: candidateId,
           OR: [
             { role: 'SUPER_ADMIN' },
             { memberships: { some: { eventId: message.eventId } } },
@@ -102,12 +99,30 @@ export async function POST(
         select: { id: true },
       });
       if (!targetUser) {
-        return NextResponse.json(
-          { error: 'El usuario asignado no existe o no pertenece a este evento' },
-          { status: 400 }
-        );
+        return NextResponse.json({ error: errorMessage }, { status: 400 });
       }
-    }
+      return null;
+    };
+
+    const requestedAssigneeId =
+      typeof body.assignedToId === 'string' && body.assignedToId.trim()
+        ? body.assignedToId.trim()
+        : null;
+    const assigneeErr = await validateEventUser(
+      requestedAssigneeId,
+      'El usuario asignado no existe o no pertenece a este evento'
+    );
+    if (assigneeErr) return assigneeErr;
+
+    const requestedSupervisorId =
+      typeof body.supervisorId === 'string' && body.supervisorId.trim()
+        ? body.supervisorId.trim()
+        : null;
+    const supervisorErr = await validateEventUser(
+      requestedSupervisorId,
+      'El supervisor seleccionado no existe o no pertenece a este evento'
+    );
+    if (supervisorErr) return supervisorErr;
 
     const resolvedAssignedToId = requestedAssigneeId || user.id;
 
@@ -127,6 +142,7 @@ export async function POST(
               status: 'ABIERTA',
               assignedToId: resolvedAssignedToId,
               createdById: user.id,
+              supervisorId: requestedSupervisorId,
               messages: {
                 connect: { id: message.id },
               },
@@ -150,6 +166,13 @@ export async function POST(
                 },
               },
               assignedTo: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                },
+              },
+              supervisor: {
                 select: {
                   id: true,
                   name: true,

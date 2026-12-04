@@ -46,6 +46,9 @@ export async function GET(
         createdBy: {
           select: { id: true, name: true, email: true },
         },
+        supervisor: {
+          select: { id: true, name: true, email: true },
+        },
         messages: {
           orderBy: { date: 'asc' },
         },
@@ -178,7 +181,7 @@ export async function PUT(
   try {
     const existing = await prisma.incident.findUnique({
       where: { id },
-      select: { id: true, eventId: true },
+      select: { id: true, eventId: true, supervisorId: true },
     });
 
     if (!existing) {
@@ -197,6 +200,9 @@ export async function PUT(
       priority?: unknown;
       category?: unknown;
       assignedToId?: unknown;
+      supervisorId?: unknown;
+      escalate?: unknown;
+      escalatedReason?: unknown;
       resolutionNotes?: unknown;
     };
 
@@ -238,29 +244,76 @@ export async function PUT(
       data.category = body.category;
     }
 
-    if (body.assignedToId !== undefined) {
-      if (typeof body.assignedToId === 'string' && body.assignedToId.trim()) {
-        const candidateId = body.assignedToId.trim();
-        const validAssignee = await prisma.user.findFirst({
-          where: {
-            id: candidateId,
-            OR: [
-              { role: 'SUPER_ADMIN' },
-              { memberships: { some: { eventId: existing.eventId } } },
-            ],
-          },
-          select: { id: true },
-        });
-        if (!validAssignee) {
-          return NextResponse.json(
-            { error: 'El usuario asignado no tiene acceso a este evento' },
-            { status: 400 }
-          );
-        }
-        data.assignedTo = { connect: { id: validAssignee.id } };
-      } else {
-        data.assignedTo = { disconnect: true };
+    const findValidEventUser = async (rawId: unknown, errorMessage: string) => {
+      if (typeof rawId !== 'string' || !rawId.trim()) return { user: null };
+      const validUser = await prisma.user.findFirst({
+        where: {
+          id: rawId.trim(),
+          OR: [
+            { role: 'SUPER_ADMIN' },
+            { memberships: { some: { eventId: existing.eventId } } },
+          ],
+        },
+        select: { id: true, name: true },
+      });
+      if (!validUser) {
+        return { error: NextResponse.json({ error: errorMessage }, { status: 400 }) };
       }
+      return { user: validUser };
+    };
+
+    if (body.assignedToId !== undefined) {
+      const res = await findValidEventUser(
+        body.assignedToId,
+        'El usuario asignado no tiene acceso a este evento'
+      );
+      if (res.error) return res.error;
+      data.assignedTo = res.user ? { connect: { id: res.user.id } } : { disconnect: true };
+    }
+
+    let nextSupervisorId: string | null | undefined = undefined;
+    let nextSupervisorName: string | null = null;
+    if (body.supervisorId !== undefined) {
+      const res = await findValidEventUser(
+        body.supervisorId,
+        'El supervisor seleccionado no tiene acceso a este evento'
+      );
+      if (res.error) return res.error;
+      nextSupervisorId = res.user ? res.user.id : null;
+      nextSupervisorName = res.user ? res.user.name : null;
+      data.supervisor = res.user ? { connect: { id: res.user.id } } : { disconnect: true };
+    }
+
+    let escalationComment: string | null = null;
+    if (body.escalate === true) {
+      const targetSupervisorId =
+        nextSupervisorId !== undefined ? nextSupervisorId : existing.supervisorId;
+      if (!targetSupervisorId) {
+        return NextResponse.json(
+          { error: 'Debes definir un supervisor antes de escalar el ticket' },
+          { status: 400 }
+        );
+      }
+      let supervisorLabel = nextSupervisorName;
+      if (!supervisorLabel) {
+        const sup = await prisma.user.findUnique({
+          where: { id: targetSupervisorId },
+          select: { name: true },
+        });
+        supervisorLabel = sup?.name || 'Supervisor';
+      }
+      const reason =
+        typeof body.escalatedReason === 'string' && body.escalatedReason.trim()
+          ? body.escalatedReason.trim()
+          : null;
+      data.escalatedAt = new Date();
+      data.escalatedReason = reason;
+      escalationComment = `Ticket escalado al supervisor ${supervisorLabel} por ${user.name}.${
+        reason ? ` Motivo: ${reason}` : ''
+      }`;
+    } else if (body.escalate === false) {
+      data.escalatedAt = null;
+      data.escalatedReason = null;
     }
 
     const resolutionNotesText =
@@ -289,6 +342,18 @@ export async function PUT(
         });
       }
 
+      if (escalationComment) {
+        await tx.incidentComment.create({
+          data: {
+            incidentId: id,
+            userId: user.id,
+            authorName: user.name,
+            content: escalationComment,
+            isInternal: true,
+          },
+        });
+      }
+
       return tx.incident.update({
         where: { id },
         data,
@@ -310,6 +375,9 @@ export async function PUT(
             select: { id: true, name: true, email: true },
           },
           createdBy: {
+            select: { id: true, name: true, email: true },
+          },
+          supervisor: {
             select: { id: true, name: true, email: true },
           },
           messages: {
@@ -348,7 +416,7 @@ export async function DELETE(
   try {
     const existing = await prisma.incident.findUnique({
       where: { id },
-      select: { id: true, eventId: true },
+      select: { id: true, eventId: true, supervisorId: true },
     });
 
     if (!existing) {
