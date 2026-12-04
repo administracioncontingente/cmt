@@ -44,6 +44,11 @@ export const PORTAL_TICKET_CATEGORIES = [
     hint: 'Tallas de camisas, guayaberas, pañolines o merchandising.',
   },
   {
+    value: 'SEGURO',
+    label: 'Seguro',
+    hint: 'Póliza de asistencia en viaje, coberturas, vouchers o aseguradora.',
+  },
+  {
     value: 'CEDULA_LEGAL',
     label: 'Documentos legales',
     hint: 'Cédula, pasaporte, autorizaciones notariales o permisos.',

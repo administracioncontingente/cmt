@@ -588,7 +588,9 @@ export function CrmWorkspace({
       ? 'KIT_INDUMENTARIA'
       : /inscripci[oó]n|portal|acceso|run/.test(subj)
       ? 'SOPORTE_PLATAFORMA'
-      : /pasaje|vuelo|seguro|p[oó]liza/.test(subj)
+      : /seguro|p[oó]liza|mawdy|assist\s*card|asistencia en viaje/.test(subj)
+      ? 'SEGURO'
+      : /pasaje|vuelo/.test(subj)
       ? 'PASAJES_LOGISTICA'
       : 'CONSULTA_GENERAL';
     setNewTicketCategory(autoCategory);

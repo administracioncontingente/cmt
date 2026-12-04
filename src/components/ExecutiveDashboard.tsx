@@ -80,6 +80,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   PASAJES_LOGISTICA: 'Pasajes / Logística',
   PATRULLAS_UNIDADES: 'Patrullas y Unidades',
   KIT_INDUMENTARIA: 'Kit e Indumentaria',
+  SEGURO: 'Seguro',
   CEDULA_LEGAL: 'Cédula / Documentos',
   SOPORTE_PLATAFORMA: 'Soporte y Plataforma',
   ROSTERFY: 'Rosterfy',
