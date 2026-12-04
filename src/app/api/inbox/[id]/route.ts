@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
 import { apiErrorResponse } from '@/lib/apiUtils';
 import { fetchGoogleThreadLive } from '@/lib/googleWorkspace';
+import { ingestEmailMessage } from '@/lib/inboxSync';
 
 export async function GET(
   req: NextRequest,
@@ -44,11 +45,43 @@ export async function GET(
     let liveError: string | null = null;
     let threadMessages: unknown[] = [];
 
-    if (message.googleThreadId && !message.googleThreadId.startsWith('thread_')) {
+    const dbThread = message.googleThreadId
+      ? await prisma.emailMessage.findMany({
+          where: {
+            eventId: message.eventId,
+            googleThreadId: message.googleThreadId,
+          },
+          orderBy: { date: 'asc' },
+        })
+      : [message];
+
+    const needsBodyHydration =
+      Boolean(message.googleThreadId && !message.googleThreadId.startsWith('thread_')) &&
+      (dbThread.length === 0 || dbThread.some((m) => !m.bodyText && !m.bodyHtml));
+
+    if (needsBodyHydration && message.googleThreadId) {
       try {
         const live = await fetchGoogleThreadLive(
           message.eventId,
           message.googleThreadId
+        );
+        // Persist fetched bodies & SENT replies in DB so future opens don't hit Gmail
+        await Promise.all(
+          live.messages.map((lm) =>
+            ingestEmailMessage(message.eventId, message.accountId || null, {
+              googleMessageId: lm.googleMessageId,
+              googleThreadId: lm.googleThreadId,
+              senderEmail: lm.senderEmail,
+              senderName: lm.senderName,
+              recipientEmail: lm.recipientEmail,
+              subject: lm.subject,
+              snippet: lm.snippet,
+              bodyText: lm.bodyText,
+              date: lm.date,
+              hasAttachments: lm.hasAttachments,
+              labels: lm.labels ? (JSON.parse(lm.labels) as string[]) : undefined,
+            })
+          )
         );
         threadMessages = live.messages;
         liveFromGmail = true;
@@ -61,16 +94,10 @@ export async function GET(
     }
 
     if (!liveFromGmail) {
-      const dbThread = message.googleThreadId
-        ? await prisma.emailMessage.findMany({
-            where: {
-              eventId: message.eventId,
-              googleThreadId: message.googleThreadId,
-            },
-            orderBy: { date: 'asc' },
-          })
-        : [];
-      threadMessages = dbThread.length > 0 ? dbThread : [message];
+      threadMessages = (dbThread.length > 0 ? dbThread : [message]).map((m) => ({
+        ...m,
+        isSent: m.labels ? m.labels.includes('"SENT"') : false,
+      }));
     }
 
     const gmailUrl = message.googleThreadId

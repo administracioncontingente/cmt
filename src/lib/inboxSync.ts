@@ -99,12 +99,12 @@ export async function ingestEmailMessage(
   accountId: string | null,
   data: SyncedMessageData
 ) {
-  // Intentar match inteligente solo con remitente y asunto (sin almacenar cuerpo)
+  // Intentar match inteligente con remitente, asunto y cuerpo
   const directMatch = await matchParticipantForMessage(
     eventId,
     data.senderEmail,
     data.subject,
-    ''
+    data.bodyText || ''
   );
 
   // Heredar participante o ticket si el hilo (googleThreadId) ya está asociado
@@ -146,9 +146,9 @@ export async function ingestEmailMessage(
       senderName: data.senderName,
       recipientEmail: data.recipientEmail,
       subject: data.subject,
-      snippet: null,
-      bodyText: null,
-      bodyHtml: null,
+      snippet: data.snippet ?? null,
+      bodyText: data.bodyText ?? null,
+      bodyHtml: data.bodyHtml ?? null,
       date: data.date,
       hasAttachments: Boolean(data.hasAttachments),
       labels: data.labels ? JSON.stringify(data.labels) : null,
@@ -164,9 +164,9 @@ export async function ingestEmailMessage(
       senderName: data.senderName,
       recipientEmail: data.recipientEmail,
       subject: data.subject,
-      snippet: null,
-      bodyText: null,
-      bodyHtml: null,
+      snippet: data.snippet ?? null,
+      bodyText: data.bodyText ?? null,
+      bodyHtml: data.bodyHtml ?? null,
       date: data.date,
       hasAttachments: Boolean(data.hasAttachments),
       labels: data.labels ? JSON.stringify(data.labels) : null,

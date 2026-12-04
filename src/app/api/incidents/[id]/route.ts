@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
 import { apiErrorResponse } from '@/lib/apiUtils';
 import { fetchGoogleThreadLive, LiveThreadMessageDTO } from '@/lib/googleWorkspace';
+import { ingestEmailMessage } from '@/lib/inboxSync';
 import {
   isValidIncidentCategory,
   isValidIncidentPriority,
@@ -68,9 +69,11 @@ export async function GET(
       );
     }
 
-    const threadIds = Array.from(
+    // Only fetch from Gmail for threads that don't yet have stored bodies in DB
+    const threadIdsNeedingHydration = Array.from(
       new Set(
         incident.messages
+          .filter((m) => !m.bodyText && !m.bodyHtml)
           .map((m) => m.googleThreadId?.trim())
           .filter((tid): tid is string => Boolean(tid && !tid.startsWith('thread_')))
       )
@@ -81,17 +84,38 @@ export async function GET(
       isSent: m.labels ? m.labels.includes('"SENT"') : false,
     }));
 
-    if (threadIds.length > 0) {
+    if (threadIdsNeedingHydration.length > 0) {
       const liveResults = await Promise.allSettled(
-        threadIds.map((tid) => fetchGoogleThreadLive(incident.eventId, tid))
+        threadIdsNeedingHydration.map((tid) => fetchGoogleThreadLive(incident.eventId, tid))
       );
 
       const liveByThread = new Map<string, LiveThreadMessageDTO[]>();
+      const persistOps: Promise<unknown>[] = [];
       liveResults.forEach((res, idx) => {
         if (res.status === 'fulfilled' && res.value.messages.length > 0) {
-          liveByThread.set(threadIds[idx], res.value.messages);
+          liveByThread.set(threadIdsNeedingHydration[idx], res.value.messages);
+          for (const lm of res.value.messages) {
+            persistOps.push(
+              ingestEmailMessage(incident.eventId, null, {
+                googleMessageId: lm.googleMessageId,
+                googleThreadId: lm.googleThreadId,
+                senderEmail: lm.senderEmail,
+                senderName: lm.senderName,
+                recipientEmail: lm.recipientEmail,
+                subject: lm.subject,
+                snippet: lm.snippet,
+                bodyText: lm.bodyText,
+                date: lm.date,
+                hasAttachments: lm.hasAttachments,
+                labels: lm.labels ? (JSON.parse(lm.labels) as string[]) : undefined,
+              })
+            );
+          }
         }
       });
+      if (persistOps.length > 0) {
+        await Promise.allSettled(persistOps);
+      }
 
       if (liveByThread.size > 0) {
         const seenKeys = new Set<string>();

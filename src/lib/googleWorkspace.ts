@@ -369,7 +369,6 @@ export async function syncGoogleInboxForEvent(
   hasMore: boolean;
 }> {
   const maxResults = Math.min(Math.max(options.maxResults ?? 50, 1), 100);
-  const query = options.query ?? 'in:inbox -in:spam -in:trash';
 
   const account = await prisma.emailAccount.findFirst({
     where: { eventId, provider: 'GOOGLE' },
@@ -380,6 +379,23 @@ export async function syncGoogleInboxForEvent(
     throw new Error(
       'No hay una cuenta de Google Workspace conectada para este evento.'
     );
+  }
+
+  let query = options.query ?? '-in:spam -in:trash';
+  if (!options.query && !options.pageToken) {
+    let sinceDate = account.lastSyncedAt;
+    if (!sinceDate) {
+      const latestMsg = await prisma.emailMessage.findFirst({
+        where: { eventId },
+        orderBy: { date: 'desc' },
+        select: { date: true },
+      });
+      sinceDate = latestMsg?.date || null;
+    }
+    if (sinceDate) {
+      const afterEpochSec = Math.max(0, Math.floor(sinceDate.getTime() / 1000) - 60);
+      query = `${query} after:${afterEpochSec}`;
+    }
   }
 
   await prisma.emailAccount.update({
@@ -442,6 +458,8 @@ export async function syncGoogleInboxForEvent(
     const skippedCount = messageRefs.length - missingRefs.length;
     let syncedCount = 0;
 
+    let maxSyncedDate: Date | null = account.lastSyncedAt || null;
+
     // Fetch & ingest missing messages in concurrent batches of 10
     const CONCURRENCY = 10;
     for (let i = 0; i < missingRefs.length; i += CONCURRENCY) {
@@ -449,7 +467,7 @@ export async function syncGoogleInboxForEvent(
       const fetched = await Promise.all(
         batch.map(async (ref) => {
           const msgRes = await fetch(
-            `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=metadata&metadataHeaders=From&metadataHeaders=To&metadataHeaders=Subject&metadataHeaders=Date`,
+            `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(ref.id)}?format=full`,
             { headers: { Authorization: `Bearer ${accessToken}` } }
           );
           if (!msgRes.ok) return null;
@@ -478,6 +496,20 @@ export async function syncGoogleInboxForEvent(
               ? new Date(dateStr)
               : new Date();
 
+        const { text, html, hasAttachments } = extractGmailBodies(msgData.payload);
+        const plainFallback =
+          text ||
+          (html
+            ? html
+                .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+                .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+                .replace(/<[^>]+>/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim()
+            : '') ||
+          msgData.snippet ||
+          '';
+
         const syncedPayload: SyncedMessageData = {
           googleMessageId: msgData.id,
           googleThreadId: msgData.threadId,
@@ -485,13 +517,19 @@ export async function syncGoogleInboxForEvent(
           senderName: fromParsed.name,
           recipientEmail: toParsed.email || accountEmail,
           subject,
+          snippet: msgData.snippet,
+          bodyText: plainFallback,
+          bodyHtml: html || undefined,
           date: parsedDate,
-          hasAttachments: false,
+          hasAttachments,
           labels: msgData.labelIds || ['INBOX'],
         };
 
         await ingestEmailMessage(eventId, account.id, syncedPayload);
         syncedCount++;
+        if (!maxSyncedDate || parsedDate > maxSyncedDate) {
+          maxSyncedDate = parsedDate;
+        }
       }
     }
 
@@ -501,7 +539,7 @@ export async function syncGoogleInboxForEvent(
       where: { id: account.id },
       data: {
         syncStatus: 'SUCCESS',
-        lastSyncedAt: new Date(),
+        lastSyncedAt: maxSyncedDate || new Date(),
         lastError: null,
       },
     });
