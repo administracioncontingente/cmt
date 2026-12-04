@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
@@ -954,6 +954,43 @@ export function CrmWorkspace({
     incidentMetrics.EN_PROCESO +
     (incidentMetrics.ESPERANDO_RESPUESTA || 0);
 
+  const groupedThreads = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        threadKey: string;
+        latestMsg: EmailMessageDTO;
+        count: number;
+        participant: EmailMessageDTO['participant'];
+        ticket: EmailMessageDTO['ticket'];
+      }
+    >();
+    for (const msg of messages) {
+      const key = msg.googleThreadId?.trim() || `msg:${msg.id}`;
+      const existing = map.get(key);
+      if (!existing) {
+        map.set(key, {
+          threadKey: key,
+          latestMsg: msg,
+          count: 1,
+          participant: msg.participant || null,
+          ticket: msg.ticket || null,
+        });
+      } else {
+        existing.count += 1;
+        if (new Date(msg.date).getTime() > new Date(existing.latestMsg.date).getTime()) {
+          existing.latestMsg = msg;
+        }
+        if (!existing.participant && msg.participant) existing.participant = msg.participant;
+        if (!existing.ticket && msg.ticket) existing.ticket = msg.ticket;
+      }
+    }
+    return Array.from(map.values()).sort(
+      (a, b) =>
+        new Date(b.latestMsg.date).getTime() - new Date(a.latestMsg.date).getTime()
+    );
+  }, [messages]);
+
   const workspaceCard = (
     <div
       className={
@@ -1354,7 +1391,7 @@ export function CrmWorkspace({
                       <Loader2 className="w-4 h-4 animate-spin text-[#001558]" />
                       <span>Cargando mensajes...</span>
                     </div>
-                  ) : messages.length === 0 ? (
+                  ) : groupedThreads.length === 0 ? (
                     <div className="p-8 text-center text-xs text-slate-500 space-y-3">
                       <Mail className="w-8 h-8 mx-auto text-slate-400 stroke-1" />
                       <p>No se encontraron correos con los filtros actuales.</p>
@@ -1376,12 +1413,18 @@ export function CrmWorkspace({
                       )}
                     </div>
                   ) : (
-                    messages.map((msg) => {
-                      const isSelected = selectedMessage?.id === msg.id;
+                    groupedThreads.map((thread) => {
+                      const msg = thread.latestMsg;
+                      const selectedKey =
+                        selectedMessage?.googleThreadId?.trim() ||
+                        (selectedMessage ? `msg:${selectedMessage.id}` : null);
+                      const isSelected = selectedKey === thread.threadKey;
+                      const effectiveParticipant = thread.participant || msg.participant;
+                      const effectiveTicket = thread.ticket || msg.ticket;
                       return (
                         <button
                           type="button"
-                          key={msg.id}
+                          key={thread.threadKey}
                           onClick={() => void handleSelectMessage(msg)}
                           className={`w-full p-3.5 transition cursor-pointer text-left block ${
                             isSelected
@@ -1390,9 +1433,16 @@ export function CrmWorkspace({
                           }`}
                         >
                           <div className="flex items-center justify-between gap-2 mb-1">
-                            <span className="font-bold text-xs text-[#001558] truncate">
-                              {msg.senderName || msg.senderEmail}
-                            </span>
+                            <div className="flex items-center gap-1.5 min-w-0">
+                              <span className="font-bold text-xs text-[#001558] truncate">
+                                {msg.senderName || msg.senderEmail}
+                              </span>
+                              {thread.count > 1 && (
+                                <span className="px-1.5 py-0.5 rounded-full bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 text-[10px] font-black shrink-0">
+                                  {thread.count}
+                                </span>
+                              )}
+                            </div>
                             <span className="text-[10px] text-slate-500 whitespace-nowrap">
                               {new Date(msg.date).toLocaleDateString('es-CL', {
                                 day: '2-digit',
@@ -1410,10 +1460,10 @@ export function CrmWorkspace({
                           {/* Badges */}
                           <div className="flex items-center justify-between gap-2 text-[10px] flex-wrap">
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              {msg.participant ? (
+                              {effectiveParticipant ? (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
                                   <User className="w-3 h-3 text-emerald-600" />
-                                  {msg.participant.firstName} {msg.participant.lastName} ({msg.participant.rut})
+                                  {effectiveParticipant.firstName} {effectiveParticipant.lastName} ({effectiveParticipant.rut})
                                 </span>
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
@@ -1422,10 +1472,10 @@ export function CrmWorkspace({
                                 </span>
                               )}
 
-                              {msg.ticket && (
+                              {effectiveTicket && (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 font-bold">
                                   <Ticket className="w-3 h-3" />
-                                  {msg.ticket.ticketNumber}
+                                  {effectiveTicket.ticketNumber}
                                 </span>
                               )}
                             </div>
