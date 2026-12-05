@@ -210,6 +210,7 @@ model Participant {
   // Datos en el Contingente / Evento
   contingentRole       String        @default("Participante") // Participante, RESPONSABLE, IST, CMT, Responsable de Patrulla
   status               String        @default("CONFIRMADO")   // CONFIRMADO, PRE_INSCRITO, LISTA_ESPERA, RETIRADO / BAJA
+  withdrawnAt          DateTime?     // Fecha de baja / retiro del evento
   unitOrPatrol         String?
 
   // Asignaciones y Logística

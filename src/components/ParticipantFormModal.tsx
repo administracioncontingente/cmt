@@ -17,6 +17,14 @@ export interface ParticipantFormModalProps {
 const INPUT_CLASS =
   'w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all';
 
+function getTodayDateInputValue(): string {
+  const now = new Date();
+  const yyyy = now.getFullYear();
+  const mm = String(now.getMonth() + 1).padStart(2, '0');
+  const dd = String(now.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
 export function ParticipantFormModal({
   initialData,
   activeEvent,
@@ -52,6 +60,11 @@ export function ParticipantFormModal({
         : rawRole;
   const [contingentRole, setContingentRole] = useState(normalizedInitialRole);
   const [status, setStatus] = useState(initialData?.status || 'CONFIRMADO');
+  const [withdrawnAt, setWithdrawnAt] = useState(
+    initialData?.withdrawnAt
+      ? new Date(initialData.withdrawnAt).toISOString().split('T')[0]
+      : ''
+  );
   const [targetFeeUSD, setTargetFeeUSD] = useState(
     initialData?.targetFeeUSD !== null && initialData?.targetFeeUSD !== undefined
       ? String(initialData.targetFeeUSD)
@@ -168,6 +181,7 @@ export function ParticipantFormModal({
         city,
         contingentRole,
         status,
+        withdrawnAt: status === 'RETIRADO' ? withdrawnAt || null : null,
         targetFeeUSD: parsedTargetFee,
         scoutZone,
         scoutDistrict,
@@ -480,7 +494,15 @@ export function ParticipantFormModal({
                 <select
                   id="pf-status"
                   value={status}
-                  onChange={(e) => setStatus(e.target.value)}
+                  onChange={(e) => {
+                    const next = e.target.value;
+                    setStatus(next);
+                    if (next === 'RETIRADO' && !withdrawnAt) {
+                      setWithdrawnAt(getTodayDateInputValue());
+                    } else if (next !== 'RETIRADO') {
+                      setWithdrawnAt('');
+                    }
+                  }}
                   className={INPUT_CLASS}
                 >
                   <option value="CONFIRMADO">Confirmado</option>
@@ -488,6 +510,27 @@ export function ParticipantFormModal({
                   <option value="RETIRADO">Baja / Retirado</option>
                 </select>
               </div>
+
+              {status === 'RETIRADO' && (
+                <div>
+                  <label
+                    htmlFor="pf-withdrawn-at"
+                    className="block text-slate-700 mb-1 font-semibold"
+                  >
+                    Fecha de Baja
+                  </label>
+                  <input
+                    id="pf-withdrawn-at"
+                    type="date"
+                    value={withdrawnAt}
+                    onChange={(e) => setWithdrawnAt(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    Se autocompleta con hoy; puedes editarla o dejarla vacía.
+                  </p>
+                </div>
+              )}
 
               <div>
                 <label

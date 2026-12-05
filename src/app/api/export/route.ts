@@ -122,6 +122,9 @@ export async function GET(req: NextRequest) {
         'Segundo Apellido': p.secondLastName || '',
         'Rol Contingente': p.contingentRole,
         'Estado': p.status,
+        'Fecha de Baja': p.withdrawnAt
+          ? new Date(p.withdrawnAt).toISOString().split('T')[0]
+          : '',
         'Correo': p.email,
         'Teléfono': p.phone || '',
         'Comuna': p.commune || '',

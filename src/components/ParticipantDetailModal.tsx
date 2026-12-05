@@ -488,6 +488,11 @@ export function ParticipantDetailModal({
                     {data.financialStatusSheet}
                   </span>
                 )}
+                {data.withdrawnAt && (
+                  <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-300">
+                    Baja: {new Date(data.withdrawnAt).toLocaleDateString('es-CL', { timeZone: 'UTC' })}
+                  </span>
+                )}
               </div>
               <p className="text-xs text-slate-200 mt-0.5 truncate">
                 {data.scoutGroup ? `${data.scoutGroup} • ` : ''}
@@ -634,7 +639,9 @@ export function ParticipantDetailModal({
                     {targetFee > 0
                       ? `${Math.round((fin.totalPaid / targetFee) * 100)}% de la meta`
                       : data.status === 'RETIRADO'
-                        ? 'Participante dado de baja'
+                        ? data.withdrawnAt
+                          ? `Dado de baja el ${new Date(data.withdrawnAt).toLocaleDateString('es-CL', { timeZone: 'UTC' })}`
+                          : 'Participante dado de baja'
                         : '100% (Exento / Becado)'}
                   </p>
                 </div>
@@ -1217,6 +1224,16 @@ export function ParticipantDetailModal({
                     <span className="text-slate-500 block text-[11px]">Nacionalidad</span>
                     <span className="text-slate-700 font-medium">{data.nationality || 'Chilena'}</span>
                   </div>
+                  {(data.status === 'RETIRADO' || data.withdrawnAt) && (
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Fecha de Baja</span>
+                      <span className="text-red-700 font-semibold">
+                        {data.withdrawnAt
+                          ? new Date(data.withdrawnAt).toLocaleDateString('es-CL', { timeZone: 'UTC' })
+                          : 'Sin fecha registrada'}
+                      </span>
+                    </div>
+                  )}
                 </div>
 
                 {data.idCardUrl && (

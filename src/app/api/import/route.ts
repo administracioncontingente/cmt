@@ -3,7 +3,12 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser, resolveAuthorizedEventId, getEventPermissions } from '@/lib/auth';
 import { formatRut, cleanRut, validateRut } from '@/lib/rut';
 import { normalizeRoleKey } from '@/lib/roles';
-import { apiErrorResponse, getErrorMessage, parseOptionalDate } from '@/lib/apiUtils';
+import {
+  apiErrorResponse,
+  getErrorMessage,
+  parseOptionalDate,
+  todaySantiagoDateUtc,
+} from '@/lib/apiUtils';
 import type { ImportErrorRow } from '@/types/domain';
 import * as XLSX from 'xlsx';
 
@@ -17,6 +22,7 @@ interface MappedImportRow {
   gender?: string;
   contingentRole?: string;
   status?: string;
+  withdrawnAt?: unknown;
   scoutZone?: string;
   scoutDistrict?: string;
   scoutGroup?: string;
@@ -48,6 +54,7 @@ export async function GET() {
       'Género (M/F)': 'M',
       'Rol (JOVEN/DIRIGENTE/IST/CMT)': 'JOVEN',
       'Estado (PRE_INSCRITO/CONFIRMADO)': 'PRE_INSCRITO',
+      'Fecha Baja (AAAA-MM-DD)': '',
       'Zona Scout': 'Santiago Oriente',
       'Distrito Scout': 'La Reina',
       'Grupo Scout': 'Grupo Scout San Francisco',
@@ -174,6 +181,13 @@ export async function POST(req: NextRequest) {
         else if ((normKey.includes('correo') && !normKey.includes('apoderado')) || normKey === 'email') mapped.email = String(val).trim();
         else if (normKey.includes('telefono') && !normKey.includes('apoderado')) mapped.phone = String(val).trim();
         else if (normKey.includes('nacimiento') || normKey.includes('fechanac')) mapped.birthDate = val;
+        else if (
+          normKey.includes('fechabaja') ||
+          normKey.includes('fechadebaja') ||
+          normKey.includes('fecharetiro') ||
+          normKey.includes('fechaderetiro') ||
+          normKey.includes('withdrawnat')
+        ) mapped.withdrawnAt = val;
         else if (normKey.includes('genero') || normKey.includes('sexo')) mapped.gender = String(val).trim().toUpperCase();
         else if (normKey.includes('rol') || normKey.includes('categoria')) mapped.contingentRole = String(val).trim().toUpperCase();
         else if (normKey.includes('estado')) mapped.status = String(val).trim().toUpperCase();
@@ -226,6 +240,7 @@ export async function POST(req: NextRequest) {
 
       const planId = planMap.get(roleKey) || null;
       const parsedBirthDate = parseOptionalDate(mapped.birthDate);
+      const parsedWithdrawnAt = parseOptionalDate(mapped.withdrawnAt);
       const email = mapped.email
         ? mapped.email.toLowerCase()
         : `${cleanedRut.toLowerCase()}@participante.agsch.cl`;
@@ -261,6 +276,12 @@ export async function POST(req: NextRequest) {
               scoutGroup: mapped.scoutGroup || existing.scoutGroup,
               contingentRole: roleKey,
               status: statusKey,
+              withdrawnAt:
+                statusKey === 'RETIRADO'
+                  ? (parsedWithdrawnAt ??
+                    existing.withdrawnAt ??
+                    (existing.status !== 'RETIRADO' ? todaySantiagoDateUtc() : null))
+                  : null,
               unitOrPatrol: mapped.unitOrPatrol || existing.unitOrPatrol,
               guardianName: mapped.guardianName || existing.guardianName,
               guardianRelationship: mapped.guardianRelationship || existing.guardianRelationship,
@@ -290,6 +311,10 @@ export async function POST(req: NextRequest) {
               scoutGroup: mapped.scoutGroup || null,
               contingentRole: roleKey,
               status: statusKey,
+              withdrawnAt:
+                statusKey === 'RETIRADO'
+                  ? (parsedWithdrawnAt ?? todaySantiagoDateUtc())
+                  : null,
               unitOrPatrol: mapped.unitOrPatrol || null,
               guardianName: mapped.guardianName || null,
               guardianRelationship: mapped.guardianRelationship || null,

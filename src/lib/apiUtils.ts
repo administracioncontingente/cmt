@@ -116,3 +116,24 @@ export function parseOptionalDate(value: unknown): Date | null {
 
   return null;
 }
+
+/**
+ * Returns today's calendar date in America/Santiago normalized to UTC midnight (YYYY-MM-DDT00:00:00.000Z),
+ * matching date-only values parsed by parseOptionalDate.
+ */
+export function todaySantiagoDateUtc(): Date {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Santiago',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(new Date());
+  const year = Number(parts.find((p) => p.type === 'year')?.value);
+  const month = Number(parts.find((p) => p.type === 'month')?.value);
+  const day = Number(parts.find((p) => p.type === 'day')?.value);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || !Number.isFinite(day)) {
+    const now = new Date();
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  }
+  return new Date(Date.UTC(year, month - 1, day));
+}

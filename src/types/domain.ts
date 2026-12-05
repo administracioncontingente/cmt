@@ -334,6 +334,7 @@ export interface ParticipantDTO {
   activeRegistrations?: string | null;
   contingentRole?: string;
   status?: string;
+  withdrawnAt?: string | Date | null;
   unitOrPatrol?: string | null;
   cupoCode?: string | null;
   territorium?: string | null;

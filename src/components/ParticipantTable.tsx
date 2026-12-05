@@ -314,6 +314,9 @@ export function ParticipantTable({
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
           BAJA / Retirado
+          {p.withdrawnAt
+            ? ` (${new Date(p.withdrawnAt).toLocaleDateString('es-CL', { timeZone: 'UTC' })})`
+            : ''}
         </span>
       );
     }

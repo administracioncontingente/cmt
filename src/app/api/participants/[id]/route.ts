@@ -3,7 +3,12 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
 import { calculateFinancialSummary, resolveParticipantTargetAmount } from '@/lib/finance';
 import { formatRut, cleanRut } from '@/lib/rut';
-import { apiErrorResponse, parseOptionalDate, parseOptionalFloat } from '@/lib/apiUtils';
+import {
+  apiErrorResponse,
+  parseOptionalDate,
+  parseOptionalFloat,
+  todaySantiagoDateUtc,
+} from '@/lib/apiUtils';
 
 const participantDetailInclude = {
   medicalRecord: true,
@@ -180,6 +185,28 @@ export async function PUT(
       return fallback;
     };
 
+    const nextStatus =
+      typeof body.status === 'string' && body.status.trim()
+        ? body.status.trim()
+        : existing.status;
+
+    let withdrawnAtUpdate: Date | null = existing.withdrawnAt;
+    if (nextStatus !== 'RETIRADO') {
+      withdrawnAtUpdate = null;
+    } else if (body.withdrawnAt !== undefined) {
+      if (body.withdrawnAt === null || body.withdrawnAt === '') {
+        withdrawnAtUpdate = null;
+      } else {
+        const parsed = parseOptionalDate(body.withdrawnAt);
+        if (!parsed) {
+          return NextResponse.json({ error: 'Fecha de baja inválida' }, { status: 400 });
+        }
+        withdrawnAtUpdate = parsed;
+      }
+    } else if (existing.status !== 'RETIRADO' && !existing.withdrawnAt) {
+      withdrawnAtUpdate = todaySantiagoDateUtc();
+    }
+
     const updated = await prisma.participant.update({
       where: { id },
       data: {
@@ -205,7 +232,8 @@ export async function PUT(
         scoutDistrict: optUpdate(body.scoutDistrict, existing.scoutDistrict),
         scoutGroup: optUpdate(body.scoutGroup, existing.scoutGroup),
         contingentRole: typeof body.contingentRole === 'string' && body.contingentRole.trim() ? body.contingentRole.trim() : existing.contingentRole,
-        status: typeof body.status === 'string' && body.status.trim() ? body.status.trim() : existing.status,
+        status: nextStatus,
+        withdrawnAt: withdrawnAtUpdate,
         unitOrPatrol: optUpdate(body.unitOrPatrol, existing.unitOrPatrol),
         cupoCode: optUpdate(body.cupoCode, existing.cupoCode),
         unit: optUpdate(body.unit, existing.unit),

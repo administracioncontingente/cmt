@@ -9,7 +9,12 @@ import {
 } from '@/lib/finance';
 import { formatRut, cleanRut } from '@/lib/rut';
 import { buildRoleWhereClause, normalizeRoleKey } from '@/lib/roles';
-import { apiErrorResponse, parseOptionalDate, parseOptionalFloat } from '@/lib/apiUtils';
+import {
+  apiErrorResponse,
+  parseOptionalDate,
+  parseOptionalFloat,
+  todaySantiagoDateUtc,
+} from '@/lib/apiUtils';
 
 type ParticipantSortField = 'name' | 'paid' | 'remaining' | 'role';
 type SortDirection = 'asc' | 'desc';
@@ -327,6 +332,21 @@ export async function POST(req: NextRequest) {
     const optStr = (val: unknown): string | null =>
       typeof val === 'string' && val.trim() ? val.trim() : null;
 
+    const statusValue = optStr(body.status) || 'CONFIRMADO';
+    let parsedWithdrawnAt: Date | null = null;
+    if (statusValue === 'RETIRADO') {
+      if (body.withdrawnAt === undefined) {
+        parsedWithdrawnAt = todaySantiagoDateUtc();
+      } else if (body.withdrawnAt === null || body.withdrawnAt === '') {
+        parsedWithdrawnAt = null;
+      } else {
+        parsedWithdrawnAt = parseOptionalDate(body.withdrawnAt);
+        if (!parsedWithdrawnAt) {
+          return NextResponse.json({ error: 'Fecha de baja inválida' }, { status: 400 });
+        }
+      }
+    }
+
     const newParticipant = await prisma.participant.create({
       data: {
         id: `p_${cleanedRut.toLowerCase()}_${Date.now()}`,
@@ -353,7 +373,8 @@ export async function POST(req: NextRequest) {
         scoutDistrict: optStr(body.scoutDistrict),
         scoutGroup: optStr(body.scoutGroup),
         contingentRole: rawRole,
-        status: optStr(body.status) || 'CONFIRMADO',
+        status: statusValue,
+        withdrawnAt: parsedWithdrawnAt,
         unitOrPatrol: optStr(body.unitOrPatrol),
         cupoCode: optStr(body.cupoCode),
         unit: optStr(body.unit),
