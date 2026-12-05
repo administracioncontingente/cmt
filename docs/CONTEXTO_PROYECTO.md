@@ -17,7 +17,7 @@ Documento de traspaso y referencia técnica para continuar el desarrollo desde c
 - **Estilos:** Tailwind CSS `4.3.3` + `lucide-react`.
 - **ORM / BD:** Prisma `^6.4.1` (`@prisma/client`) sobre PostgreSQL (`pg`).
 - **Autenticación:** JWT con `jose` y hashes con `bcryptjs` (sesión admin + portal de participantes mediante magic links y OTP médico).
-- **Utilidades:** `xlsx` (importación/exportación Excel), `qrcode`.
+- **Utilidades:** `xlsx` (importación/exportación Excel), `qrcode`, `pdf-lib` + `@pdf-lib/fontkit` (generación de PDFs Unicode con fuentes `LiberationSans` en `src/assets/fonts/`).
 - **Comandos clave:**
   - `npm run lint` (`eslint`)
   - `npx tsc --noEmit`
@@ -76,7 +76,37 @@ Eventos registrados en BD:
 
 ---
 
-## 6. Reglas de Trabajo del Proyecto
+## 6. Tareas Pendientes y Actualizaciones de Datos No Realizadas
+
+### 6.1 Configuración Institucional Pendiente en `WSJ-2027` (Prioridad Alta)
+- **Teléfono CMT Chile 24/7 (`Event.contactPhone`):** Actualmente en `null` en `WSJ-2027`. Cargar el número oficial 24/7 del contingente en `/eventos` para que se muestre con marcación internacional `tel:` en `/medico/[code]` y en la portada del Dossier PDF de Patrulla.
+- **Póliza Colectiva de Seguro de Viaje (`EventInsurancePolicy`):** Actualmente hay `0` pólizas activas para `WSJ-2027`. Cargar la póliza colectiva en `/seguros` (aseguradora, N° de póliza, teléfono de asistencia 24/7) para que se herede automáticamente en todas las fichas QR y PDFs de patrulla.
+
+### 6.2 Actualizaciones de Datos Médicos Pendientes (`WSJ-2027` — 989 participantes activos)
+La carga desde la planilla oficial de Google Sheets (`Registro Actualización Contingente Chile - WSJ 2027`) sincronizó 921 fichas base (`917` en participantes activos actuales), pero quedaron pendientes datos que no existían en dicha planilla o que requieren confirmación directa de las familias en `/portal` / `/ficha-medica`:
+- **Participantes sin ficha médica creada:** `72` participantes activos aún no tienen registro en `MedicalRecord` (no figuraban en las respuestas de Google Sheets).
+- **Consentimiento de atención de emergencia sin firma:** `916` de `917` fichas están en estado `PENDIENTE` sin firma electrónica (`emergencyTreatmentConsent = false`), ya que solo traen datos importados de la planilla (requieren revisión y firma de apoderado/participante en `/portal`).
+- **Peso corporal (`weightKg`):** `916` fichas sin peso registrado (campo crítico para dosificación pediátrica y urgencias en Polonia).
+- **Alergias a medicamentos vs. NKDA:** `912` fichas sin declaración explícita de alergias farmacológicas (`hasDrugAllergies`) ni confirmación de `NKDA` (`noKnownDrugAllergies`).
+- **Plan de acción ante crisis (`emergencyActionPlanES`):** `30` participantes con alergia severa registrada aún no cuentan con plan de acción de emergencia redactado (ni confirmación de porte de EpiPen en todos los casos).
+- **Vacunación Polonia (Tétanos, KZM, MMR):** `917` fichas sin estado registrado de **KZM** (encefalitis por garrapatas) ni **MMR** (tres vírica); además `595` participantes figuran como no vacunados contra tétanos o con última dosis de ≥10 años al 2027 (requieren campaña de refuerzo antitetánico previo al viaje).
+- **Verificación de grupo sanguíneo por laboratorio:** `916` registros tienen grupo sanguíneo solo declarado (`bloodTypeVerifiedLab = false`).
+- **Pasaporte (`passportNumber`):** `464` participantes activos aún no tienen número de pasaporte registrado.
+
+### 6.3 Limpieza y Normalización de Datos Detectada en BD (No Ejecutada)
+- **Roles `IST` mal etiquetados como `Responsable de Patrulla`:** `7` participantes activos asignados a `unitName = 'IST'` y `patrolName = 'N/A'` tienen `contingentRole = 'Responsable de Patrulla'` (corregir su rol a `IST` en `/nomina`; por seguridad, el endpoint `/api/portal/patrol-medical-pdf` ya rechaza `IST`/`N/A`).
+- **Flag booleano `isPatrolLeaderAdult` desalineado:** `80` adultos responsables de patrulla activos tienen `isPatrolLeaderAdult = false` (solo 4 lo tienen en `true`). Aunque el portal ya los reconoce por `contingentRole`, conviene sincronizar este flag desde `/unidades` o mediante script de normalización.
+- **Nombres con apellidos duplicados en `firstName`:** Algunos participantes importados traen nombre + apellidos completos dentro de `firstName` además de repetirlos en `lastName` / `secondLastName` (ej. `Martin Juan José Vivallo Muñoz` + `Vivallo Muñoz` o `José portaluppi osiac` + `Portaluppi Osiac`), provocando apellidos repetidos en encabezados y PDFs. Conviene limpiar esos registros en BD y/o deduplicar `firstName` respecto a `lastName` en las vistas.
+
+### 6.4 Mejoras Técnicas y Funcionales Pendientes
+- **Limpiar warnings de ESLint preexistentes:** Eliminar las variables sin usar `_ip` y `_rut` en `src/app/api/medical/[id]/route.ts` (línea 158).
+- **Dossier PDF por Unidad (opcional):** Evaluar si los **Jefes de Unidad (`isUnitLeader`)** deben poder descargar un PDF consolidado de las 4 patrullas de su unidad desde `/portal`.
+- **Campaña de completado de fichas desde `/crm`:** Enviar recordatorio masivo a apoderados/participantes con enlace a `/portal` para firmar consentimiento médico, completar peso, pasaporte, alergias a fármacos/NKDA y revisar refuerzo de tétanos.
+- **Revisión médica del glosario INN/PL:** Validar con el equipo médico del contingente los nuevos medicamentos de texto libre que ingresen las familias para ampliar `CLINICAL_DICTIONARY` en `src/lib/medicalTranslation.ts`.
+
+---
+
+## 7. Reglas de Trabajo del Proyecto
 - Revisar siempre `AGENTS.md` (reglas de Next.js `16.4.6` en `node_modules/next/dist/docs/`).
 - Verificar siempre con `npm run lint` y `npx tsc --noEmit` antes de hacer `git push origin master`.
 - No commitear archivos `.env*` ni credenciales.
