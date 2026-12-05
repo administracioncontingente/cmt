@@ -36,6 +36,14 @@ function matchesMedicalFilter(
     hasSevereAllergies?: boolean | null;
     carriesEpiPen?: boolean | null;
     requiresColdChainMedication?: boolean | null;
+    requiresBatteryCharging?: boolean | null;
+    requiresPermanentPower?: boolean | null;
+    requiresGenderNeutralBathrooms?: boolean | null;
+    requiresLargerTent?: boolean | null;
+    hasMobilityLimitations?: boolean | null;
+    hasVisibleDisability?: boolean | null;
+    hasNonVisibleDisability?: boolean | null;
+    requiresPersonalCaregiver?: boolean | null;
   } | null,
   medicalFilter: string
 ): boolean {
@@ -52,6 +60,23 @@ function matchesMedicalFilter(
       return Boolean(medicalRecord?.carriesEpiPen);
     case 'COLD_CHAIN':
       return Boolean(medicalRecord?.requiresColdChainMedication);
+    case 'MEDICAL_POWER':
+      return Boolean(
+        medicalRecord?.requiresBatteryCharging ||
+          medicalRecord?.requiresPermanentPower
+      );
+    case 'GENDER_NEUTRAL':
+      return Boolean(medicalRecord?.requiresGenderNeutralBathrooms);
+    case 'LARGER_TENT':
+      return Boolean(medicalRecord?.requiresLargerTent);
+    case 'MOBILITY_DISABILITY':
+      return Boolean(
+        medicalRecord?.hasMobilityLimitations ||
+          medicalRecord?.hasVisibleDisability ||
+          medicalRecord?.hasNonVisibleDisability
+      );
+    case 'CAREGIVER':
+      return Boolean(medicalRecord?.requiresPersonalCaregiver);
     default:
       return true;
   }
@@ -148,6 +173,14 @@ export async function GET(req: NextRequest) {
             hasSevereAllergies: true,
             carriesEpiPen: true,
             requiresColdChainMedication: true,
+            requiresBatteryCharging: true,
+            requiresPermanentPower: true,
+            requiresGenderNeutralBathrooms: true,
+            requiresLargerTent: true,
+            hasMobilityLimitations: true,
+            hasVisibleDisability: true,
+            hasNonVisibleDisability: true,
+            requiresPersonalCaregiver: true,
             bloodType: true,
             qrAccessCode: true,
             emergencyContactName: true,

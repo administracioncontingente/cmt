@@ -86,6 +86,11 @@ const MEDICAL_LABELS: Record<string, string> = {
   SEVERE_ALLERGY: 'Alergias Severas',
   EPIPEN: 'Porta EpiPen',
   COLD_CHAIN: 'Cadena de Frío',
+  MEDICAL_POWER: 'Equipos / Energía',
+  MOBILITY_DISABILITY: 'Movilidad / Discapacidad',
+  LARGER_TENT: 'Carpa Grande',
+  GENDER_NEUTRAL: 'Baño Género Neutro',
+  CAREGIVER: 'Cuidador / Asistente',
 };
 
 function buildPageNumbers(current: number, total: number): Array<number | 'ellipsis'> {
@@ -527,6 +532,11 @@ export function ParticipantTable({
                 <option value="SEVERE_ALLERGY">Alergias Severas</option>
                 <option value="EPIPEN">Porta EpiPen</option>
                 <option value="COLD_CHAIN">Cadena de Frío</option>
+                <option value="MEDICAL_POWER">Equipos / Energía (CPAP)</option>
+                <option value="MOBILITY_DISABILITY">Movilidad / Discapacidad</option>
+                <option value="LARGER_TENT">Requiere Carpa Grande</option>
+                <option value="GENDER_NEUTRAL">Baño Género Neutro</option>
+                <option value="CAREGIVER">Cuidador / Asistente</option>
               </select>
             </div>
           </div>

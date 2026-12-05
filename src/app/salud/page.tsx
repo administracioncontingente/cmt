@@ -35,7 +35,12 @@ type MedicalFilter =
   | 'PENDING'
   | 'SEVERE_ALLERGY'
   | 'EPIPEN'
-  | 'COLD_CHAIN';
+  | 'COLD_CHAIN'
+  | 'MEDICAL_POWER'
+  | 'GENDER_NEUTRAL'
+  | 'LARGER_TENT'
+  | 'MOBILITY_DISABILITY'
+  | 'CAREGIVER';
 
 const ROLE_OPTIONS = [
   { value: 'ALL', label: 'Todos los roles' },
@@ -52,6 +57,11 @@ const MEDICAL_FILTER_OPTIONS: { value: MedicalFilter; label: string }[] = [
   { value: 'SEVERE_ALLERGY', label: 'Alergias Severas' },
   { value: 'EPIPEN', label: 'Porta EpiPen' },
   { value: 'COLD_CHAIN', label: 'Cadena de Frío' },
+  { value: 'MEDICAL_POWER', label: 'Equipos / Electricidad (CPAP)' },
+  { value: 'MOBILITY_DISABILITY', label: 'Movilidad / Discapacidad' },
+  { value: 'LARGER_TENT', label: 'Requiere Carpa Grande' },
+  { value: 'GENDER_NEUTRAL', label: 'Baños/Duchas Género Neutro' },
+  { value: 'CAREGIVER', label: 'Requiere Cuidador / Asistente' },
 ];
 
 function isMedicalCompleted(status?: string | null): boolean {
@@ -520,6 +530,28 @@ function SaludWorkspace() {
                     const hasColdChain = Boolean(
                       med?.requiresColdChainMedication
                     );
+                    const hasPowerNeed = Boolean(
+                      med?.requiresBatteryCharging || med?.requiresPermanentPower
+                    );
+                    const hasGenderNeutral = Boolean(
+                      med?.requiresGenderNeutralBathrooms
+                    );
+                    const hasLargerTent = Boolean(med?.requiresLargerTent);
+                    const hasMobilityOrDisability = Boolean(
+                      med?.hasMobilityLimitations ||
+                        med?.hasVisibleDisability ||
+                        med?.hasNonVisibleDisability
+                    );
+                    const hasCaregiver = Boolean(med?.requiresPersonalCaregiver);
+                    const hasAnyAlert =
+                      hasAllergy ||
+                      hasEpiPen ||
+                      hasColdChain ||
+                      hasPowerNeed ||
+                      hasGenderNeutral ||
+                      hasLargerTent ||
+                      hasMobilityOrDisability ||
+                      hasCaregiver;
                     const unitOrGroup =
                       p.unitName || p.scoutGroup || 'Sin unidad asignada';
 
@@ -577,7 +609,32 @@ function SaludWorkspace() {
                                 Cadena Frío
                               </span>
                             )}
-                            {!hasAllergy && !hasEpiPen && !hasColdChain && (
+                            {hasPowerNeed && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-yellow-50 text-yellow-900 border border-yellow-300 text-[10px] font-bold">
+                                ⚡ Equipos/Energía
+                              </span>
+                            )}
+                            {hasCaregiver && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-bold">
+                                Cuidador
+                              </span>
+                            )}
+                            {hasMobilityOrDisability && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">
+                                Movilidad/Discap.
+                              </span>
+                            )}
+                            {hasLargerTent && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-bold">
+                                Carpa Grande
+                              </span>
+                            )}
+                            {hasGenderNeutral && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-bold">
+                                Baño Neutro
+                              </span>
+                            )}
+                            {!hasAnyAlert && (
                               <span className="text-[11px] text-slate-500">
                                 Sin alertas
                               </span>
@@ -663,6 +720,19 @@ function SaludWorkspace() {
                 const hasAllergy = Boolean(med?.hasSevereAllergies);
                 const hasEpiPen = Boolean(med?.carriesEpiPen);
                 const hasColdChain = Boolean(med?.requiresColdChainMedication);
+                const hasPowerNeed = Boolean(
+                  med?.requiresBatteryCharging || med?.requiresPermanentPower
+                );
+                const hasGenderNeutral = Boolean(
+                  med?.requiresGenderNeutralBathrooms
+                );
+                const hasLargerTent = Boolean(med?.requiresLargerTent);
+                const hasMobilityOrDisability = Boolean(
+                  med?.hasMobilityLimitations ||
+                    med?.hasVisibleDisability ||
+                    med?.hasNonVisibleDisability
+                );
+                const hasCaregiver = Boolean(med?.requiresPersonalCaregiver);
                 const unitOrGroup =
                   p.unitName || p.scoutGroup || 'Sin unidad asignada';
 
@@ -718,6 +788,31 @@ function SaludWorkspace() {
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-bold">
                           <Snowflake className="w-3 h-3" />
                           Cadena Frío
+                        </span>
+                      )}
+                      {hasPowerNeed && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-yellow-50 text-yellow-900 border border-yellow-300 text-[10px] font-bold">
+                          ⚡ Equipos/Energía
+                        </span>
+                      )}
+                      {hasCaregiver && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-bold">
+                          Cuidador
+                        </span>
+                      )}
+                      {hasMobilityOrDisability && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold">
+                          Movilidad/Discap.
+                        </span>
+                      )}
+                      {hasLargerTent && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-teal-50 text-teal-800 border border-teal-200 text-[10px] font-bold">
+                          Carpa Grande
+                        </span>
+                      )}
+                      {hasGenderNeutral && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-300 text-[10px] font-bold">
+                          Baño Neutro
                         </span>
                       )}
                     </div>

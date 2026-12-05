@@ -19,6 +19,13 @@ import {
   Loader2,
 } from 'lucide-react';
 import { BLOOD_TYPES_MAP } from '@/lib/medicalTranslation';
+import {
+  ALLERGY_SEVERITY_LABELS,
+  WSJ_ACTIVITY_COMFORT_ITEMS,
+  getAllergenLabel,
+  parseActivityComfortJson,
+  parseFoodAllergiesJson,
+} from '@/lib/medicalCatalog';
 import type { ParticipantDTO, MedicalRecordDTO } from '@/types/domain';
 
 interface EmergencyParticipantDTO extends ParticipantDTO {
@@ -659,6 +666,19 @@ function MedicalContent() {
                     t.defaultRelationship}
                 </span>
               </p>
+              {(medicalRecord.emergencyContactAddress ||
+                medicalRecord.emergencyContactCommune ||
+                medicalRecord.emergencyContactNationality) && (
+                <p className="text-[11px] text-slate-500">
+                  {[
+                    medicalRecord.emergencyContactAddress,
+                    medicalRecord.emergencyContactCommune,
+                    medicalRecord.emergencyContactNationality,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </p>
+              )}
             </div>
 
             <div className="pt-1">
@@ -727,11 +747,36 @@ function MedicalContent() {
         {/* Detailed Medical Information Cards */}
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           {/* Allergies */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1.5 shadow-xs print:shadow-none print:border-slate-300 print:break-inside-avoid">
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2 shadow-xs print:shadow-none print:border-slate-300 print:break-inside-avoid">
             <span className="text-[10px] font-bold text-red-700 uppercase tracking-wider flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
               {t.allergies}
             </span>
+            {(() => {
+              const entries = Object.entries(parseFoodAllergiesJson(medicalRecord.foodAllergiesJson));
+              if (entries.length === 0) return null;
+              return (
+                <div className="flex flex-wrap gap-1.5">
+                  {entries.map(([key, sev]) => {
+                    const sevInfo = ALLERGY_SEVERITY_LABELS[sev];
+                    return (
+                      <span
+                        key={key}
+                        className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                          sevInfo.isSevere
+                            ? 'bg-red-50 text-red-800 border-red-300'
+                            : sev === 'Moderada'
+                            ? 'bg-amber-50 text-amber-900 border-amber-300'
+                            : 'bg-slate-50 text-slate-700 border-slate-200'
+                        }`}
+                      >
+                        {getAllergenLabel(key, lang)}: {sevInfo[lang]}
+                      </span>
+                    );
+                  })}
+                </div>
+              );
+            })()}
             <p className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
               {getAllergies()}
             </p>
@@ -798,17 +843,81 @@ function MedicalContent() {
               <UserCheck className="w-3.5 h-3.5 text-slate-500" />
               {t.devices}
             </span>
+            {(medicalRecord.requiresBatteryCharging || medicalRecord.requiresPermanentPower) && (
+              <div className="flex flex-wrap gap-1.5">
+                {medicalRecord.requiresBatteryCharging && (
+                  <span className="px-2 py-0.5 rounded-md bg-yellow-50 text-yellow-900 border border-yellow-300 text-[10px] font-bold">
+                    {lang === 'en'
+                      ? '⚡ Medical Battery Charging (CPAP)'
+                      : lang === 'pl'
+                      ? '⚡ Ładowanie sprzętu medycznego (CPAP)'
+                      : '⚡ Carga de baterías (CPAP / equipos)'}
+                  </span>
+                )}
+                {medicalRecord.requiresPermanentPower && (
+                  <span className="px-2 py-0.5 rounded-md bg-orange-50 text-orange-900 border border-orange-300 text-[10px] font-bold">
+                    {lang === 'en'
+                      ? '🔌 Permanent Power Supply Needed'
+                      : lang === 'pl'
+                      ? '🔌 Wymagane stałe zasilanie elektryczne'
+                      : '🔌 Suministro eléctrico permanente'}
+                  </span>
+                )}
+              </div>
+            )}
             <p className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
               {getDevices()}
             </p>
           </div>
 
-          {/* Physical Limitations */}
+          {/* Physical Limitations & Sensory Comfort */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1.5 shadow-xs print:shadow-none print:border-slate-300 print:break-inside-avoid">
             <span className="text-[10px] font-bold text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
               {t.physicalLimits}
             </span>
+            {(() => {
+              const comfort = parseActivityComfortJson(medicalRecord.activityComfortJson);
+              const uncomfortable = WSJ_ACTIVITY_COMFORT_ITEMS.filter(
+                (item) => comfort[item.key] === false
+              );
+              const flags: string[] = [];
+              if (medicalRecord.usesWheelchair)
+                flags.push(lang === 'en' ? 'Wheelchair' : lang === 'pl' ? 'Wózek inwalidzki' : 'Silla de ruedas');
+              if (medicalRecord.usesWalkingAid)
+                flags.push(lang === 'en' ? 'Walking aid' : lang === 'pl' ? 'Pomoc w poruszaniu' : 'Bastón / andador');
+              if (medicalRecord.requiresLargerTent)
+                flags.push(lang === 'en' ? 'Larger tent' : lang === 'pl' ? 'Większy namiot' : 'Carpa más grande');
+              if (medicalRecord.requiresGenderNeutralBathrooms)
+                flags.push(lang === 'en' ? 'Gender-neutral facilities' : lang === 'pl' ? 'Toalety neutralne płciowo' : 'Baños género neutro');
+              if (medicalRecord.requiresPersonalCaregiver)
+                flags.push(
+                  `${lang === 'en' ? 'Personal caregiver' : lang === 'pl' ? 'Opiekun osobisty' : 'Cuidador personal'}${
+                    medicalRecord.personalCaregiverDetails ? `: ${medicalRecord.personalCaregiverDetails}` : ''
+                  }`
+                );
+              if (flags.length === 0 && uncomfortable.length === 0) return null;
+              return (
+                <div className="flex flex-wrap gap-1.5">
+                  {flags.map((flag) => (
+                    <span
+                      key={flag}
+                      className="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-900 border border-indigo-200 text-[10px] font-bold"
+                    >
+                      {flag}
+                    </span>
+                  ))}
+                  {uncomfortable.map((item) => (
+                    <span
+                      key={item.key}
+                      className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-semibold"
+                    >
+                      {item[lang]}
+                    </span>
+                  ))}
+                </div>
+              );
+            })()}
             <p className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
               {getPhysicalLimits()}
             </p>

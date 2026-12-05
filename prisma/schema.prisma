@@ -287,18 +287,23 @@ model MedicalRecord {
   emergencyContactPhone             String?
   emergencyContactRelation          String?
   emergencyContactEmail             String?
+  emergencyContactNationality       String?
+  emergencyContactAddress           String?
+  emergencyContactCommune           String?
 
   // Seguro Médico Internacional de Viaje
   insuranceCompany                  String?
   insurancePolicyNumber             String?
   insuranceEmergencyPhone           String?
 
-  // Alergias
+  // Alergias (resumen trilingüe + matriz estructurada de 17 alérgenos WSJ)
   hasSevereAllergies                Boolean     @default(false)
   carriesEpiPen                     Boolean     @default(false)
   allergiesES                       String?
   allergiesEN                       String?
   allergiesPL                       String?
+  foodAllergiesJson                 String?     // JSON: { [allergenKey]: "Leve" | "Moderada" | "Grave" | "Anafilaxia" }
+  allergySeverityDetails            String?     // Explicación adicional del nivel de gravedad
 
   // Condiciones Médicas / Enfermedades Crónicas
   hasChronicConditions              Boolean     @default(false)
@@ -306,20 +311,29 @@ model MedicalRecord {
   chronicConditionsEN               String?
   chronicConditionsPL               String?
 
-  // Medicación habitual
+  // Medicación habitual y requerimientos de equipos médicos
   takesRegularMedication            Boolean     @default(false)
   requiresColdChainMedication       Boolean     @default(false)
+  requiresBatteryCharging           Boolean     @default(false) // Carga de baterías de equipos médicos (ej: CPAP)
+  requiresPermanentPower            Boolean     @default(false) // Suministro eléctrico permanente para equipos médicos
   currentMedicationsES              String?
   currentMedicationsEN              String?
   currentMedicationsPL              String?
+
+  // Creencias religiosas o de otra índole en decisiones de salud
+  hasReligiousHealthBeliefs         Boolean     @default(false)
+  religiousHealthBeliefsNote        String?
 
   // Restricciones Dietarias / Intolerancias
   dietaryRestrictionsES            String?
   dietaryRestrictionsEN            String?
   dietaryRestrictionsPL            String?
 
-  // Vacunación
+  // Vacunación (Tétanos y Difteria)
+  tetanusVaccinated                 Boolean?
   tetanusLastDoseYear               String?
+  diphtheriaVaccinated              Boolean?
+  diphtheriaLastDoseYear            String?
   vaccinationRecordsES              String?
   vaccinationRecordsEN              String?
   vaccinationRecordsPL              String?
@@ -334,10 +348,29 @@ model MedicalRecord {
   devicesImplantsEN                 String?
   devicesImplantsPL                 String?
 
-  // Limitaciones para actividades físicas / acuáticas en campamento
+  // Limitaciones para actividades físicas / acuáticas y sensibilidad sensorial
   physicalLimitationsES             String?
   physicalLimitationsEN             String?
   physicalLimitationsPL             String?
+  activityComfortJson               String?     // JSON: { onWater, swimming, balanceLoss, largeCrowds, flashingLights, loudNoises, confinedSpaces }
+
+  // Accesibilidad, Movilidad, Discapacidad y Apoyo en Campamento
+  requiresGenderNeutralBathrooms    Boolean     @default(false)
+  hasMobilityLimitations            Boolean     @default(false)
+  usesWheelchair                    Boolean     @default(false)
+  usesWalkingAid                    Boolean     @default(false)
+  hasOtherMobilityNeeds             Boolean     @default(false)
+  requiresLargerTent                Boolean     @default(false)
+  hasVisibleDisability              Boolean     @default(false)
+  hasNonVisibleDisability           Boolean     @default(false)
+  disabilityAdaptationsNote         String?
+  hasBlindness                      Boolean     @default(false)
+  hasSignificantVisualImpairment    Boolean     @default(false)
+  hasDeafness                       Boolean     @default(false)
+  hasSignificantHearingImpairment   Boolean     @default(false)
+  hasHandArmLimitation              Boolean     @default(false)
+  requiresPersonalCaregiver         Boolean     @default(false)
+  personalCaregiverDetails          String?
 
   // Declaración y Consentimiento de Emergencia en Polonia
   emergencyTreatmentConsent         Boolean     @default(false)

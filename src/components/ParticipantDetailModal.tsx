@@ -35,6 +35,13 @@ import {
   XCircle,
 } from 'lucide-react';
 import { formatCurrency, FinancialSummary } from '@/lib/finance';
+import {
+  ALLERGY_SEVERITY_LABELS,
+  WSJ_ACTIVITY_COMFORT_ITEMS,
+  getAllergenLabel,
+  parseActivityComfortJson,
+  parseFoodAllergiesJson,
+} from '@/lib/medicalCatalog';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 import type {
@@ -1598,141 +1605,336 @@ export function ParticipantDetailModal({
                   </div>
 
                   {/* Resumen clínico en el idioma seleccionado */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
-                      <span className="text-[10px] font-bold text-red-700 uppercase flex items-center gap-1">
-                        <AlertTriangle className="w-3 h-3 text-red-600" />
-                        {medLang === 'en'
-                          ? 'Allergies & Anaphylaxis'
-                          : medLang === 'pl'
-                          ? 'Alergie i Anafilaksja'
-                          : 'Alergias y Anafilaxia'}
-                      </span>
-                      <p className="text-slate-800 font-medium">
-                        {medLang === 'en'
-                          ? data.medicalRecord.allergiesEN || 'None reported'
-                          : medLang === 'pl'
-                          ? data.medicalRecord.allergiesPL || 'Brak'
-                          : data.medicalRecord.allergiesES || 'Sin alergias registradas'}
-                      </p>
-                    </div>
+                  {(() => {
+                    const m = data.medicalRecord;
+                    const foodAllergies = parseFoodAllergiesJson(m.foodAllergiesJson);
+                    const allergenEntries = Object.entries(foodAllergies);
+                    const comfort = parseActivityComfortJson(m.activityComfortJson);
+                    const uncomfortableItems = WSJ_ACTIVITY_COMFORT_ITEMS.filter(
+                      (item) => comfort[item.key] === false
+                    );
+                    const accessibilityBadges: string[] = [];
+                    if (m.requiresGenderNeutralBathrooms) accessibilityBadges.push('Baños/duchas género neutro');
+                    if (m.requiresLargerTent) accessibilityBadges.push('Carpa de mayor tamaño');
+                    if (m.hasMobilityLimitations) accessibilityBadges.push('Limitación de movilidad');
+                    if (m.usesWheelchair) accessibilityBadges.push('Silla de ruedas');
+                    if (m.usesWalkingAid) accessibilityBadges.push('Bastón / andador');
+                    if (m.hasOtherMobilityNeeds) accessibilityBadges.push('Otra necesidad de movilidad');
+                    if (m.hasVisibleDisability) accessibilityBadges.push('Discapacidad visible');
+                    if (m.hasNonVisibleDisability) accessibilityBadges.push('Discapacidad no visible');
+                    if (m.hasBlindness) accessibilityBadges.push('Ceguera');
+                    if (m.hasSignificantVisualImpairment) accessibilityBadges.push('Discapacidad visual significativa');
+                    if (m.hasDeafness) accessibilityBadges.push('Sordera');
+                    if (m.hasSignificantHearingImpairment) accessibilityBadges.push('Discapacidad auditiva significativa');
+                    if (m.hasHandArmLimitation) accessibilityBadges.push('Limitación en manos/brazos');
 
-                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
-                      <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
-                        <Heart className="w-3 h-3 text-[#FEB135]" />
-                        {medLang === 'en'
-                          ? 'Chronic Conditions'
-                          : medLang === 'pl'
-                          ? 'Choroby Przewlekłe'
-                          : 'Condiciones Crónicas'}
-                      </span>
-                      <p className="text-slate-800 font-medium">
-                        {medLang === 'en'
-                          ? data.medicalRecord.chronicConditionsEN || 'None reported'
-                          : medLang === 'pl'
-                          ? data.medicalRecord.chronicConditionsPL || 'Brak'
-                          : data.medicalRecord.chronicConditionsES || 'Sin condiciones crónicas'}
-                      </p>
-                    </div>
+                    return (
+                      <>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2 shadow-2xs">
+                            <span className="text-[10px] font-bold text-red-700 uppercase flex items-center gap-1">
+                              <AlertTriangle className="w-3 h-3 text-red-600" />
+                              {medLang === 'en'
+                                ? 'Allergies & Anaphylaxis'
+                                : medLang === 'pl'
+                                ? 'Alergie i Anafilaksja'
+                                : 'Alergias y Anafilaxia'}
+                            </span>
+                            {allergenEntries.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5">
+                                {allergenEntries.map(([key, sev]) => {
+                                  const sevInfo = ALLERGY_SEVERITY_LABELS[sev];
+                                  return (
+                                    <span
+                                      key={key}
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                                        sevInfo.isSevere
+                                          ? 'bg-red-50 text-red-800 border-red-300'
+                                          : sev === 'Moderada'
+                                          ? 'bg-amber-50 text-amber-900 border-amber-300'
+                                          : 'bg-slate-50 text-slate-700 border-slate-200'
+                                      }`}
+                                    >
+                                      {getAllergenLabel(key, medLang)}: {sevInfo[medLang]}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            <p className="text-slate-800 font-medium">
+                              {medLang === 'en'
+                                ? m.allergiesEN || 'None reported'
+                                : medLang === 'pl'
+                                ? m.allergiesPL || 'Brak'
+                                : m.allergySeverityDetails || m.allergiesES || 'Sin alergias registradas'}
+                            </p>
+                          </div>
 
-                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
-                      <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
-                        <Pill className="w-3 h-3 text-indigo-600" />
-                        {medLang === 'en'
-                          ? 'Medications'
-                          : medLang === 'pl'
-                          ? 'Leki'
-                          : 'Medicamentos Habituales'}
-                      </span>
-                      <p className="text-slate-800 font-medium">
-                        {medLang === 'en'
-                          ? data.medicalRecord.currentMedicationsEN || 'None'
-                          : medLang === 'pl'
-                          ? data.medicalRecord.currentMedicationsPL || 'Brak'
-                          : data.medicalRecord.currentMedicationsES || 'Sin medicamentos habituales'}
-                      </p>
-                    </div>
+                          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+                            <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
+                              <Heart className="w-3 h-3 text-[#FEB135]" />
+                              {medLang === 'en'
+                                ? 'Chronic Conditions & Disabilities'
+                                : medLang === 'pl'
+                                ? 'Choroby Przewlekłe'
+                                : 'Condiciones Crónicas y Discapacidad'}
+                            </span>
+                            <p className="text-slate-800 font-medium">
+                              {medLang === 'en'
+                                ? m.chronicConditionsEN || 'None reported'
+                                : medLang === 'pl'
+                                ? m.chronicConditionsPL || 'Brak'
+                                : m.disabilityAdaptationsNote || m.chronicConditionsES || 'Sin condiciones crónicas'}
+                            </p>
+                          </div>
 
-                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
-                      <span className="text-[10px] font-bold text-emerald-700 uppercase flex items-center gap-1">
-                        <FileText className="w-3 h-3 text-emerald-600" />
-                        {medLang === 'en'
-                          ? 'Dietary Restrictions'
-                          : medLang === 'pl'
-                          ? 'Dieta'
-                          : 'Régimen Alimentario'}
-                      </span>
-                      <p className="text-slate-800 font-medium">
-                        {medLang === 'en'
-                          ? data.medicalRecord.dietaryRestrictionsEN || 'Standard'
-                          : medLang === 'pl'
-                          ? data.medicalRecord.dietaryRestrictionsPL || 'Standardowa'
-                          : data.medicalRecord.dietaryRestrictionsES || data.dietaryRestrictions || 'Normal'}
-                      </p>
-                    </div>
-                  </div>
+                          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+                            <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
+                              <Pill className="w-3 h-3 text-indigo-600" />
+                              {medLang === 'en'
+                                ? 'Medications'
+                                : medLang === 'pl'
+                                ? 'Leki'
+                                : 'Medicamentos Habituales'}
+                            </span>
+                            <p className="text-slate-800 font-medium">
+                              {medLang === 'en'
+                                ? m.currentMedicationsEN || 'None'
+                                : medLang === 'pl'
+                                ? m.currentMedicationsPL || 'Brak'
+                                : m.currentMedicationsES || 'Sin medicamentos habituales'}
+                            </p>
+                          </div>
 
-                  {/* Alertas de seguridad, contacto de emergencia, seguro y consentimiento */}
-                  {(data.medicalRecord.carriesEpiPen ||
-                    data.medicalRecord.requiresColdChainMedication) && (
-                    <div className="flex flex-wrap gap-2">
-                      {data.medicalRecord.carriesEpiPen && (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-[#001558] text-xs font-extrabold">
-                          <Syringe className="w-3.5 h-3.5 text-red-600" />
-                          Porta Autoinyector EpiPen
-                        </span>
-                      )}
-                      {data.medicalRecord.requiresColdChainMedication && (
-                        <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-300 text-sky-900 text-xs font-bold">
-                          ❄️ Medicación requiere cadena de frío (2-8°C)
-                        </span>
-                      )}
-                    </div>
-                  )}
+                          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+                            <span className="text-[10px] font-bold text-emerald-700 uppercase flex items-center gap-1">
+                              <FileText className="w-3 h-3 text-emerald-600" />
+                              {medLang === 'en'
+                                ? 'Dietary Restrictions'
+                                : medLang === 'pl'
+                                ? 'Dieta'
+                                : 'Régimen Alimentario'}
+                            </span>
+                            <p className="text-slate-800 font-medium">
+                              {medLang === 'en'
+                                ? m.dietaryRestrictionsEN || 'Standard'
+                                : medLang === 'pl'
+                                ? m.dietaryRestrictionsPL || 'Standardowa'
+                                : m.dietaryRestrictionsES || data.dietaryRestrictions || 'Normal'}
+                            </p>
+                          </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
-                      <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
-                        <Phone className="w-3 h-3 text-emerald-600" />
-                        Contacto de Emergencia Médico
-                      </span>
-                      <p className="font-bold text-slate-800">
-                        {data.medicalRecord.emergencyContactName ||
-                          data.guardianName ||
-                          'No informado'}{' '}
-                        {(data.medicalRecord.emergencyContactRelation ||
-                          data.guardianRelationship) && (
-                          <span className="text-slate-500 font-normal">
-                            ({data.medicalRecord.emergencyContactRelation || data.guardianRelationship})
-                          </span>
+                          {/* Vacunación estructurada */}
+                          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1.5 shadow-2xs">
+                            <span className="text-[10px] font-bold text-sky-800 uppercase flex items-center gap-1">
+                              <Syringe className="w-3 h-3 text-sky-600" />
+                              {medLang === 'en'
+                                ? 'Vaccinations (Tetanus & Diphtheria)'
+                                : medLang === 'pl'
+                                ? 'Szczepienia (Tężec i Błonica)'
+                                : 'Vacunación (Tétanos y Difteria)'}
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {m.tetanusVaccinated !== null && m.tetanusVaccinated !== undefined && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                                    m.tetanusVaccinated
+                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                                  }`}
+                                >
+                                  Tétanos: {m.tetanusVaccinated ? `Sí${m.tetanusLastDoseYear ? ` (${m.tetanusLastDoseYear})` : ''}` : 'No'}
+                                </span>
+                              )}
+                              {m.diphtheriaVaccinated !== null && m.diphtheriaVaccinated !== undefined && (
+                                <span
+                                  className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                                    m.diphtheriaVaccinated
+                                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                                  }`}
+                                >
+                                  Difteria: {m.diphtheriaVaccinated ? `Sí${m.diphtheriaLastDoseYear ? ` (${m.diphtheriaLastDoseYear})` : ''}` : 'No'}
+                                </span>
+                              )}
+                            </div>
+                            {m.vaccinationRecordsES && (
+                              <p className="text-slate-700 font-medium">
+                                {medLang === 'en'
+                                  ? m.vaccinationRecordsEN || m.vaccinationRecordsES
+                                  : medLang === 'pl'
+                                  ? m.vaccinationRecordsPL || m.vaccinationRecordsES
+                                  : m.vaccinationRecordsES}
+                              </p>
+                            )}
+                          </div>
+
+                          {/* Equipos médicos y dispositivos */}
+                          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1.5 shadow-2xs">
+                            <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
+                              <Shield className="w-3 h-3 text-indigo-600" />
+                              {medLang === 'en'
+                                ? 'Medical Equipment & Devices'
+                                : medLang === 'pl'
+                                ? 'Sprzęt Medyczny'
+                                : 'Equipos Médicos y Dispositivos'}
+                            </span>
+                            <p className="text-slate-800 font-medium">
+                              {medLang === 'en'
+                                ? m.devicesImplantsEN || 'None reported'
+                                : medLang === 'pl'
+                                ? m.devicesImplantsPL || 'Brak'
+                                : m.devicesImplantsES || 'Sin requerimientos de equipos médicos'}
+                            </p>
+                            {m.hasReligiousHealthBeliefs && (
+                              <p className="text-[11px] text-amber-800 font-semibold">
+                                Creencias religiosas en salud: {m.religiousHealthBeliefsNote || 'Declaradas'}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Alertas críticas de seguridad, energía y cuidador */}
+                        {(m.carriesEpiPen ||
+                          m.requiresColdChainMedication ||
+                          m.requiresBatteryCharging ||
+                          m.requiresPermanentPower ||
+                          m.requiresPersonalCaregiver) && (
+                          <div className="flex flex-wrap gap-2">
+                            {m.carriesEpiPen && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-300 text-[#001558] text-xs font-extrabold">
+                                <Syringe className="w-3.5 h-3.5 text-red-600" />
+                                Porta Autoinyector EpiPen
+                              </span>
+                            )}
+                            {m.requiresColdChainMedication && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sky-50 border border-sky-300 text-sky-900 text-xs font-bold">
+                                ❄️ Medicación requiere cadena de frío (2-8°C)
+                              </span>
+                            )}
+                            {m.requiresBatteryCharging && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-yellow-50 border border-yellow-300 text-yellow-900 text-xs font-bold">
+                                ⚡ Requiere carga de baterías (equipos médicos / CPAP)
+                              </span>
+                            )}
+                            {m.requiresPermanentPower && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-50 border border-orange-300 text-orange-900 text-xs font-bold">
+                                🔌 Requiere suministro eléctrico permanente
+                              </span>
+                            )}
+                            {m.requiresPersonalCaregiver && (
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 border border-purple-300 text-purple-900 text-xs font-bold">
+                                👤 Requiere adulto cuidador/asistente{m.personalCaregiverDetails ? `: ${m.personalCaregiverDetails}` : ''}
+                              </span>
+                            )}
+                          </div>
                         )}
-                      </p>
-                      <p className="font-mono text-[#001558]">
-                        {data.medicalRecord.emergencyContactPhone ||
-                          data.guardianPhone ||
-                          'Sin teléfono'}
-                      </p>
-                    </div>
 
-                    <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
-                      <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
-                        <Shield className="w-3 h-3 text-[#FEB135]" />
-                        Seguro Internacional / Póliza
-                      </span>
-                      <p className="font-bold text-slate-800">
-                        {data.medicalRecord.insuranceCompany || 'No informado'}
-                      </p>
-                      <p className="text-slate-600">
-                        Póliza:{' '}
-                        <span className="font-mono font-semibold text-slate-800">
-                          {data.medicalRecord.insurancePolicyNumber || 'No informada'}
-                        </span>
-                        {data.medicalRecord.insuranceEmergencyPhone && (
-                          <span> • Tel: {data.medicalRecord.insuranceEmergencyPhone}</span>
+                        {/* Accesibilidad, movilidad y sensibilidad sensorial */}
+                        {(accessibilityBadges.length > 0 || uncomfortableItems.length > 0) && (
+                          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2.5 text-xs shadow-2xs">
+                            {accessibilityBadges.length > 0 && (
+                              <div className="space-y-1.5">
+                                <span className="text-[10px] font-bold text-indigo-800 uppercase">
+                                  Accesibilidad, Movilidad y Logística de Campamento
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {accessibilityBadges.map((label) => (
+                                    <span
+                                      key={label}
+                                      className="px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200 text-[11px] font-bold"
+                                    >
+                                      {label}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {uncomfortableItems.length > 0 && (
+                              <div className="space-y-1.5">
+                                <span className="text-[10px] font-bold text-amber-800 uppercase">
+                                  {medLang === 'en'
+                                    ? 'Activity & Sensory Discomfort'
+                                    : medLang === 'pl'
+                                    ? 'Dyskomfort podczas zajęć / bodźców'
+                                    : 'Incomodidad en Actividades y Sensibilidad Sensorial'}
+                                </span>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {uncomfortableItems.map((item) => (
+                                    <span
+                                      key={item.key}
+                                      className="px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-semibold"
+                                    >
+                                      {item[medLang]}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
                         )}
-                      </p>
-                    </div>
-                  </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+                            <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
+                              <Phone className="w-3 h-3 text-emerald-600" />
+                              Contacto de Emergencia Médico
+                            </span>
+                            <p className="font-bold text-slate-800">
+                              {m.emergencyContactName ||
+                                data.guardianName ||
+                                'No informado'}{' '}
+                              {(m.emergencyContactRelation ||
+                                data.guardianRelationship) && (
+                                <span className="text-slate-500 font-normal">
+                                  ({m.emergencyContactRelation || data.guardianRelationship})
+                                </span>
+                              )}
+                            </p>
+                            <p className="font-mono text-[#001558]">
+                              {m.emergencyContactPhone ||
+                                data.guardianPhone ||
+                                'Sin teléfono'}
+                            </p>
+                            {m.emergencyContactEmail && (
+                              <p className="text-slate-600 truncate">{m.emergencyContactEmail}</p>
+                            )}
+                            {(m.emergencyContactAddress || m.emergencyContactCommune || m.emergencyContactNationality) && (
+                              <p className="text-[11px] text-slate-500 pt-0.5">
+                                {[
+                                  m.emergencyContactAddress,
+                                  m.emergencyContactCommune,
+                                  m.emergencyContactNationality ? `Nac.: ${m.emergencyContactNationality}` : null,
+                                ]
+                                  .filter(Boolean)
+                                  .join(' • ')}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-1 shadow-2xs">
+                            <span className="text-[10px] font-bold text-[#001558] uppercase flex items-center gap-1">
+                              <Shield className="w-3 h-3 text-[#FEB135]" />
+                              Seguro Internacional / Póliza
+                            </span>
+                            <p className="font-bold text-slate-800">
+                              {m.insuranceCompany || 'No informado'}
+                            </p>
+                            <p className="text-slate-600">
+                              Póliza:{' '}
+                              <span className="font-mono font-semibold text-slate-800">
+                                {m.insurancePolicyNumber || 'No informada'}
+                              </span>
+                              {m.insuranceEmergencyPhone && (
+                                <span> • Tel: {m.insuranceEmergencyPhone}</span>
+                              )}
+                            </p>
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
 
                   <div
                     className={`rounded-xl p-3 border text-xs flex items-center gap-2 ${

@@ -14,23 +14,52 @@ interface MedicalUpdateBody {
   emergencyContactPhone?: string | null;
   emergencyContactRelation?: string | null;
   emergencyContactEmail?: string | null;
+  emergencyContactNationality?: string | null;
+  emergencyContactAddress?: string | null;
+  emergencyContactCommune?: string | null;
   insuranceCompany?: string | null;
   insurancePolicyNumber?: string | null;
   insuranceEmergencyPhone?: string | null;
   hasSevereAllergies?: boolean;
   carriesEpiPen?: boolean;
   allergiesES?: string | null;
+  foodAllergiesJson?: string | null;
+  allergySeverityDetails?: string | null;
   hasChronicConditions?: boolean;
   chronicConditionsES?: string | null;
   takesRegularMedication?: boolean;
   requiresColdChainMedication?: boolean;
+  requiresBatteryCharging?: boolean;
+  requiresPermanentPower?: boolean;
   currentMedicationsES?: string | null;
+  hasReligiousHealthBeliefs?: boolean;
+  religiousHealthBeliefsNote?: string | null;
   dietaryRestrictionsES?: string | null;
+  tetanusVaccinated?: boolean | null;
   tetanusLastDoseYear?: string | number | null;
+  diphtheriaVaccinated?: boolean | null;
+  diphtheriaLastDoseYear?: string | number | null;
   vaccinationRecordsES?: string | null;
   pastSurgeriesInjuriesES?: string | null;
   devicesImplantsES?: string | null;
   physicalLimitationsES?: string | null;
+  activityComfortJson?: string | null;
+  requiresGenderNeutralBathrooms?: boolean;
+  hasMobilityLimitations?: boolean;
+  usesWheelchair?: boolean;
+  usesWalkingAid?: boolean;
+  hasOtherMobilityNeeds?: boolean;
+  requiresLargerTent?: boolean;
+  hasVisibleDisability?: boolean;
+  hasNonVisibleDisability?: boolean;
+  disabilityAdaptationsNote?: string | null;
+  hasBlindness?: boolean;
+  hasSignificantVisualImpairment?: boolean;
+  hasDeafness?: boolean;
+  hasSignificantHearingImpairment?: boolean;
+  hasHandArmLimitation?: boolean;
+  requiresPersonalCaregiver?: boolean;
+  personalCaregiverDetails?: string | null;
   emergencyTreatmentConsent?: boolean;
   declaredByName?: string | null;
   declaredByRut?: string | null;
@@ -244,6 +273,14 @@ export async function POST(
     const clientIp =
       req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
 
+    const existingMed = participant.medicalRecord;
+    const optStr = (val: unknown, fallback?: string | null) =>
+      val === undefined ? (fallback ?? null) : typeof val === 'string' && val.trim() ? val.trim() : null;
+    const optBool = (val: unknown, fallback?: boolean) =>
+      val === undefined ? Boolean(fallback) : Boolean(val);
+    const optNullableBool = (val: unknown, fallback?: boolean | null) =>
+      val === undefined ? (fallback ?? null) : val === null ? null : Boolean(val);
+
     const medicalData = {
       bloodType: body.bloodType || null,
       heightCm: parseOptionalFloat(body.heightCm),
@@ -253,6 +290,9 @@ export async function POST(
       emergencyContactPhone: body.emergencyContactPhone || null,
       emergencyContactRelation: body.emergencyContactRelation || null,
       emergencyContactEmail: body.emergencyContactEmail || null,
+      emergencyContactNationality: optStr(body.emergencyContactNationality, existingMed?.emergencyContactNationality),
+      emergencyContactAddress: optStr(body.emergencyContactAddress, existingMed?.emergencyContactAddress),
+      emergencyContactCommune: optStr(body.emergencyContactCommune, existingMed?.emergencyContactCommune),
 
       insuranceCompany: body.insuranceCompany || null,
       insurancePolicyNumber: body.insurancePolicyNumber || null,
@@ -263,6 +303,8 @@ export async function POST(
       allergiesES: body.allergiesES || null,
       allergiesEN: translations.allergiesEN,
       allergiesPL: translations.allergiesPL,
+      foodAllergiesJson: optStr(body.foodAllergiesJson, existingMed?.foodAllergiesJson),
+      allergySeverityDetails: optStr(body.allergySeverityDetails, existingMed?.allergySeverityDetails),
 
       hasChronicConditions: Boolean(body.hasChronicConditions),
       chronicConditionsES: body.chronicConditionsES || null,
@@ -271,15 +313,28 @@ export async function POST(
 
       takesRegularMedication: Boolean(body.takesRegularMedication),
       requiresColdChainMedication: Boolean(body.requiresColdChainMedication),
+      requiresBatteryCharging: optBool(body.requiresBatteryCharging, existingMed?.requiresBatteryCharging),
+      requiresPermanentPower: optBool(body.requiresPermanentPower, existingMed?.requiresPermanentPower),
       currentMedicationsES: body.currentMedicationsES || null,
       currentMedicationsEN: translations.currentMedicationsEN,
       currentMedicationsPL: translations.currentMedicationsPL,
+
+      hasReligiousHealthBeliefs: optBool(body.hasReligiousHealthBeliefs, existingMed?.hasReligiousHealthBeliefs),
+      religiousHealthBeliefsNote: optStr(body.religiousHealthBeliefsNote, existingMed?.religiousHealthBeliefsNote),
 
       dietaryRestrictionsES: body.dietaryRestrictionsES || null,
       dietaryRestrictionsEN: translations.dietaryRestrictionsEN,
       dietaryRestrictionsPL: translations.dietaryRestrictionsPL,
 
+      tetanusVaccinated: optNullableBool(body.tetanusVaccinated, existingMed?.tetanusVaccinated),
       tetanusLastDoseYear: body.tetanusLastDoseYear ? String(body.tetanusLastDoseYear) : null,
+      diphtheriaVaccinated: optNullableBool(body.diphtheriaVaccinated, existingMed?.diphtheriaVaccinated),
+      diphtheriaLastDoseYear:
+        body.diphtheriaLastDoseYear === undefined
+          ? existingMed?.diphtheriaLastDoseYear ?? null
+          : body.diphtheriaLastDoseYear
+          ? String(body.diphtheriaLastDoseYear)
+          : null,
       vaccinationRecordsES: body.vaccinationRecordsES || null,
       vaccinationRecordsEN: translations.vaccinationRecordsEN,
       vaccinationRecordsPL: translations.vaccinationRecordsPL,
@@ -295,6 +350,24 @@ export async function POST(
       physicalLimitationsES: body.physicalLimitationsES || null,
       physicalLimitationsEN: translations.physicalLimitationsEN,
       physicalLimitationsPL: translations.physicalLimitationsPL,
+      activityComfortJson: optStr(body.activityComfortJson, existingMed?.activityComfortJson),
+
+      requiresGenderNeutralBathrooms: optBool(body.requiresGenderNeutralBathrooms, existingMed?.requiresGenderNeutralBathrooms),
+      hasMobilityLimitations: optBool(body.hasMobilityLimitations, existingMed?.hasMobilityLimitations),
+      usesWheelchair: optBool(body.usesWheelchair, existingMed?.usesWheelchair),
+      usesWalkingAid: optBool(body.usesWalkingAid, existingMed?.usesWalkingAid),
+      hasOtherMobilityNeeds: optBool(body.hasOtherMobilityNeeds, existingMed?.hasOtherMobilityNeeds),
+      requiresLargerTent: optBool(body.requiresLargerTent, existingMed?.requiresLargerTent),
+      hasVisibleDisability: optBool(body.hasVisibleDisability, existingMed?.hasVisibleDisability),
+      hasNonVisibleDisability: optBool(body.hasNonVisibleDisability, existingMed?.hasNonVisibleDisability),
+      disabilityAdaptationsNote: optStr(body.disabilityAdaptationsNote, existingMed?.disabilityAdaptationsNote),
+      hasBlindness: optBool(body.hasBlindness, existingMed?.hasBlindness),
+      hasSignificantVisualImpairment: optBool(body.hasSignificantVisualImpairment, existingMed?.hasSignificantVisualImpairment),
+      hasDeafness: optBool(body.hasDeafness, existingMed?.hasDeafness),
+      hasSignificantHearingImpairment: optBool(body.hasSignificantHearingImpairment, existingMed?.hasSignificantHearingImpairment),
+      hasHandArmLimitation: optBool(body.hasHandArmLimitation, existingMed?.hasHandArmLimitation),
+      requiresPersonalCaregiver: optBool(body.requiresPersonalCaregiver, existingMed?.requiresPersonalCaregiver),
+      personalCaregiverDetails: optStr(body.personalCaregiverDetails, existingMed?.personalCaregiverDetails),
 
       emergencyTreatmentConsent: Boolean(body.emergencyTreatmentConsent),
       declaredByName: body.declaredByName || null,
