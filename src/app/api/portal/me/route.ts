@@ -8,10 +8,16 @@ import {
   resolveParticipantTargetAmount,
 } from '@/lib/finance';
 import { generateMedicalQr } from '@/lib/qr';
+import {
+  buildPortalPatrolMedicalSummary,
+  getPatrolMedicalDataset,
+  isEligiblePatrolLeader,
+} from '@/lib/patrolMedical';
 import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
 import type {
   PortalHouseholdMemberDTO,
   PortalMeResponseDTO,
+  PortalPatrolMedicalSummaryDTO,
 } from '@/types/domain';
 
 const SAFE_STRING_FIELDS = [
@@ -202,6 +208,14 @@ export async function GET(req: NextRequest) {
       qrDataUrl = qr.qrDataUrl;
     }
 
+    let patrolMedical: PortalPatrolMedicalSummaryDTO | null = null;
+    if (isEligiblePatrolLeader(participantRecord)) {
+      const patrolDataset = await getPatrolMedicalDataset(participantRecord);
+      if (patrolDataset && patrolDataset.members.length > 0) {
+        patrolMedical = buildPortalPatrolMedicalSummary(patrolDataset);
+      }
+    }
+
     const payload: PortalMeResponseDTO = {
       participant: {
         ...participantData,
@@ -215,6 +229,7 @@ export async function GET(req: NextRequest) {
       eventDocuments,
       qrEmergencyUrl,
       qrDataUrl,
+      patrolMedical,
       sessionEmail: session.email,
     };
 

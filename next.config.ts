@@ -12,6 +12,9 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  outputFileTracingIncludes: {
+    "/api/portal/patrol-medical-pdf": ["./src/assets/fonts/**/*"],
+  },
 };
 
 export default nextConfig;

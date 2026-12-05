@@ -210,6 +210,15 @@ En la esquina superior derecha, el personal médico puede alternar entre **🇬�
 ### 5.5 Filtros Clínicos y de Accesibilidad en Panel Administrativo (`/salud` y `/nomina`)
 El equipo médico y logístico del contingente puede filtrar participantes por: `Completadas`, `Pendientes`, `Alergias a Medicamentos`, `Alergias Severas`, `Porta EpiPen`, `Cadena de Frío`, `Equipos / Electricidad (CPAP)`, `Movilidad / Discapacidad`, `Requiere Carpa Grande`, `Baños/Duchas Género Neutro` y `Requiere Cuidador / Asistente`.
 
+### 5.6 Dossier Médico PDF de Patrulla para Adultos Responsables (`/portal`)
+Los **Adultos Responsables de Patrulla** activos (con patrulla asignada) disponen de un módulo dedicado dentro del **Portal del Participante (`/portal`)**, visible tanto en la pestaña **Resumen** como en la parte superior de **Ficha Médica**:
+* **Control de Acceso Estricto:** Solo los adultos responsables activos con patrulla real asignada pueden acceder; el servidor valida la sesión y restringe la descarga exclusivamente a los integrantes activos de su propia patrulla (excluyendo participantes retirados y unidades no-patrulla como `IST`/`CMT`).
+* **Selector de Idioma (`Español`, `Polaco + ES (SOR)` e `Inglés + ES (WSJ)`):** Permite descargar el PDF en español para gestión en campamento, en polaco con referencia original en español para entregar directamente en urgencias/SOR en Polonia, o en inglés internacional del Jamboree.
+* **Contenido del PDF (`/api/portal/patrol-medical-pdf`):**
+  1. **Portada y Tabla de Triage de Patrulla:** Datos de unidad/patrulla, teléfono del adulto responsable, números de emergencia (`112 / 999`), línea CMT 24/7, seguro colectivo, KPIs de riesgo y tabla consolidada de todos los integrantes con edad, sangre, peso, alertas críticas y contacto de emergencia.
+  2. **Ficha Clínica Individual por Integrante con Código QR Embebido:** Identificación hospitalaria (Pasaporte/RUT, edad, aviso de doble consentimiento `16–17` años, insignia `UE/EKUZ`), grupo sanguíneo (`0+/0-` en polaco), alergias a fármacos/NKDA, 17 alérgenos WSJ con severidad, condiciones crónicas y plan de acción, medicación diaria (INN) y cadena de frío/energía, vacunas (tétanos con aviso `≥5`/`≥10` años, difteria, KZM, MMR), accesibilidad/campamento, contacto E.164, seguro de viaje heredado y código QR escaneable a `/medico/[code]`.
+* **Respaldo Offline:** Se recomienda que cada adulto responsable descargue y lleve el PDF en su teléfono (sin conexión) e imprima una copia física resguardada bajo confidencialidad (Ley 19.628 / RODO-GDPR).
+
 ---
 
 ## 6. Resolución de Dudas Frecuentes (FAQ)
@@ -223,7 +232,7 @@ El equipo médico y logístico del contingente puede filtrar participantes por: 
 El apoderado puede volver a ingresar a `/ficha-medica` con el RUT y correo en cualquier momento. Al validar el nuevo código OTP, el sistema cargará los datos guardados anteriormente para que solo deba modificar lo necesario y volver a guardar.
 
 ### ¿Qué pasa si no hay conexión a internet en alguna actividad en el bosque polaco?
-Se recomienda a todos los jefes de unidad y participantes portar una copia física impresa de la ficha médica tri-lingüe generada por el sistema junto a su pasaporte.
+Se recomienda a todos los adultos responsables de patrulla descargar el **Dossier Médico PDF de Patrulla** desde `/portal` (en español y en versión **Polaco + ES**) para tenerlo disponible sin conexión en el teléfono e impreso en carpeta confidencial, y a cada participante portar su credencial con QR y copia física junto a su pasaporte.
 
 ---
 *Documento emitido por el Equipo de Gestión del Contingente Nacional (CMT) • Asociación de Guías y Scouts de Chile.*

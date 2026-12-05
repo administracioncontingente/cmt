@@ -594,6 +594,48 @@ export interface PortalHouseholdMemberDTO {
   eventCode?: string | null;
 }
 
+export interface PortalPatrolMedicalMemberSummaryDTO {
+  id: string;
+  firstName: string;
+  lastName: string;
+  secondLastName?: string | null;
+  contingentRole: string;
+  cupoCode?: string | null;
+  bloodType?: string | null;
+  weightKg?: number | null;
+  isMinor: boolean;
+  ageYears?: number | null;
+  completionStatus: string;
+  qrAccessCode?: string | null;
+  hasDrugAllergies: boolean;
+  hasSevereAllergies: boolean;
+  carriesEpiPen: boolean;
+  requiresColdChainMedication: boolean;
+  requiresPermanentPower: boolean;
+  hasChronicConditions: boolean;
+  takesRegularMedication: boolean;
+  hasReligiousHealthBeliefs: boolean;
+  hasEmergencyActionPlan: boolean;
+  requiresLargerTent: boolean;
+  requiresGenderNeutralBathrooms: boolean;
+  requiresPersonalCaregiver: boolean;
+  emergencyContactName?: string | null;
+  emergencyContactPhone?: string | null;
+}
+
+export interface PortalPatrolMedicalSummaryDTO {
+  unitName: string | null;
+  patrolName: string;
+  memberCount: number;
+  completedCount: number;
+  criticalAlertsCount: number;
+  drugAllergyCount: number;
+  severeAllergyCount: number;
+  epiPenCount: number;
+  coldChainCount: number;
+  members: PortalPatrolMedicalMemberSummaryDTO[];
+}
+
 export interface PortalMeResponseDTO {
   participant: ParticipantDTO;
   event: PublicEventDTO | null;
@@ -603,6 +645,7 @@ export interface PortalMeResponseDTO {
   eventDocuments?: EventDocumentDTO[];
   qrEmergencyUrl?: string | null;
   qrDataUrl?: string | null;
+  patrolMedical?: PortalPatrolMedicalSummaryDTO | null;
   sessionEmail: string;
 }
 

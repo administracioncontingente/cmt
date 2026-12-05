@@ -38,6 +38,7 @@ import {
 import { KitSizingForm } from '@/components/portal/KitSizingForm';
 import { ParticipantProfileForm } from '@/components/portal/ParticipantProfileForm';
 import { PortalMedicalForm } from '@/components/portal/PortalMedicalForm';
+import PortalPatrolMedicalCard from '@/components/portal/PortalPatrolMedicalCard';
 import { EventDocumentsList } from '@/components/EventDocumentsList';
 import { PortalSupportTickets } from '@/components/portal/PortalSupportTickets';
 import { PortalRefundRequestCard } from '@/components/portal/PortalRefundRequestCard';
@@ -2246,6 +2247,7 @@ function PortalParticipanteContent() {
     eventDocuments = [],
     qrEmergencyUrl,
     qrDataUrl,
+    patrolMedical,
     sessionEmail,
   } = portalData;
   const currency = event?.currency || 'USD';
@@ -2674,6 +2676,14 @@ function PortalParticipanteContent() {
                 </span>
               </button>
             </div>
+
+            {patrolMedical && (
+              <PortalPatrolMedicalCard
+                patrolMedical={patrolMedical}
+                variant="compact"
+                onGoToMedicalTab={() => setActiveTab('medica')}
+              />
+            )}
 
             {/* Lista de acciones pendientes */}
             <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
@@ -3218,14 +3228,22 @@ function PortalParticipanteContent() {
 
         {/* TAB 6: FICHA MÉDICA */}
         {activeTab === 'medica' && (
-          <PortalMedicalForm
-            key={participant.id}
-            participant={participant}
-            medicalRecord={participant.medicalRecord || null}
-            qrEmergencyUrl={qrEmergencyUrl}
-            qrDataUrl={qrDataUrl}
-            onSaved={refreshPortalMe}
-          />
+          <div className="space-y-6">
+            {patrolMedical && (
+              <PortalPatrolMedicalCard
+                patrolMedical={patrolMedical}
+                variant="full"
+              />
+            )}
+            <PortalMedicalForm
+              key={participant.id}
+              participant={participant}
+              medicalRecord={participant.medicalRecord || null}
+              qrEmergencyUrl={qrEmergencyUrl}
+              qrDataUrl={qrDataUrl}
+              onSaved={refreshPortalMe}
+            />
+          </div>
         )}
 
         {/* TAB 7: SOPORTE / TICKETS */}
