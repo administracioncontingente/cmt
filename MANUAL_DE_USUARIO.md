@@ -140,35 +140,41 @@ Para garantizar que solo el tutor legal o el participante autorizado complete o 
 > [!NOTE] En entornos de prueba o desarrollo, el código OTP se visualiza también en consola para facilitar auditorías técnicas sin depender de pasarelas SMTP externas.
 
 ### 4.3 Formulario Clínico y Secciones Médicas
-El formulario está organizado en 7 secciones clínicas:
-1. **Datos Biométricos:** Tipo y factor sanguíneo (O+, O-, A+, etc.), estatura en cm y peso en kg.
-2. **Contacto de Emergencia 24/7:** Nombre del contacto primario, relación/parentesco, teléfono internacional (con código de país) y correo.
-3. **Seguro Médico Internacional:** Compañía aseguradora, número de póliza contratada y teléfono de asistencia en el extranjero.
-4. **Alergias e Inmunología:**
-   * ¿Presenta alergias severas (medicamentos, alimentos, picaduras de insectos)?
-   * ¿Porta inyector de Epinefrina (EpiPen / Anapen)?
-   * Descripción clínica detallada.
-5. **Condiciones Médicas y Medicamentos Habituales:**
-   * Enfermedades crónicas (asma, diabetes tipo 1/2, epilepsia, celiaquía).
-   * Medicamentos continuos, dosis y si **requiere cadena de frío (refrigeración a 2°C - 8°C)** en campamento.
-6. **Vacunas y Cirugías:**
-   * Año de la última dosis de refuerzo antitetánica (obligatoria para actividades scouts).
-   * Cirugías recientes, fracturas, prótesis, implantes o dispositivos médicos (lentes de contacto, audífonos).
-7. **Limitaciones de Actividad:**
-   * Restricciones para caminatas prolongadas o natación en actividades acuáticas.
+El formulario (disponible en `/ficha-medica` y en el portal del participante `/portal`) cubre la totalidad de los estándares clínicos del **WSJ Polonia 2027** y de urgencias hospitalarias polacas (**SOR — *Szpitalny Oddział Ratunkowy***):
+1. **Datos Biométricos y Grupo Sanguíneo:** Tipo y factor sanguíneo (con marca opcional si está confirmado por examen de laboratorio / carnet oficial), estatura en cm y **peso en kg con fecha de registro** (esencial para dosificación pediátrica y adolescente de emergencia).
+2. **Contacto de Emergencia 24/7:** Nombre completo, parentesco, teléfono en formato internacional **E.164 (`+56...`)**, correo, **idioma que habla el contacto** (Español / Inglés / Polaco), nacionalidad y domicilio (resguardado solo para uso interno administrativo).
+3. **Seguro Médico Internacional:** Compañía aseguradora, número de póliza y línea de asistencia 24/7. Si el participante no ingresa una póliza individual, la ficha QR hereda automáticamente la **póliza colectiva activa del evento** configurada en `/seguros`.
+4. **Alergias a Medicamentos (NKDA) separadas de Alergias Alimentarias/Ambientales:**
+   * **Bloque dedicado a Alergias a Fármacos** (penicilina, AINEs/ibuprofeno, látex, medios de contraste, anestésicos) con confirmación explícita **NKDA** (*No Known Drug Allergies / Brak znanych alergii na leki*).
+   * **Matriz estructurada de los 17 alérgenos alimentarios WSJ** con nivel de severidad (`Leve`, `Moderada`, `Grave`, `Anafilaxia`), riesgo de anafilaxia y porte de autoinyector de epinefrina (**EpiPen**).
+5. **Condiciones Crónicas y Plan de Acción ante Crisis:**
+   * Diagnósticos crónicos (asma, diabetes tipo 1/2, epilepsia, celiaquía, condiciones neurodivergentes/discapacidades).
+   * **Protocolo / Plan de Acción de Emergencia** (*Emergency Action Plan*): pasos concretos ante hipoglicemia, crisis convulsiva, crisis asmática o anafilaxia.
+6. **Medicamentos Habituales (Principio Activo INN) y Equipamiento:**
+   * Registro por **principio activo internacional (INN/DCI)** además de la marca comercial chilena (ya que marcas locales no existen en Polonia), dosis en mg/UI y horario.
+   * Requerimientos críticos de campamento: **cadena de frío (2–8 °C)**, **carga de baterías médicas (ej. CPAP)** y **suministro eléctrico permanente**.
+7. **Régimen Alimentario, Vacunación y Cirugías:**
+   * Restricciones dietarias e intolerancias.
+   * Vacunación estructurada: **Tétanos** (estado + año con alerta automática si han pasado ≥5 años para heridas sucias o ≥10 años), **Difteria**, **MMR / Sarampión** y **KZM (Encefalitis por garrapatas**, endémica en los bosques de Pomerania/Gdańsk).
+   * Cirugías previas, prótesis, implantes y creencias religiosas que incidan en decisiones de salud.
+8. **Accesibilidad, Movilidad y Sensibilidad Sensorial (WSJ):**
+   * Requerimiento de **baños/duchas de uso género neutro**, **tienda de campaña de mayor tamaño**, movilidad (silla de ruedas, bastón/andador), discapacidades visibles/no visibles/sensoriales y necesidad de **adulto cuidador o asistente personal**.
+   * **Comodidad en actividades y sensibilidad sensorial** (7 indicadores WSJ: agua/vela/kayak, natación, equilibrio, grandes aglomeraciones, luces intermitentes, ruidos fuertes y espacios confinados).
 
 ### 4.4 Motor de Traducción Automática (Español, Inglés, Polaco)
 Al guardar la ficha:
-* El motor semántico médico procesa cada término en español y genera automáticamente las traducciones oficiales al **Inglés** y al **Polaco**.
+* El motor clínico ([medicalTranslation.ts](file:///home/antigravity/administracioncontingente/cmt/src/lib/medicalTranslation.ts)) traduce diagnósticos, alérgenos, severidades, frecuencias de dosificación y **mapea marcas comerciales chilenas frecuentes a su principio activo internacional (INN)** en **Inglés** y **Polaco**.
 * **Ejemplos de rigor terminológico aplicado:**
   * `Penicilina` ➔ EN: *Penicillin* ➔ PL: *Penicylina*
+  * `Lantus` ➔ EN: *Insulin glargine (INN) [Lantus]* ➔ PL: *Insulina glargine (INN) [Lantus]*
+  * `Eutirox` ➔ EN: *Levothyroxine (INN) [Eutirox]* ➔ PL: *Lewotyroksyna (INN) [Eutirox]*
   * `Asma bronquial` ➔ EN: *Bronchial asthma* ➔ PL: *Astma oskrzelowa*
-  * `Insulina (Cadena de frío)` ➔ EN: *Insulin (Cold chain required)* ➔ PL: *Insulina (Wymaga łańcucha chłodniczego)*
-  * `Celíaco / Sin Gluten` ➔ EN: *Celiac disease (Gluten-free diet)* ➔ PL: *Celiakia (Dieta bezglutenowa)*
-  * `Porta EpiPen` ➔ EN: *Carries EpiPen (Auto-injector)* ➔ PL: *Posiada autostrzykawkę z adrenaliną (EpiPen)*
+  * `Celíaco / Sin Gluten` ➔ EN: *Strict Gluten-free diet (Celiac safe)* ➔ PL: *Ścisła dieta bezglutenowa*
+  * `Porta EpiPen` ➔ EN: *Carries EpiPen (Auto-injector)* ➔ PL: *Posiada autowstrzykiwacz z adrenaliną (EpiPen)*
+* Como respaldo clínico ante términos libres no estandarizados, la ficha QR en inglés o polaco conserva visible debajo el texto original en español (`ES:`) para verificación inmediata con un intérprete o médico del contingente.
 
-### 4.5 Declaración y Consentimiento de Emergencia
-El apoderado o participante mayor de edad debe aceptar la cláusula de autorización de atención médica de urgencia en territorio polaco e ingresar su Nombre Completo y RUT antes de firmar electrónicamente.
+### 4.5 Declaración y Consentimiento de Emergencia (Ley Médica Polaca)
+El apoderado o participante mayor de edad debe aceptar la cláusula de autorización de atención médica de urgencia en territorio polaco e ingresar su Nombre Completo y RUT antes de firmar electrónicamente. En la ficha pública QR se destaca automáticamente la condición de **`OSOBA MAŁOLETNIA (<18)`** y el aviso de **doble consentimiento (`16–17` años)** conforme a los artículos 32 y 34 de la *Ustawa o zawodach lekarza i lekarza dentysty* de Polonia.
 
 ### 4.6 Generación del Carnet y Código QR de Emergencia
 Una vez enviada la ficha:
@@ -180,28 +186,29 @@ Una vez enviada la ficha:
 
 ## 5. Portal de Emergencia Médica en Campamento (Polonia)
 
-Diseñado especialmente para el equipo médico polaco (*Harcerskie Ochotnicze Pogotowie Ratunkowe*) y paramédicos internacionales del WSJ en Gdansk.
+Diseñado especialmente para el equipo médico polaco (*Harcerskie Ochotnicze Pogotowie Ratunkowe*, hospitales **SOR** en Gdańsk) y paramédicos internacionales del WSJ.
 
-### 5.1 Escaneo del Código QR
+### 5.1 Escaneo del Código QR y Privacidad (RODO / GDPR)
 Al escanear el código QR con cualquier teléfono inteligente o tablet de emergencias (sin necesidad de instalar ninguna app):
-* Se abre directamente la URL pública protegida: `/medico/[qrAccessCode]`.
-* No requiere contraseña de usuario administrativo, permitiendo **atención inmediata en segundos**.
+* Se abre directamente la URL pública protegida: `/medico/[qrAccessCode]` con cabeceras `no-store`, `Referrer-Policy: no-referrer` y directivas **`noindex, nofollow`** (RODO/GDPR) para impedir su indexación en buscadores.
+* Por minimización de datos, el endpoint público QR **omite** la dirección domiciliaria chilena del contacto de emergencia, el RUT del firmante y la IP de registro (visibles solo para el equipo autorizado en el panel administrativo `/salud` y `/nomina`).
 
-### 5.2 Selector Rápido de Idioma (Polski / English / Español)
-En la esquina superior derecha, los paramédicos pueden cambiar el idioma de la ficha con un solo toque:
-* **🇵🇱 Polski (por defecto para personal local):** Todos los diagnósticos, medicamentos y advertencias se visualizan en idioma polaco estándar.
-* **🇬🇧 English:** Formato médico internacional en inglés.
-* **🇨🇱 Español:** Registro original ingresado por el apoderado en Chile.
+### 5.2 Selector Rápido de Idioma (English / Polski / Español)
+En la esquina superior derecha, el personal médico puede alternar entre **🇬🇧 English**, **🇵🇱 Polski** y **🇨🇱 Español** con un solo toque, junto a la insignia de teléfonos de emergencia polacos **`PL 112 / 999`**.
 
-### 5.3 Detección de Condiciones Críticas
-Si el participante presenta condiciones de riesgo vital, el portal despliega alertas visuales prominentes:
-* 🔴 **ALERTA ROJA (EpiPen):** Indica en polaco e inglés que el paciente porta inyector de adrenalina para shock anafiláctico.
-* ❄️ **ALERTA CELESTE (Cadena de Frío):** Señala medicamentos que deben mantenerse en el refrigerador del hospital de campaña.
-* ⚠️ **TIPO DE SANGRE DESTACADO:** Insignia de gran visibilidad para transfusiones inmediatas.
+### 5.3 Triage Clínico y Detección de Condiciones Críticas (Sin Fatiga de Alertas)
+* 🔴 **Banner Rojo de Riesgo Vital:** Reservado estrictamente a condiciones críticas inmediatas (*alergia a medicamentos, anafilaxia/alergias severas, EpiPen, cadena de frío 2–8 °C, suministro eléctrico permanente, restricciones religiosas en salud o plan de acción ante crisis*). Los medicamentos de rutina y alergias leves se presentan en tarjetas dedicadas sin saturar la alerta roja.
+* 💊 **Tarjeta Destacada de Alergias a Medicamentos (NKDA):** Muestra en rojo si existe alergia a fármacos, en verde **`NKDA — Brak znanych alergii na leki`** si se confirmó ausencia, o en ámbar solicitando confirmar antes de prescribir.
+* 🩸 **Grupo Sanguíneo en Notación Polaca (`0+` / `0-`):** En modo polaco muestra `0+` / `0-` (convención oficial en Polonia), usa estilo neutro cuando es desconocido e incluye el aviso clínico de confirmación mediante prueba cruzada (*wymaga próby krzyżowej*) si no cuenta con verificación de laboratorio.
+* 🛂 **Identificación Hospitalaria en Polonia:** Muestra **N° de Pasaporte y país emisor**, nacionalidad y segunda nacionalidad (con insignia **`EU/EEA (EKUZ/EHIC)`** si posee ciudadanía europea), nivel de inglés del participante y alerta si falta el peso en kg para dosificación.
+* 💉 **Alerta Automática de Tétanos y Vacunas:** Advierte automáticamente si el paciente no está vacunado o si su última dosis antitetánica supera los **5 años** (heridas sucias de campamento) o **10 años**, además de mostrar Difteria, KZM y MMR.
 
-### 5.4 Marcación Rápida de Teléfonos de Emergencia
-* Botón de llamada directa al **Contacto de Emergencia en Chile**.
-* Botón de llamada directa a la **Central de Asistencia del Seguro de Viaje** para activación de cobertura médica en hospitales polacos.
+### 5.4 Marcación Internacional E.164 y Cobertura de Seguro
+* Todos los teléfonos se normalizan automáticamente a formato internacional **`tel:+56...`** para marcar con un toque desde teléfonos polacos, indicando el **idioma que habla el contacto** y destacando la línea **CMT Chile 24/7 (EN/ES)**.
+* Botón de llamada directa a la **Central de Asistencia del Seguro de Viaje** (con herencia automática de la póliza colectiva del evento si no hay póliza individual registrada).
+
+### 5.5 Filtros Clínicos y de Accesibilidad en Panel Administrativo (`/salud` y `/nomina`)
+El equipo médico y logístico del contingente puede filtrar participantes por: `Completadas`, `Pendientes`, `Alergias a Medicamentos`, `Alergias Severas`, `Porta EpiPen`, `Cadena de Frío`, `Equipos / Electricidad (CPAP)`, `Movilidad / Discapacidad`, `Requiere Carpa Grande`, `Baños/Duchas Género Neutro` y `Requiere Cuidador / Asistente`.
 
 ---
 

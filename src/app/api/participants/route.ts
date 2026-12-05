@@ -33,6 +33,7 @@ function parseSortDirection(raw: string | null): SortDirection {
 function matchesMedicalFilter(
   medicalRecord: {
     completionStatus?: string | null;
+    hasDrugAllergies?: boolean | null;
     hasSevereAllergies?: boolean | null;
     carriesEpiPen?: boolean | null;
     requiresColdChainMedication?: boolean | null;
@@ -54,6 +55,8 @@ function matchesMedicalFilter(
       return status === 'COMPLETED' || status === 'VERIFIED';
     case 'PENDING':
       return status !== 'COMPLETED' && status !== 'VERIFIED';
+    case 'DRUG_ALLERGY':
+      return Boolean(medicalRecord?.hasDrugAllergies);
     case 'SEVERE_ALLERGY':
       return Boolean(medicalRecord?.hasSevereAllergies);
     case 'EPIPEN':
@@ -170,6 +173,7 @@ export async function GET(req: NextRequest) {
         medicalRecord: {
           select: {
             completionStatus: true,
+            hasDrugAllergies: true,
             hasSevereAllergies: true,
             carriesEpiPen: true,
             requiresColdChainMedication: true,

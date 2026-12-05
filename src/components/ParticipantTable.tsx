@@ -83,6 +83,7 @@ const HEALTH_LABELS: Record<string, string> = {
 const MEDICAL_LABELS: Record<string, string> = {
   COMPLETED: 'Ficha OK',
   PENDING: 'Ficha Pendiente',
+  DRUG_ALLERGY: 'Alergia a Medicamentos',
   SEVERE_ALLERGY: 'Alergias Severas',
   EPIPEN: 'Porta EpiPen',
   COLD_CHAIN: 'Cadena de Frío',
@@ -529,6 +530,7 @@ export function ParticipantTable({
                 <option value="ALL">Todas las fichas médicas</option>
                 <option value="COMPLETED">Ficha OK</option>
                 <option value="PENDING">Ficha Pendiente</option>
+                <option value="DRUG_ALLERGY">Alergia a Medicamentos</option>
                 <option value="SEVERE_ALLERGY">Alergias Severas</option>
                 <option value="EPIPEN">Porta EpiPen</option>
                 <option value="COLD_CHAIN">Cadena de Frío</option>

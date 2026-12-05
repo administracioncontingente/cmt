@@ -38,6 +38,7 @@ import { formatCurrency, FinancialSummary } from '@/lib/finance';
 import {
   ALLERGY_SEVERITY_LABELS,
   WSJ_ACTIVITY_COMFORT_ITEMS,
+  evaluateTetanusBoosterStatus,
   getAllergenLabel,
   parseActivityComfortJson,
   parseFoodAllergiesJson,
@@ -1628,8 +1629,64 @@ export function ParticipantDetailModal({
                     if (m.hasSignificantHearingImpairment) accessibilityBadges.push('Discapacidad auditiva significativa');
                     if (m.hasHandArmLimitation) accessibilityBadges.push('Limitación en manos/brazos');
 
+                    const tetanusEval = evaluateTetanusBoosterStatus(
+                      m.tetanusVaccinated,
+                      m.tetanusLastDoseYear
+                    );
+
                     return (
                       <>
+                        {/* Alergia a Medicamentos (NKDA) + Plan de Acción ante Crisis */}
+                        <div
+                          className={`rounded-xl p-3 border text-xs flex flex-wrap items-center justify-between gap-2 ${
+                            m.hasDrugAllergies
+                              ? 'bg-red-50 border-red-400 text-red-950'
+                              : m.noKnownDrugAllergies
+                              ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                              : 'bg-amber-50 border-amber-200 text-amber-900'
+                          }`}
+                        >
+                          <div className="space-y-0.5">
+                            <span className="text-[10px] font-black uppercase tracking-wider block">
+                              Alergias a Medicamentos (Penicilina, AINEs, Látex)
+                            </span>
+                            {m.hasDrugAllergies ? (
+                              <p className="font-bold text-red-900">
+                                {medLang === 'en'
+                                  ? m.drugAllergiesEN || m.drugAllergiesES
+                                  : medLang === 'pl'
+                                  ? m.drugAllergiesPL || m.drugAllergiesES
+                                  : m.drugAllergiesES}
+                              </p>
+                            ) : m.noKnownDrugAllergies ? (
+                              <p className="font-semibold">NKDA — Sin alergias conocidas a medicamentos</p>
+                            ) : (
+                              <p className="font-medium">No confirmado explícitamente — verificar antes de medicar</p>
+                            )}
+                          </div>
+                          {data.passportNumber && (
+                            <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[#001558] font-mono text-[11px] font-bold">
+                              Pasaporte: {data.passportNumber}
+                              {data.passportCountry ? ` (${data.passportCountry})` : ''}
+                            </span>
+                          )}
+                        </div>
+
+                        {m.emergencyActionPlanES && (
+                          <div className="bg-red-50 border-2 border-red-300 rounded-xl p-3.5 text-xs space-y-1">
+                            <span className="text-[10px] font-black text-red-800 uppercase">
+                              Protocolo / Plan de Acción ante Crisis
+                            </span>
+                            <p className="text-slate-900 font-semibold">
+                              {medLang === 'en'
+                                ? m.emergencyActionPlanEN || m.emergencyActionPlanES
+                                : medLang === 'pl'
+                                ? m.emergencyActionPlanPL || m.emergencyActionPlanES
+                                : m.emergencyActionPlanES}
+                            </p>
+                          </div>
+                        )}
+
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                           <div className="bg-white border border-slate-200 rounded-xl p-3.5 space-y-2 shadow-2xs">
                             <span className="text-[10px] font-bold text-red-700 uppercase flex items-center gap-1">
@@ -1732,15 +1789,15 @@ export function ParticipantDetailModal({
                                 ? 'Vaccinations (Tetanus & Diphtheria)'
                                 : medLang === 'pl'
                                 ? 'Szczepienia (Tężec i Błonica)'
-                                : 'Vacunación (Tétanos y Difteria)'}
+                                : 'Vacunación (Tétanos, Difteria, KZM, MMR)'}
                             </span>
                             <div className="flex flex-wrap gap-1.5">
                               {m.tetanusVaccinated !== null && m.tetanusVaccinated !== undefined && (
                                 <span
                                   className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
-                                    m.tetanusVaccinated
+                                    tetanusEval.status === 'UP_TO_DATE'
                                       ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
-                                      : 'bg-amber-50 text-amber-800 border-amber-200'
+                                      : 'bg-amber-50 text-amber-800 border-amber-300'
                                   }`}
                                 >
                                   Tétanos: {m.tetanusVaccinated ? `Sí${m.tetanusLastDoseYear ? ` (${m.tetanusLastDoseYear})` : ''}` : 'No'}
@@ -1757,7 +1814,29 @@ export function ParticipantDetailModal({
                                   Difteria: {m.diphtheriaVaccinated ? `Sí${m.diphtheriaLastDoseYear ? ` (${m.diphtheriaLastDoseYear})` : ''}` : 'No'}
                                 </span>
                               )}
+                              {m.tickBorneEncephalitisVaccinated !== null && m.tickBorneEncephalitisVaccinated !== undefined && (
+                                <span className="px-2 py-0.5 rounded-md border bg-sky-50 text-sky-800 border-sky-200 text-[10px] font-bold">
+                                  KZM (Garrapatas): {m.tickBorneEncephalitisVaccinated ? 'Sí' : 'No'}
+                                </span>
+                              )}
+                              {m.mmrVaccinated !== null && m.mmrVaccinated !== undefined && (
+                                <span className="px-2 py-0.5 rounded-md border bg-sky-50 text-sky-800 border-sky-200 text-[10px] font-bold">
+                                  MMR: {m.mmrVaccinated ? 'Sí' : 'No'}
+                                </span>
+                              )}
                             </div>
+                            {(tetanusEval.status === 'UNVACCINATED' ||
+                              tetanusEval.status === 'OVERDUE' ||
+                              tetanusEval.status === 'DUE_DIRTY_WOUND') && (
+                              <p className="text-[10px] font-bold text-amber-800">
+                                ⚠️{' '}
+                                {tetanusEval.status === 'UNVACCINATED'
+                                  ? 'Sin vacuna antitetánica registrada'
+                                  : tetanusEval.status === 'OVERDUE'
+                                  ? `Refuerzo tétanos vencido (≥10 años desde ${m.tetanusLastDoseYear})`
+                                  : `Evaluar refuerzo tétanos para heridas de campamento (≥5 años desde ${m.tetanusLastDoseYear})`}
+                              </p>
+                            )}
                             {m.vaccinationRecordsES && (
                               <p className="text-slate-700 font-medium">
                                 {medLang === 'en'

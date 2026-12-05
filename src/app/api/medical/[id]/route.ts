@@ -8,18 +8,23 @@ import { generateMedicalQr } from '@/lib/qr';
 
 interface MedicalUpdateBody {
   bloodType?: string | null;
+  bloodTypeVerifiedLab?: boolean;
   heightCm?: unknown;
   weightKg?: unknown;
   emergencyContactName?: string | null;
   emergencyContactPhone?: string | null;
   emergencyContactRelation?: string | null;
   emergencyContactEmail?: string | null;
+  emergencyContactLanguage?: string | null;
   emergencyContactNationality?: string | null;
   emergencyContactAddress?: string | null;
   emergencyContactCommune?: string | null;
   insuranceCompany?: string | null;
   insurancePolicyNumber?: string | null;
   insuranceEmergencyPhone?: string | null;
+  hasDrugAllergies?: boolean;
+  noKnownDrugAllergies?: boolean;
+  drugAllergiesES?: string | null;
   hasSevereAllergies?: boolean;
   carriesEpiPen?: boolean;
   allergiesES?: string | null;
@@ -27,6 +32,7 @@ interface MedicalUpdateBody {
   allergySeverityDetails?: string | null;
   hasChronicConditions?: boolean;
   chronicConditionsES?: string | null;
+  emergencyActionPlanES?: string | null;
   takesRegularMedication?: boolean;
   requiresColdChainMedication?: boolean;
   requiresBatteryCharging?: boolean;
@@ -39,6 +45,8 @@ interface MedicalUpdateBody {
   tetanusLastDoseYear?: string | number | null;
   diphtheriaVaccinated?: boolean | null;
   diphtheriaLastDoseYear?: string | number | null;
+  tickBorneEncephalitisVaccinated?: boolean | null;
+  mmrVaccinated?: boolean | null;
   vaccinationRecordsES?: string | null;
   pastSurgeriesInjuriesES?: string | null;
   devicesImplantsES?: string | null;
@@ -254,12 +262,35 @@ export async function POST(
       );
     }
 
+    const existingMed = participant.medicalRecord;
+    const optStr = (val: unknown, fallback?: string | null) =>
+      val === undefined ? (fallback ?? null) : typeof val === 'string' && val.trim() ? val.trim() : null;
+    const optBool = (val: unknown, fallback?: boolean) =>
+      val === undefined ? Boolean(fallback) : Boolean(val);
+    const optNullableBool = (val: unknown, fallback?: boolean | null) =>
+      val === undefined ? (fallback ?? null) : val === null ? null : Boolean(val);
+
+    const resolvedDrugAllergiesES = optStr(body.drugAllergiesES, existingMed?.drugAllergiesES);
+    const resolvedHasDrugAllergies = optBool(
+      body.hasDrugAllergies !== undefined ? body.hasDrugAllergies : undefined,
+      existingMed?.hasDrugAllergies || Boolean(resolvedDrugAllergiesES)
+    );
+    const resolvedNoKnownDrugAllergies = optBool(
+      body.noKnownDrugAllergies,
+      existingMed?.noKnownDrugAllergies
+    );
+    const resolvedActionPlanES = optStr(body.emergencyActionPlanES, existingMed?.emergencyActionPlanES);
+    const parsedWeight = parseOptionalFloat(body.weightKg);
+
     const translations = translateCompleteMedicalRecord({
       bloodType: body.bloodType,
+      drugAllergiesES: resolvedDrugAllergiesES,
+      hasDrugAllergies: resolvedHasDrugAllergies,
       allergiesES: body.allergiesES,
       hasSevereAllergies: Boolean(body.hasSevereAllergies),
       carriesEpiPen: Boolean(body.carriesEpiPen),
       chronicConditionsES: body.chronicConditionsES,
+      emergencyActionPlanES: resolvedActionPlanES,
       currentMedicationsES: body.currentMedicationsES,
       requiresColdChainMedication: Boolean(body.requiresColdChainMedication),
       dietaryRestrictionsES: body.dietaryRestrictionsES,
@@ -273,23 +304,21 @@ export async function POST(
     const clientIp =
       req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || undefined;
 
-    const existingMed = participant.medicalRecord;
-    const optStr = (val: unknown, fallback?: string | null) =>
-      val === undefined ? (fallback ?? null) : typeof val === 'string' && val.trim() ? val.trim() : null;
-    const optBool = (val: unknown, fallback?: boolean) =>
-      val === undefined ? Boolean(fallback) : Boolean(val);
-    const optNullableBool = (val: unknown, fallback?: boolean | null) =>
-      val === undefined ? (fallback ?? null) : val === null ? null : Boolean(val);
-
     const medicalData = {
       bloodType: body.bloodType || null,
+      bloodTypeVerifiedLab: optBool(body.bloodTypeVerifiedLab, existingMed?.bloodTypeVerifiedLab),
       heightCm: parseOptionalFloat(body.heightCm),
-      weightKg: parseOptionalFloat(body.weightKg),
+      weightKg: parsedWeight,
+      weightRecordedAt:
+        parsedWeight !== null && parsedWeight !== existingMed?.weightKg
+          ? new Date()
+          : existingMed?.weightRecordedAt ?? (parsedWeight !== null ? new Date() : null),
 
       emergencyContactName: body.emergencyContactName || null,
       emergencyContactPhone: body.emergencyContactPhone || null,
       emergencyContactRelation: body.emergencyContactRelation || null,
       emergencyContactEmail: body.emergencyContactEmail || null,
+      emergencyContactLanguage: optStr(body.emergencyContactLanguage, existingMed?.emergencyContactLanguage),
       emergencyContactNationality: optStr(body.emergencyContactNationality, existingMed?.emergencyContactNationality),
       emergencyContactAddress: optStr(body.emergencyContactAddress, existingMed?.emergencyContactAddress),
       emergencyContactCommune: optStr(body.emergencyContactCommune, existingMed?.emergencyContactCommune),
@@ -297,6 +326,12 @@ export async function POST(
       insuranceCompany: body.insuranceCompany || null,
       insurancePolicyNumber: body.insurancePolicyNumber || null,
       insuranceEmergencyPhone: body.insuranceEmergencyPhone || null,
+
+      hasDrugAllergies: resolvedHasDrugAllergies,
+      noKnownDrugAllergies: resolvedHasDrugAllergies ? false : resolvedNoKnownDrugAllergies,
+      drugAllergiesES: resolvedDrugAllergiesES,
+      drugAllergiesEN: translations.drugAllergiesEN,
+      drugAllergiesPL: translations.drugAllergiesPL,
 
       hasSevereAllergies: Boolean(body.hasSevereAllergies),
       carriesEpiPen: Boolean(body.carriesEpiPen),
@@ -310,6 +345,9 @@ export async function POST(
       chronicConditionsES: body.chronicConditionsES || null,
       chronicConditionsEN: translations.chronicConditionsEN,
       chronicConditionsPL: translations.chronicConditionsPL,
+      emergencyActionPlanES: resolvedActionPlanES,
+      emergencyActionPlanEN: translations.emergencyActionPlanEN,
+      emergencyActionPlanPL: translations.emergencyActionPlanPL,
 
       takesRegularMedication: Boolean(body.takesRegularMedication),
       requiresColdChainMedication: Boolean(body.requiresColdChainMedication),
@@ -335,6 +373,11 @@ export async function POST(
           : body.diphtheriaLastDoseYear
           ? String(body.diphtheriaLastDoseYear)
           : null,
+      tickBorneEncephalitisVaccinated: optNullableBool(
+        body.tickBorneEncephalitisVaccinated,
+        existingMed?.tickBorneEncephalitisVaccinated
+      ),
+      mmrVaccinated: optNullableBool(body.mmrVaccinated, existingMed?.mmrVaccinated),
       vaccinationRecordsES: body.vaccinationRecordsES || null,
       vaccinationRecordsEN: translations.vaccinationRecordsEN,
       vaccinationRecordsPL: translations.vaccinationRecordsPL,

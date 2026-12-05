@@ -46,7 +46,7 @@ Eventos registrados en BD:
 - `/finanzas`: Libro financiero de pagos, comprobantes y pestaña **Planes de Pago** (`/api/payments`, `/api/plans`, `/api/receipts/[id]`).
 - `/presupuesto`: Presupuesto jerárquico de 3 niveles con descripciones editables, transacciones y rendiciones/anticipos (`/api/budget`, `/api/budget/nodes`, `/api/budget/transactions`, `/api/budget/advances`).
 - `/unidades`: Gestión de Unidades, Patrullas, jefes de unidad, adultos responsables y asignación de miembros (`/api/units`).
-- `/salud` y `/ficha-medica`: Fichas médicas y verificación OTP (`/api/medical/[id]`, `/api/medical/request-otp`, `/api/medical/verify-otp`).
+- `/salud`, `/ficha-medica` y `/medico/[code]`: Fichas médicas trilingües (`EN / PL / ES`) adaptadas a estándares de urgencias polacas (SOR) y WSJ 2027 (`/api/medical/[id]`, `/api/medical/qr/[code]`, `/api/medical/request-otp`, `/api/medical/verify-otp`, `src/lib/medicalCatalog.ts`, `src/lib/medicalTranslation.ts`). Incluye alergias a medicamentos (NKDA), matriz estructurada de 17 alérgenos WSJ, plan de acción ante crisis, vacunación (Tétanos con alerta automática ≥5/≥10 años, Difteria, KZM, MMR), accesibilidad/movilidad/baños neutros/carpa grande/cuidador, sensibilidad sensorial, pasaporte/EKUZ, marcación E.164, herencia automática de póliza de seguro y privacidad RODO (`noindex, nofollow`).
 - `/seguros`: Seguros de asistencia en viaje y pólizas por evento (`/api/insurance`).
 - `/logistica`: Llegadas, salidas y logística de participantes (`/api/logistics`).
 - `/kit`: Ítems de kit del evento y tallas por participante (`/api/kit`).
@@ -60,6 +60,9 @@ Eventos registrados en BD:
 ---
 
 ## 5. Cambios Recientes Destacados (Historial Git en `master`)
+- **Ficha Médica WSJ / Estándar SOR Polonia:** Ampliación de `MedicalRecord` y `Participant` (pasaporte, nivel de inglés, alergias a medicamentos/NKDA, matriz de 17 alérgenos WSJ, plan de acción ante crisis, tétanos/difteria/KZM/MMR, energía/CPAP, movilidad, discapacidad, baños neutros, carpa grande, cuidador, sensibilidad sensorial), mejoras al traductor clínico con principios activos INN (`src/lib/medicalTranslation.ts`), catálogo clínico (`src/lib/medicalCatalog.ts`), herencia de seguro en `/api/medical/qr/[code]`, marcación E.164, notación polaca `0+/0-`, RODO `noindex` y sincronización de 921 fichas desde la planilla oficial.
+- `3df410f` / `47ce013`: Vista dividida 25/75 de incidencias CRM con scroll independiente y enlaces directos entre hilos de correo, participantes y tickets (`6311d95`).
+- `5454e0f`: Seguimiento de fecha de retiro/baja (`withdrawnAt`) en participantes.
 - `7b3e0d5`: Rollback limpio de supervisor/escalamiento en tickets (no requerido en producción).
 - `1fe059e`: Webhook para Google Forms de inscripción y solicitudes de devolución (`/api/webhooks/google-forms`).
 - `7125c89`: Agrupación de correos por hilo de conversación en el CRM.

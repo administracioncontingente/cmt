@@ -34,25 +34,33 @@ export interface PortalMedicalFormProps {
 
 interface MedicalFormFields {
   bloodType: string;
+  bloodTypeVerifiedLab: boolean;
   heightCm: string;
   weightKg: string;
   emergencyContactName: string;
   emergencyContactPhone: string;
   emergencyContactRelation: string;
   emergencyContactEmail: string;
+  emergencyContactLanguage: string;
   insuranceCompany: string;
   insurancePolicyNumber: string;
   insuranceEmergencyPhone: string;
+  hasDrugAllergies: boolean;
+  noKnownDrugAllergies: boolean;
+  drugAllergiesES: string;
   hasSevereAllergies: boolean;
   carriesEpiPen: boolean;
   allergiesES: string;
   hasChronicConditions: boolean;
   chronicConditionsES: string;
+  emergencyActionPlanES: string;
   takesRegularMedication: boolean;
   requiresColdChainMedication: boolean;
   currentMedicationsES: string;
   dietaryRestrictionsES: string;
   tetanusLastDoseYear: string;
+  tickBorneEncephalitisVaccinated: boolean;
+  mmrVaccinated: boolean;
   vaccinationRecordsES: string;
   pastSurgeriesInjuriesES: string;
   devicesImplantsES: string;
@@ -120,6 +128,7 @@ function buildMedicalFields(
   const m = medicalRecord || ({} as Partial<MedicalRecordDTO>);
   return {
     bloodType: m.bloodType || '',
+    bloodTypeVerifiedLab: Boolean(m.bloodTypeVerifiedLab),
     heightCm: m.heightCm !== null && m.heightCm !== undefined ? String(m.heightCm) : '',
     weightKg: m.weightKg !== null && m.weightKg !== undefined ? String(m.weightKg) : '',
     emergencyContactName: m.emergencyContactName || participant.guardianName || '',
@@ -127,20 +136,27 @@ function buildMedicalFields(
     emergencyContactRelation:
       m.emergencyContactRelation || participant.guardianRelationship || '',
     emergencyContactEmail: m.emergencyContactEmail || participant.guardianEmail || '',
+    emergencyContactLanguage: m.emergencyContactLanguage || 'Español',
     insuranceCompany: m.insuranceCompany || '',
     insurancePolicyNumber: m.insurancePolicyNumber || '',
     insuranceEmergencyPhone: m.insuranceEmergencyPhone || '',
+    hasDrugAllergies: Boolean(m.hasDrugAllergies),
+    noKnownDrugAllergies: Boolean(m.noKnownDrugAllergies),
+    drugAllergiesES: m.drugAllergiesES || '',
     hasSevereAllergies: Boolean(m.hasSevereAllergies),
     carriesEpiPen: Boolean(m.carriesEpiPen),
-    allergiesES: m.allergiesES || participant.medicalNotes || '',
+    allergiesES: m.allergiesES || '',
     hasChronicConditions: Boolean(m.hasChronicConditions),
     chronicConditionsES: m.chronicConditionsES || '',
+    emergencyActionPlanES: m.emergencyActionPlanES || '',
     takesRegularMedication: Boolean(m.takesRegularMedication),
     requiresColdChainMedication: Boolean(m.requiresColdChainMedication),
     currentMedicationsES: m.currentMedicationsES || '',
     dietaryRestrictionsES:
       m.dietaryRestrictionsES || participant.dietaryRestrictions || '',
     tetanusLastDoseYear: m.tetanusLastDoseYear || '',
+    tickBorneEncephalitisVaccinated: Boolean(m.tickBorneEncephalitisVaccinated),
+    mmrVaccinated: Boolean(m.mmrVaccinated),
     vaccinationRecordsES: m.vaccinationRecordsES || '',
     pastSurgeriesInjuriesES: m.pastSurgeriesInjuriesES || '',
     devicesImplantsES: m.devicesImplantsES || '',
@@ -267,25 +283,33 @@ export function PortalMedicalForm({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           bloodType: fields.bloodType,
+          bloodTypeVerifiedLab: fields.bloodTypeVerifiedLab,
           heightCm: fields.heightCm,
           weightKg: fields.weightKg,
           emergencyContactName: fields.emergencyContactName.trim(),
           emergencyContactPhone: fields.emergencyContactPhone.trim(),
           emergencyContactRelation: fields.emergencyContactRelation.trim(),
           emergencyContactEmail: fields.emergencyContactEmail.trim(),
+          emergencyContactLanguage: fields.emergencyContactLanguage.trim(),
           insuranceCompany: fields.insuranceCompany.trim(),
           insurancePolicyNumber: fields.insurancePolicyNumber.trim(),
           insuranceEmergencyPhone: fields.insuranceEmergencyPhone.trim(),
+          hasDrugAllergies: fields.hasDrugAllergies,
+          noKnownDrugAllergies: fields.hasDrugAllergies ? false : fields.noKnownDrugAllergies,
+          drugAllergiesES: fields.hasDrugAllergies ? fields.drugAllergiesES.trim() : '',
           hasSevereAllergies: fields.hasSevereAllergies,
           carriesEpiPen: fields.carriesEpiPen,
           allergiesES: fields.allergiesES.trim(),
           hasChronicConditions: fields.hasChronicConditions,
           chronicConditionsES: fields.chronicConditionsES.trim(),
+          emergencyActionPlanES: fields.emergencyActionPlanES.trim(),
           takesRegularMedication: fields.takesRegularMedication,
           requiresColdChainMedication: fields.requiresColdChainMedication,
           currentMedicationsES: fields.currentMedicationsES.trim(),
           dietaryRestrictionsES: fields.dietaryRestrictionsES.trim(),
           tetanusLastDoseYear: fields.tetanusLastDoseYear.trim(),
+          tickBorneEncephalitisVaccinated: fields.tickBorneEncephalitisVaccinated,
+          mmrVaccinated: fields.mmrVaccinated,
           vaccinationRecordsES: fields.vaccinationRecordsES.trim(),
           pastSurgeriesInjuriesES: fields.pastSurgeriesInjuriesES.trim(),
           devicesImplantsES: fields.devicesImplantsES.trim(),
@@ -798,7 +822,7 @@ export function PortalMedicalForm({
                   htmlFor="med-weight"
                   className="block text-slate-700 font-bold mb-1"
                 >
-                  Peso (kg)
+                  Peso (kg) * <span className="font-normal text-slate-500">(clave para dosis de urgencia)</span>
                 </label>
                 <input
                   id="med-weight"
@@ -813,13 +837,41 @@ export function PortalMedicalForm({
                 />
               </div>
             </div>
+
+            <label className="inline-flex items-center gap-2 text-xs text-slate-700 font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={fields.bloodTypeVerifiedLab}
+                onChange={(e) => updateField('bloodTypeVerifiedLab', e.target.checked)}
+                className="w-4 h-4 accent-[#001558] rounded"
+              />
+              <span>Grupo sanguíneo respaldado por examen de laboratorio / carnet oficial</span>
+            </label>
           </section>
 
           {/* 2. Contacto de Emergencia */}
           <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
-            <div className="flex items-center gap-2 pb-2 border-b border-slate-200 text-[#001558] font-black text-xs uppercase tracking-wider">
-              <Phone className="w-4 h-4 text-[#FEB135]" />
-              <span>2. Contacto de Emergencia (Apoderado / Familiar Directo)</span>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
+              <div className="flex items-center gap-2 text-[#001558] font-black text-xs uppercase tracking-wider">
+                <Phone className="w-4 h-4 text-[#FEB135]" />
+                <span>2. Contacto de Emergencia (Apoderado / Familiar Directo)</span>
+              </div>
+              <div className="flex items-center gap-2 text-xs">
+                <label htmlFor="med-emg-lang" className="text-slate-600 font-bold">
+                  Idioma que habla:
+                </label>
+                <select
+                  id="med-emg-lang"
+                  value={fields.emergencyContactLanguage}
+                  onChange={(e) => updateField('emergencyContactLanguage', e.target.value)}
+                  className="bg-white border border-slate-300 rounded-lg px-2 py-1 text-xs font-semibold text-slate-800"
+                >
+                  <option value="Español">Español</option>
+                  <option value="Español / Inglés">Español / Inglés</option>
+                  <option value="Inglés">Inglés</option>
+                  <option value="Polaco / Español">Polaco / Español</option>
+                </select>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
@@ -970,7 +1022,7 @@ export function PortalMedicalForm({
             </div>
           </section>
 
-          {/* 4. Alergias */}
+          {/* 4. Alergias (Medicamentos separadas de Alimentos) */}
           <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
               <div className="flex items-center gap-2 text-red-700 font-black text-xs uppercase tracking-wider">
@@ -1005,17 +1057,67 @@ export function PortalMedicalForm({
               </div>
             </div>
 
+            {/* Alergias a Medicamentos (NKDA) */}
+            <div className="rounded-2xl border border-red-200 bg-red-50/40 p-4 space-y-3 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-black text-red-900 uppercase tracking-wider text-[11px]">
+                  Alergias a Medicamentos / Fármacos (Penicilina, AINEs, Látex, Contraste)
+                </span>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center gap-2 cursor-pointer text-red-800 font-bold">
+                    <input
+                      type="checkbox"
+                      checked={fields.hasDrugAllergies}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        updateField('hasDrugAllergies', checked);
+                        if (checked) updateField('noKnownDrugAllergies', false);
+                      }}
+                      className="w-4 h-4 accent-red-600 rounded"
+                    />
+                    <span>Tiene alergia a medicamentos</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer text-emerald-800 font-bold">
+                    <input
+                      type="checkbox"
+                      checked={fields.noKnownDrugAllergies}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        updateField('noKnownDrugAllergies', checked);
+                        if (checked) {
+                          updateField('hasDrugAllergies', false);
+                          updateField('drugAllergiesES', '');
+                        }
+                      }}
+                      className="w-4 h-4 accent-emerald-600 rounded"
+                    />
+                    <span>Confirmo SIN alergias a medicamentos (NKDA)</span>
+                  </label>
+                </div>
+              </div>
+              {fields.hasDrugAllergies && (
+                <textarea
+                  id="med-drug-allergies"
+                  rows={2}
+                  placeholder="Indica fármaco/principio activo y reacción (ej: Penicilina - anafilaxia, Ibuprofeno - urticaria, Látex)..."
+                  value={fields.drugAllergiesES}
+                  onChange={(e) => updateField('drugAllergiesES', e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              )}
+            </div>
+
             <div className="text-xs space-y-1.5">
               <label
                 htmlFor="med-allergies"
                 className="block text-slate-700 font-bold"
               >
-                Detalle de Alergias
+                Detalle de Alergias Alimentarias o Ambientales
               </label>
               <textarea
                 id="med-allergies"
                 rows={2}
-                placeholder='Ej: Penicilina, picadura de avispa, maní... Si no tiene alergias escribe "Ninguna conocida".'
+                placeholder='Ej: Maní, frutos secos, mariscos, picadura de avispa... Si no tiene alergias escribe "Ninguna conocida".'
                 value={fields.allergiesES}
                 onChange={(e) => updateField('allergiesES', e.target.value)}
                 className={INPUT_CLASS}
@@ -1023,12 +1125,12 @@ export function PortalMedicalForm({
             </div>
           </section>
 
-          {/* 5. Condiciones Crónicas */}
+          {/* 5. Condiciones Crónicas y Plan de Acción */}
           <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200">
               <div className="flex items-center gap-2 text-[#001558] font-black text-xs uppercase tracking-wider">
                 <Heart className="w-4 h-4 text-[#FEB135]" />
-                <span>5. Condiciones Médicas Crónicas</span>
+                <span>5. Condiciones Médicas Crónicas y Protocolo de Crisis</span>
               </div>
 
               <label className="flex items-center gap-2 cursor-pointer text-[#001558] text-xs font-bold">
@@ -1058,6 +1160,25 @@ export function PortalMedicalForm({
                 value={fields.chronicConditionsES}
                 onChange={(e) =>
                   updateField('chronicConditionsES', e.target.value)
+                }
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div className="text-xs space-y-1.5">
+              <label
+                htmlFor="med-action-plan"
+                className="block text-slate-700 font-bold"
+              >
+                Plan de Acción ante Emergencia / Crisis <span className="font-normal text-slate-500">(opcional — ej. hipoglicemia, crisis asmática, convulsión, anafilaxia)</span>
+              </label>
+              <textarea
+                id="med-action-plan"
+                rows={2}
+                placeholder="Pasos inmediatos para paramédicos/líderes en Polonia en caso de descompensación..."
+                value={fields.emergencyActionPlanES}
+                onChange={(e) =>
+                  updateField('emergencyActionPlanES', e.target.value)
                 }
                 className={INPUT_CLASS}
               />
@@ -1107,12 +1228,15 @@ export function PortalMedicalForm({
                 htmlFor="med-medications"
                 className="block text-slate-700 font-bold"
               >
-                Medicamentos, Dosis y Frecuencia
+                Medicamentos, Principio Activo (INN), Dosis y Frecuencia
               </label>
+              <p className="text-[11px] text-slate-500">
+                Incluye siempre el <strong>principio activo internacional</strong> (no solo la marca chilena, ya que no existe en Polonia). Ej: <em>Levotiroxina (Eutirox) 50 mcg, 1 vez al día en ayunas</em>.
+              </p>
               <textarea
                 id="med-medications"
                 rows={2}
-                placeholder="Principio activo, dosis exacta, horario y autonomía de administración..."
+                placeholder="Principio activo (INN), dosis exacta en mg/UI, horario y autonomía de administración..."
                 value={fields.currentMedicationsES}
                 onChange={(e) =>
                   updateField('currentMedicationsES', e.target.value)
@@ -1223,6 +1347,29 @@ export function PortalMedicalForm({
                   className={INPUT_CLASS}
                 />
               </div>
+            </div>
+
+            <div className="flex flex-wrap gap-4 pt-1 text-xs">
+              <label className="flex items-center gap-2 cursor-pointer text-slate-700 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={fields.mmrVaccinated}
+                  onChange={(e) => updateField('mmrVaccinated', e.target.checked)}
+                  className="w-4 h-4 accent-[#001558] rounded"
+                />
+                <span>Vacuna Tres Vírica / Sarampión (MMR) al día</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer text-slate-700 font-semibold">
+                <input
+                  type="checkbox"
+                  checked={fields.tickBorneEncephalitisVaccinated}
+                  onChange={(e) =>
+                    updateField('tickBorneEncephalitisVaccinated', e.target.checked)
+                  }
+                  className="w-4 h-4 accent-[#001558] rounded"
+                />
+                <span>Vacuna KZM (Encefalitis por garrapatas — recomendada en bosques de Polonia)</span>
+              </label>
             </div>
           </section>
 

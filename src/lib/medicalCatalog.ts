@@ -154,3 +154,109 @@ export function getAllergenLabel(key: string, lang: 'es' | 'en' | 'pl'): string 
   const def = WSJ_ALLERGENS.find((a) => a.key === key);
   return def ? def[lang] : key;
 }
+
+/**
+ * Formatea el grupo sanguíneo según la convención del idioma:
+ * en Polonia el grupo "O" se escribe oficialmente como "0" (0+, 0-).
+ */
+export function formatBloodTypeShort(
+  bloodType: string | null | undefined,
+  lang: 'es' | 'en' | 'pl'
+): string {
+  const raw = (bloodType || '').trim().toUpperCase();
+  if (!raw || raw === 'DESCONOCIDO') return '';
+  if (lang === 'pl' && raw.startsWith('O')) {
+    return `0${raw.slice(1)}`;
+  }
+  return raw;
+}
+
+/**
+ * Normaliza teléfonos chilenos o internacionales a formato E.164 válido desde Polonia
+ * (ej: "56994381004" -> "+56994381004", "994381004" -> "+56994381004").
+ */
+export function normalizeInternationalPhone(raw?: string | null): {
+  display: string;
+  telHref: string | null;
+} {
+  const trimmed = raw?.trim() || '';
+  if (!trimmed || !/\d{6,}/.test(trimmed)) {
+    return { display: trimmed, telHref: null };
+  }
+  const hasPlus = trimmed.startsWith('+');
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.length < 6) {
+    return { display: trimmed, telHref: null };
+  }
+
+  let e164: string;
+  if (hasPlus) {
+    e164 = `+${digits}`;
+  } else if (digits.startsWith('00') && digits.length >= 10) {
+    e164 = `+${digits.slice(2)}`;
+  } else if (digits.startsWith('56') && digits.length >= 10 && digits.length <= 11) {
+    e164 = `+${digits}`;
+  } else if (digits.length === 9 && digits.startsWith('9')) {
+    e164 = `+56${digits}`;
+  } else if (digits.length === 8) {
+    e164 = `+569${digits}`;
+  } else {
+    e164 = `+${digits}`;
+  }
+
+  // Formato legible para números chilenos +56 9 XXXX XXXX
+  let display = e164;
+  if (e164.startsWith('+569') && e164.length === 12) {
+    display = `+56 9 ${e164.slice(4, 8)} ${e164.slice(8)}`;
+  }
+  return { display, telHref: `tel:${e164}` };
+}
+
+const EU_EEA_CH_KEYWORDS = [
+  'alem', 'german', 'españ', 'espan', 'spain', 'spanish', 'itali', 'franc',
+  'portug', 'polac', 'polon', 'poland', 'polish', 'croat', 'croac', 'suiz',
+  'switz', 'swiss', 'belg', 'holand', 'neerland', 'netherland', 'suec', 'swed',
+  'norueg', 'norway', 'dinamar', 'danes', 'denmark', 'finland', 'irland', 'ireland',
+  'austr', 'grieg', 'grecia', 'greek', 'checa', 'czech', 'hungar', 'ruman', 'bulgar',
+  'eslovac', 'esloven', 'estoni', 'leton', 'lituan', 'luxemb', 'malta', 'chipr', 'island',
+];
+
+export function isEuEeaNationality(nationality?: string | null): boolean {
+  if (!nationality) return false;
+  const n = nationality
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+  return EU_EEA_CH_KEYWORDS.some((kw) => n.includes(kw));
+}
+
+export type TetanusBoosterStatus =
+  | 'UP_TO_DATE'
+  | 'DUE_DIRTY_WOUND'
+  | 'OVERDUE'
+  | 'UNVACCINATED'
+  | 'UNKNOWN';
+
+/**
+ * Evalúa necesidad de refuerzo antitetánico en campamento (referencia año evento = 2027 por defecto):
+ * - >= 10 años: vencida (requiere refuerzo para cualquier herida)
+ * - >= 5 años: requiere refuerzo en heridas sucias/de campamento
+ */
+export function evaluateTetanusBoosterStatus(
+  tetanusVaccinated?: boolean | null,
+  tetanusLastDoseYear?: string | null,
+  referenceYear = 2027
+): { status: TetanusBoosterStatus; yearsSinceDose: number | null } {
+  if (tetanusVaccinated === false) {
+    return { status: 'UNVACCINATED', yearsSinceDose: null };
+  }
+  const parsedYear = tetanusLastDoseYear ? Number.parseInt(tetanusLastDoseYear, 10) : NaN;
+  if (!Number.isFinite(parsedYear) || parsedYear < 1950 || parsedYear > referenceYear + 1) {
+    return { status: 'UNKNOWN', yearsSinceDose: null };
+  }
+  const diff = Math.max(0, referenceYear - parsedYear);
+  if (diff >= 10) return { status: 'OVERDUE', yearsSinceDose: diff };
+  if (diff >= 5) return { status: 'DUE_DIRTY_WOUND', yearsSinceDose: diff };
+  return { status: 'UP_TO_DATE', yearsSinceDose: diff };
+}
+

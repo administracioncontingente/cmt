@@ -33,6 +33,7 @@ type MedicalFilter =
   | 'ALL'
   | 'COMPLETED'
   | 'PENDING'
+  | 'DRUG_ALLERGY'
   | 'SEVERE_ALLERGY'
   | 'EPIPEN'
   | 'COLD_CHAIN'
@@ -54,6 +55,7 @@ const MEDICAL_FILTER_OPTIONS: { value: MedicalFilter; label: string }[] = [
   { value: 'ALL', label: 'Todos los estados clínicos' },
   { value: 'COMPLETED', label: 'Fichas Completadas' },
   { value: 'PENDING', label: 'Fichas Pendientes' },
+  { value: 'DRUG_ALLERGY', label: 'Alergias a Medicamentos' },
   { value: 'SEVERE_ALLERGY', label: 'Alergias Severas' },
   { value: 'EPIPEN', label: 'Porta EpiPen' },
   { value: 'COLD_CHAIN', label: 'Cadena de Frío' },
@@ -525,6 +527,7 @@ function SaludWorkspace() {
                   {participants.map((p) => {
                     const med = p.medicalRecord;
                     const completed = isMedicalCompleted(med?.completionStatus);
+                    const hasDrugAllergy = Boolean(med?.hasDrugAllergies);
                     const hasAllergy = Boolean(med?.hasSevereAllergies);
                     const hasEpiPen = Boolean(med?.carriesEpiPen);
                     const hasColdChain = Boolean(
@@ -544,6 +547,7 @@ function SaludWorkspace() {
                     );
                     const hasCaregiver = Boolean(med?.requiresPersonalCaregiver);
                     const hasAnyAlert =
+                      hasDrugAllergy ||
                       hasAllergy ||
                       hasEpiPen ||
                       hasColdChain ||
@@ -591,6 +595,12 @@ function SaludWorkspace() {
 
                         <td className="py-3.5 px-4">
                           <div className="flex flex-wrap gap-1.5">
+                            {hasDrugAllergy && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-600 text-white border border-red-700 text-[10px] font-black">
+                                <AlertTriangle className="w-3 h-3" />
+                                Alergia Fármacos
+                              </span>
+                            )}
                             {hasAllergy && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[10px] font-bold">
                                 <AlertTriangle className="w-3 h-3" />

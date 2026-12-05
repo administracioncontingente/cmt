@@ -187,6 +187,10 @@ model Participant {
   city                 String?       // Ciudad
   nationality          String?       // Nacionalidad
   secondNationality    String?       // Segunda nacionalidad
+  passportNumber       String?       // Número de pasaporte para admisión hospitalaria en Polonia
+  passportCountry      String?       // País emisor del pasaporte
+  passportExpiresAt    DateTime?     // Fecha de vencimiento del pasaporte
+  englishFluency       String?       // Nivel de inglés del participante (ej: Fluido, Intermedio, Básico)
   idCardUrl            String?       // Enlace a imagen/Google Drive de la Cédula
   previousEvents       String?       // Eventos mundiales/interamericanos anteriores
 
@@ -284,14 +288,17 @@ model MedicalRecord {
 
   // Datos biométricos y tipo de sangre
   bloodType                         String?     // O+, O-, A+, A-, B+, B-, AB+, AB-
+  bloodTypeVerifiedLab              Boolean     @default(false) // Confirmado por documento oficial / Karta Grupy Krwi
   heightCm                          Float?
   weightKg                          Float?
+  weightRecordedAt                  DateTime?   // Fecha de registro del peso (clave para dosificación pediátrica)
 
   // Contacto de Emergencia
   emergencyContactName              String?
   emergencyContactPhone             String?
   emergencyContactRelation          String?
   emergencyContactEmail             String?
+  emergencyContactLanguage          String?     // Idioma hablado por el contacto (ej: Español, Inglés, Polaco)
   emergencyContactNationality       String?
   emergencyContactAddress           String?
   emergencyContactCommune           String?
@@ -301,7 +308,14 @@ model MedicalRecord {
   insurancePolicyNumber             String?
   insuranceEmergencyPhone           String?
 
-  // Alergias (resumen trilingüe + matriz estructurada de 17 alérgenos WSJ)
+  // Alergias a Medicamentos (separadas de alergias alimentarias — crítico en SOR Polonia)
+  hasDrugAllergies                  Boolean     @default(false)
+  noKnownDrugAllergies              Boolean     @default(false) // NKDA / Brak znanych alergii na leki
+  drugAllergiesES                   String?
+  drugAllergiesEN                   String?
+  drugAllergiesPL                   String?
+
+  // Alergias Alimentarias y Ambientales (resumen trilingüe + matriz estructurada de 17 alérgenos WSJ)
   hasSevereAllergies                Boolean     @default(false)
   carriesEpiPen                     Boolean     @default(false)
   allergiesES                       String?
@@ -310,11 +324,14 @@ model MedicalRecord {
   foodAllergiesJson                 String?     // JSON: { [allergenKey]: "Leve" | "Moderada" | "Grave" | "Anafilaxia" }
   allergySeverityDetails            String?     // Explicación adicional del nivel de gravedad
 
-  // Condiciones Médicas / Enfermedades Crónicas
+  // Condiciones Médicas / Enfermedades Crónicas y Plan de Acción de Emergencia
   hasChronicConditions              Boolean     @default(false)
   chronicConditionsES               String?
   chronicConditionsEN               String?
   chronicConditionsPL               String?
+  emergencyActionPlanES             String?     // Protocolo ante crisis (anafilaxia, hipoglicemia, convulsión, asma)
+  emergencyActionPlanEN             String?
+  emergencyActionPlanPL             String?
 
   // Medicación habitual y requerimientos de equipos médicos
   takesRegularMedication            Boolean     @default(false)
@@ -334,11 +351,13 @@ model MedicalRecord {
   dietaryRestrictionsEN            String?
   dietaryRestrictionsPL            String?
 
-  // Vacunación (Tétanos y Difteria)
+  // Vacunación (Tétanos, Difteria, KZM/Garrapatas Polonia, MMR/Sarampión)
   tetanusVaccinated                 Boolean?
   tetanusLastDoseYear               String?
   diphtheriaVaccinated              Boolean?
   diphtheriaLastDoseYear            String?
+  tickBorneEncephalitisVaccinated   Boolean?    // Vacuna KZM (encefalitis por garrapatas, endémica en Gdańsk/Pomerania)
+  mmrVaccinated                     Boolean?    // Tres vírica / Sarampión (Odra)
   vaccinationRecordsES              String?
   vaccinationRecordsEN              String?
   vaccinationRecordsPL              String?

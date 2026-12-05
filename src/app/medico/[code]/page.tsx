@@ -22,7 +22,11 @@ import { BLOOD_TYPES_MAP } from '@/lib/medicalTranslation';
 import {
   ALLERGY_SEVERITY_LABELS,
   WSJ_ACTIVITY_COMFORT_ITEMS,
+  evaluateTetanusBoosterStatus,
+  formatBloodTypeShort,
   getAllergenLabel,
+  isEuEeaNationality,
+  normalizeInternationalPhone,
   parseActivityComfortJson,
   parseFoodAllergiesJson,
 } from '@/lib/medicalCatalog';
@@ -33,6 +37,7 @@ interface EmergencyParticipantDTO extends ParticipantDTO {
     name?: string | null;
     shortName?: string | null;
     contactPhone?: string | null;
+    contactEmail?: string | null;
   } | null;
 }
 
@@ -56,15 +61,6 @@ function calculateAgeYears(birthDate?: string | Date | null): number | null {
     age--;
   }
   return age >= 0 && age < 120 ? age : null;
-}
-
-function normalizeTelHref(phone?: string | null): string | null {
-  const trimmed = phone?.trim();
-  if (!trimmed || !/\d{3,}/.test(trimmed)) {
-    return null;
-  }
-  const sanitized = trimmed.replace(/[^+\d]/g, '');
-  return sanitized.length >= 3 ? `tel:${sanitized}` : null;
 }
 
 function MedicalContent() {
@@ -311,12 +307,35 @@ function MedicalContent() {
 
   const dateLocale = lang === 'pl' ? 'pl-PL' : lang === 'es' ? 'es-CL' : 'en-GB';
 
-  const emergencyPhoneDisplay =
-    medicalRecord.emergencyContactPhone?.trim() || participant.guardianPhone?.trim() || '';
-  const emergencyTelHref = normalizeTelHref(emergencyPhoneDisplay);
+  const emergencyPhoneParsed = normalizeInternationalPhone(
+    medicalRecord.emergencyContactPhone?.trim() || participant.guardianPhone?.trim() || ''
+  );
+  const emergencyPhoneDisplay = emergencyPhoneParsed.display;
+  const emergencyTelHref = emergencyPhoneParsed.telHref;
 
-  const insurancePhoneDisplay = medicalRecord.insuranceEmergencyPhone?.trim() || '';
-  const insuranceTelHref = normalizeTelHref(insurancePhoneDisplay);
+  const insurancePhoneParsed = normalizeInternationalPhone(
+    medicalRecord.insuranceEmergencyPhone?.trim() || ''
+  );
+  const insurancePhoneDisplay = insurancePhoneParsed.display;
+  const insuranceTelHref = insurancePhoneParsed.telHref;
+
+  const eventEmergencyParsed = normalizeInternationalPhone(
+    participant.event?.contactPhone?.trim() || ''
+  );
+  const eventEmergencyPhone = eventEmergencyParsed.display;
+  const eventEmergencyTelHref = eventEmergencyParsed.telHref;
+
+  const getDrugAllergies = () => {
+    if (lang === 'pl') return medicalRecord.drugAllergiesPL || medicalRecord.drugAllergiesES || '';
+    if (lang === 'en') return medicalRecord.drugAllergiesEN || medicalRecord.drugAllergiesES || '';
+    return medicalRecord.drugAllergiesES || '';
+  };
+
+  const getActionPlan = () => {
+    if (lang === 'pl') return medicalRecord.emergencyActionPlanPL || medicalRecord.emergencyActionPlanES || '';
+    if (lang === 'en') return medicalRecord.emergencyActionPlanEN || medicalRecord.emergencyActionPlanES || '';
+    return medicalRecord.emergencyActionPlanES || '';
+  };
 
   const getAllergies = () => {
     if (lang === 'pl') return medicalRecord.allergiesPL || medicalRecord.allergiesES || 'Brak zgłoszonych alergii';
@@ -396,35 +415,39 @@ function MedicalContent() {
   };
 
   const ageYears = calculateAgeYears(participant.birthDate);
+  const isMinor = ageYears !== null && ageYears < 18;
+  const isDualConsentMinor = ageYears !== null && ageYears >= 16 && ageYears < 18;
+  const hasEuNationality =
+    isEuEeaNationality(participant.nationality) ||
+    isEuEeaNationality(participant.secondNationality);
+
   const rawBloodType = medicalRecord.bloodType?.trim() || '';
+  const bloodTypeShort = formatBloodTypeShort(rawBloodType, lang);
   const bloodTypeDisplay = rawBloodType
     ? BLOOD_TYPES_MAP[rawBloodType]?.[lang] || rawBloodType
     : t.notReported;
   const isBloodTypeKnown = Boolean(rawBloodType && rawBloodType !== 'DESCONOCIDO');
 
-  const hasAllergyNote = Boolean(medicalRecord.allergiesES?.trim());
-  const hasChronicAlert =
-    Boolean(medicalRecord.hasChronicConditions) ||
-    Boolean(medicalRecord.chronicConditionsES?.trim());
-  const hasMedicationAlert =
-    Boolean(medicalRecord.takesRegularMedication) ||
-    Boolean(medicalRecord.currentMedicationsES?.trim());
+  const tetanusEval = evaluateTetanusBoosterStatus(
+    medicalRecord.tetanusVaccinated,
+    medicalRecord.tetanusLastDoseYear
+  );
 
-  const hasCriticalAlerts =
+  // Banner rojo reservado ESTRICTAMENTE a riesgo vital real (evita fatiga de alertas en urgencias)
+  const hasLifeThreateningAlerts =
+    Boolean(medicalRecord.hasDrugAllergies) ||
     Boolean(medicalRecord.hasSevereAllergies) ||
-    hasAllergyNote ||
     Boolean(medicalRecord.carriesEpiPen) ||
     Boolean(medicalRecord.requiresColdChainMedication) ||
-    hasChronicAlert ||
-    hasMedicationAlert;
+    Boolean(medicalRecord.requiresPermanentPower) ||
+    Boolean(medicalRecord.hasReligiousHealthBeliefs) ||
+    Boolean(medicalRecord.emergencyActionPlanES?.trim());
 
   const isConsentSigned =
     medicalRecord.emergencyTreatmentConsent === true &&
     (medicalRecord.completionStatus === 'COMPLETED' ||
       medicalRecord.completionStatus === 'VERIFIED');
 
-  const eventEmergencyPhone = participant.event?.contactPhone?.trim() || '';
-  const eventEmergencyTelHref = normalizeTelHref(eventEmergencyPhone);
   const unitPatrolText = [participant.unitName, participant.patrolName]
     .filter((v): v is string => Boolean(v && v.trim()))
     .join(' / ');
@@ -448,6 +471,9 @@ function MedicalContent() {
                 </span>
                 <span className="px-2 py-0.5 rounded text-[10px] font-black bg-[#FEB135] text-[#001558] uppercase">
                   {participant.event?.shortName || participant.event?.name || t.eventBadge}
+                </span>
+                <span className="px-2 py-0.5 rounded text-[10px] font-black bg-red-600 text-white">
+                  PL 112 / 999
                 </span>
               </div>
               <p className="text-xs text-slate-200">{t.subtitle}</p>
@@ -497,8 +523,8 @@ function MedicalContent() {
           </div>
         </header>
 
-        {/* Critical Alerts Banner (Allergies / EpiPen / Chronic Conditions / Daily Meds / Cold Chain) */}
-        {hasCriticalAlerts && (
+        {/* Life-Threatening Critical Alerts Banner (Zero Alert Fatigue) */}
+        {hasLifeThreateningAlerts && (
           <section
             aria-label={t.criticalAlert}
             className="bg-red-50 border-2 border-red-600 rounded-2xl overflow-hidden shadow-md text-red-950 print:shadow-none print:break-inside-avoid"
@@ -508,7 +534,19 @@ function MedicalContent() {
               <span>{t.criticalAlert}</span>
             </div>
             <div className="p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs sm:text-sm">
-              {(medicalRecord.hasSevereAllergies || hasAllergyNote) && (
+              {medicalRecord.hasDrugAllergies && (
+                <div className="bg-white p-3.5 rounded-xl border-2 border-red-500 text-red-900 font-black shadow-2xs sm:col-span-2">
+                  <span className="block text-[10px] uppercase tracking-wider text-red-700 mb-1">
+                    {lang === 'pl'
+                      ? 'UWAGA: ALERGIA NA LEKI (DRUG ALLERGY)'
+                      : lang === 'en'
+                      ? 'WARNING: DRUG / MEDICATION ALLERGY'
+                      : 'ALERTA: ALERGIA A MEDICAMENTOS'}
+                  </span>
+                  <span>{getDrugAllergies()}</span>
+                </div>
+              )}
+              {medicalRecord.hasSevereAllergies && (
                 <div className="bg-white p-3.5 rounded-xl border-2 border-red-300 text-red-900 font-bold shadow-2xs">
                   <span className="block text-[10px] uppercase tracking-wider text-red-700 mb-1">
                     {t.allergies}
@@ -522,25 +560,41 @@ function MedicalContent() {
                   <span>{t.epipen}</span>
                 </div>
               )}
-              {hasChronicAlert && (
-                <div className="bg-white p-3.5 rounded-xl border-2 border-amber-400 text-[#001558] font-bold shadow-2xs">
-                  <span className="block text-[10px] uppercase tracking-wider text-amber-800 mb-1">
-                    {t.chronicConditions}
-                  </span>
-                  <span>{getConditions()}</span>
-                </div>
-              )}
-              {hasMedicationAlert && (
-                <div className="bg-white p-3.5 rounded-xl border-2 border-indigo-300 text-[#001558] font-bold shadow-2xs">
-                  <span className="block text-[10px] uppercase tracking-wider text-indigo-800 mb-1">
-                    {t.currentMedications}
-                  </span>
-                  <span>{getMedications()}</span>
-                </div>
-              )}
               {medicalRecord.requiresColdChainMedication && (
-                <div className="bg-sky-50 p-3.5 rounded-xl border-2 border-sky-300 text-sky-950 font-bold sm:col-span-2">
+                <div className="bg-sky-50 p-3.5 rounded-xl border-2 border-sky-300 text-sky-950 font-bold">
                   ❄️ {t.coldChain}
+                </div>
+              )}
+              {medicalRecord.requiresPermanentPower && (
+                <div className="bg-orange-50 p-3.5 rounded-xl border-2 border-orange-300 text-orange-950 font-bold">
+                  🔌{' '}
+                  {lang === 'pl'
+                    ? 'WYMAGANE STAŁE ZASILANIE ELEKTRYCZNE SPRZĘTU MEDYCZNEGO'
+                    : lang === 'en'
+                    ? 'PERMANENT ELECTRICAL POWER REQUIRED FOR MEDICAL DEVICE'
+                    : 'REQUIERE SUMINISTRO ELÉCTRICO PERMANENTE PARA EQUIPO MÉDICO'}
+                </div>
+              )}
+              {medicalRecord.hasReligiousHealthBeliefs && (
+                <div className="bg-amber-50 p-3.5 rounded-xl border-2 border-amber-400 text-amber-950 font-bold sm:col-span-2">
+                  {lang === 'pl'
+                    ? 'Uwaga religijna dotycząca leczenia: '
+                    : lang === 'en'
+                    ? 'Religious / Healthcare Restriction: '
+                    : 'Restricción religiosa en atención de salud: '}
+                  {medicalRecord.religiousHealthBeliefsNote || 'Declared'}
+                </div>
+              )}
+              {medicalRecord.emergencyActionPlanES && (
+                <div className="bg-white p-3.5 rounded-xl border-2 border-red-400 text-[#001558] font-bold sm:col-span-2">
+                  <span className="block text-[10px] uppercase tracking-wider text-red-700 mb-1">
+                    {lang === 'pl'
+                      ? 'PLAN POSTĘPOWANIA W NAGŁYM WYPADKU (EMERGENCY ACTION PLAN)'
+                      : lang === 'en'
+                      ? 'EMERGENCY ACTION PLAN'
+                      : 'PROTOCOLO / PLAN DE ACCIÓN ANTE CRISIS'}
+                  </span>
+                  <span>{getActionPlan()}</span>
                 </div>
               )}
             </div>
@@ -550,27 +604,70 @@ function MedicalContent() {
         {/* Patient Identity & Prominent Blood Type */}
         <section className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs grid grid-cols-1 md:grid-cols-3 gap-4 print:shadow-none print:border-slate-300 print:break-inside-avoid">
           {/* Blood Type & Biometrics first on mobile for rapid emergency scanning */}
-          <div className="order-1 md:order-2 bg-red-50 border-2 border-red-300 rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-2xs print:shadow-none">
-            <span className="text-[11px] font-black text-red-800 uppercase tracking-wider mb-1">
+          <div
+            className={`order-1 md:order-2 rounded-2xl p-4 flex flex-col items-center justify-center text-center shadow-2xs print:shadow-none border-2 ${
+              isBloodTypeKnown
+                ? 'bg-red-50 border-red-300'
+                : 'bg-slate-50 border-slate-300'
+            }`}
+          >
+            <span
+              className={`text-[11px] font-black uppercase tracking-wider mb-1 ${
+                isBloodTypeKnown ? 'text-red-800' : 'text-slate-600'
+              }`}
+            >
               {t.bloodType}
             </span>
-            <div className="flex items-center gap-2 text-2xl sm:text-3xl font-black text-red-700 leading-tight py-1">
-              <Droplet className="w-7 h-7 text-red-600 fill-red-600 shrink-0" />
-              <span>{isBloodTypeKnown ? rawBloodType : bloodTypeDisplay}</span>
+            <div
+              className={`flex items-center gap-2 text-2xl sm:text-3xl font-black leading-tight py-1 ${
+                isBloodTypeKnown ? 'text-red-700' : 'text-slate-600 text-lg sm:text-xl'
+              }`}
+            >
+              <Droplet
+                className={`w-7 h-7 shrink-0 ${
+                  isBloodTypeKnown ? 'text-red-600 fill-red-600' : 'text-slate-400'
+                }`}
+              />
+              <span>{isBloodTypeKnown ? bloodTypeShort : bloodTypeDisplay}</span>
             </div>
             {isBloodTypeKnown && (
-              <span className="text-[11px] font-bold text-red-900">{bloodTypeDisplay}</span>
+              <>
+                <span className="text-[11px] font-bold text-red-900">{bloodTypeDisplay}</span>
+                <span className="text-[10px] font-semibold text-slate-600 mt-1">
+                  {medicalRecord.bloodTypeVerifiedLab
+                    ? lang === 'pl'
+                      ? '✓ Potwierdzona dokumentem laboratoryjnym'
+                      : lang === 'en'
+                      ? '✓ Lab-verified blood card'
+                      : '✓ Confirmado por laboratorio'
+                    : lang === 'pl'
+                    ? 'Deklarowana — wymaga próby krzyżowej / potwierdzenia'
+                    : lang === 'en'
+                    ? 'Self-reported — confirm via lab crossmatch'
+                    : 'Declarado — requiere confirmación de laboratorio'}
+                </span>
+              </>
             )}
-            <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-800 font-bold mt-2">
-              <span className="px-2.5 py-0.5 rounded-lg bg-white border border-red-200">
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-800 font-bold mt-2.5">
+              <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200">
                 {medicalRecord.heightCm
                   ? `${t.heightLabel}: ${medicalRecord.heightCm} cm`
                   : t.heightNotReported}
               </span>
-              <span className="px-2.5 py-0.5 rounded-lg bg-white border border-red-200">
+              <span
+                className={`px-2.5 py-0.5 rounded-lg border ${
+                  medicalRecord.weightKg
+                    ? 'bg-white border-slate-200'
+                    : 'bg-amber-50 border-amber-300 text-amber-900'
+                }`}
+              >
                 {medicalRecord.weightKg
                   ? `${t.weightLabel}: ${medicalRecord.weightKg} kg`
-                  : t.weightNotReported}
+                  : lang === 'pl'
+                  ? 'Waga: B/D (sprawdź przed dawkowaniem)'
+                  : lang === 'en'
+                  ? 'Weight: N/R (verify for dosing)'
+                  : 'Peso: N/R (verificar para dosis)'}
               </span>
             </div>
           </div>
@@ -585,23 +682,64 @@ function MedicalContent() {
                   {participant.cupoCode}
                 </span>
               )}
+              {isMinor && (
+                <span className="px-2.5 py-0.5 rounded-lg bg-amber-100 border border-amber-400 text-amber-950 text-[11px] font-black uppercase">
+                  {lang === 'pl'
+                    ? `OSOBA MAŁOLETNIA (<18)${isDualConsentMinor ? ' • Zgoda podwójna 16-17' : ''}`
+                    : lang === 'en'
+                    ? `MINOR (<18)${isDualConsentMinor ? ' • Dual consent 16-17 PL' : ''}`
+                    : `MENOR DE EDAD (<18)${isDualConsentMinor ? ' • Doble consentimiento 16-17' : ''}`}
+                </span>
+              )}
+              {hasEuNationality && (
+                <span className="px-2 py-0.5 rounded-lg bg-blue-50 border border-blue-300 text-blue-900 text-[10px] font-black">
+                  EU/EEA (EKUZ/EHIC)
+                </span>
+              )}
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs text-slate-600">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs text-slate-600">
               <div className="bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
                 <span className="text-slate-500 block text-[10px] uppercase font-bold">
-                  {t.rutPassport}
+                  {lang === 'pl'
+                    ? 'Paszport / ID (RUT)'
+                    : lang === 'en'
+                    ? 'Passport / National ID'
+                    : 'Pasaporte / RUT'}
                 </span>
-                <span className="font-mono font-bold text-[#001558]">{participant.rut}</span>
+                {participant.passportNumber ? (
+                  <div className="space-y-0.5">
+                    <span className="font-mono font-black text-[#001558] block">
+                      {participant.passportNumber}
+                      {participant.passportCountry ? ` (${participant.passportCountry})` : ''}
+                    </span>
+                    <span className="font-mono text-[10px] text-slate-500 block">
+                      RUT: {participant.rut}
+                    </span>
+                  </div>
+                ) : (
+                  <span className="font-mono font-bold text-[#001558]">{participant.rut}</span>
+                )}
               </div>
+
               <div className="bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
                 <span className="text-slate-500 block text-[10px] uppercase font-bold">
-                  {t.contingentRole}
+                  {lang === 'pl'
+                    ? 'Obywatelstwo / Język'
+                    : lang === 'en'
+                    ? 'Nationality / English'
+                    : 'Nacionalidad / Inglés'}
                 </span>
-                <span className="font-bold text-[#001558]">
-                  {participant.contingentRole || t.notSpecified}
+                <span className="font-bold text-[#001558] block">
+                  {[participant.nationality, participant.secondNationality].filter(Boolean).join(' / ') || 'Chile'}
                 </span>
+                {participant.englishFluency && (
+                  <span className="text-[10px] text-slate-600 block">
+                    EN: {participant.englishFluency}
+                  </span>
+                )}
               </div>
+
               <div className="bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200 col-span-2 sm:col-span-1">
                 <span className="text-slate-500 block text-[10px] uppercase font-bold">
                   {t.genderBirth}
@@ -613,45 +751,41 @@ function MedicalContent() {
                     : t.notReported}
                 </span>
               </div>
+
+              <div className="bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
+                <span className="text-slate-500 block text-[10px] uppercase font-bold">
+                  {t.contingentRole}
+                </span>
+                <span className="font-bold text-[#001558]">
+                  {participant.contingentRole || t.notSpecified}
+                </span>
+              </div>
+
               {unitPatrolText && (
-                <div className="bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200 col-span-2 sm:col-span-2">
+                <div className="bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200 col-span-2">
                   <span className="text-slate-500 block text-[10px] uppercase font-bold">
                     {t.unitPatrol}
                   </span>
                   <span className="font-bold text-[#001558]">{unitPatrolText}</span>
                 </div>
               )}
-              {eventEmergencyPhone && (
-                <div className="bg-[#FFFBF0] p-2.5 rounded-xl border border-[#FEB135]/60 col-span-2 sm:col-span-1">
-                  <span className="text-[#001558] block text-[10px] uppercase font-bold">
-                    {t.contingentEmergency}
-                  </span>
-                  {eventEmergencyTelHref ? (
-                    <a
-                      href={eventEmergencyTelHref}
-                      className="font-mono font-black text-[#001558] hover:underline"
-                    >
-                      {eventEmergencyPhone}
-                    </a>
-                  ) : (
-                    <span className="font-mono font-bold text-[#001558]">
-                      {eventEmergencyPhone}
-                    </span>
-                  )}
-                </div>
-              )}
             </div>
           </div>
         </section>
 
-        {/* Emergency Contacts & Insurance */}
+        {/* Emergency Contacts & Insurance (with E.164 dialing + 24/7 CMT Poland) */}
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4 print:break-inside-avoid">
           {/* Emergency Contact */}
           <div className="bg-white border-2 border-[#001558]/15 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3 print:shadow-none print:border-slate-300">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-black text-[#001558] uppercase tracking-wider">
-                <Phone className="w-4 h-4 text-[#FEB135]" />
-                <span>{t.emergencyContact}</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-black text-[#001558] uppercase tracking-wider">
+                  <Phone className="w-4 h-4 text-[#FEB135]" />
+                  <span>{t.emergencyContact}</span>
+                </div>
+                <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">
+                  {medicalRecord.emergencyContactLanguage || 'ES (Español)'}
+                </span>
               </div>
               <p className="font-black text-[#001558] text-base">
                 {medicalRecord.emergencyContactName ||
@@ -665,27 +799,17 @@ function MedicalContent() {
                     participant.guardianRelationship ||
                     t.defaultRelationship}
                 </span>
+                {medicalRecord.emergencyContactNationality && (
+                  <span className="text-slate-500"> • {medicalRecord.emergencyContactNationality}</span>
+                )}
               </p>
-              {(medicalRecord.emergencyContactAddress ||
-                medicalRecord.emergencyContactCommune ||
-                medicalRecord.emergencyContactNationality) && (
-                <p className="text-[11px] text-slate-500">
-                  {[
-                    medicalRecord.emergencyContactAddress,
-                    medicalRecord.emergencyContactCommune,
-                    medicalRecord.emergencyContactNationality,
-                  ]
-                    .filter(Boolean)
-                    .join(' • ')}
-                </p>
-              )}
             </div>
 
-            <div className="pt-1">
+            <div className="space-y-2 pt-1">
               {emergencyTelHref ? (
                 <a
                   href={emergencyTelHref}
-                  className="w-full flex items-center justify-center gap-2.5 px-4 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-black text-sm sm:text-base transition-colors shadow-sm print:bg-white print:text-black print:border print:border-slate-400"
+                  className="w-full flex items-center justify-center gap-2.5 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:bg-emerald-800 text-white font-black text-sm transition-colors shadow-sm print:bg-white print:text-black print:border print:border-slate-400"
                 >
                   <Phone className="w-4 h-4 shrink-0" />
                   <span>{t.callEmergencyAction}:</span>
@@ -694,10 +818,34 @@ function MedicalContent() {
               ) : (
                 <div
                   aria-disabled="true"
-                  className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-bold text-xs"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-slate-500 font-bold text-xs"
                 >
                   <PhoneOff className="w-4 h-4 shrink-0" />
                   <span>{t.noPhoneRegistered}</span>
+                </div>
+              )}
+
+              {eventEmergencyPhone && (
+                <div className="bg-[#FFFBF0] border border-[#FEB135] rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-[#001558]">
+                    {lang === 'pl'
+                      ? 'CMT Chile 24/7 (EN/ES):'
+                      : lang === 'en'
+                      ? 'CMT Chile 24/7 (EN/ES):'
+                      : 'CMT Chile 24/7:'}
+                  </span>
+                  {eventEmergencyTelHref ? (
+                    <a
+                      href={eventEmergencyTelHref}
+                      className="font-mono font-black text-[#001558] underline"
+                    >
+                      {eventEmergencyPhone}
+                    </a>
+                  ) : (
+                    <span className="font-mono font-bold text-[#001558]">
+                      {eventEmergencyPhone}
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -706,9 +854,16 @@ function MedicalContent() {
           {/* Travel Insurance */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col justify-between gap-3 print:shadow-none print:border-slate-300">
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2 text-xs font-black text-[#001558] uppercase tracking-wider">
-                <Shield className="w-4 h-4 text-[#FEB135]" />
-                <span>{t.travelInsurance}</span>
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-black text-[#001558] uppercase tracking-wider">
+                  <Shield className="w-4 h-4 text-[#FEB135]" />
+                  <span>{t.travelInsurance}</span>
+                </div>
+                {medicalRecord.insuranceSource === 'EVENT_POLICY' && (
+                  <span className="px-2 py-0.5 rounded bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-bold">
+                    {lang === 'pl' ? 'Polisa grupowa' : lang === 'en' ? 'Group policy' : 'Póliza colectiva'}
+                  </span>
+                )}
               </div>
               <p className="font-black text-[#001558] text-base">
                 {medicalRecord.insuranceCompany || t.defaultInsuranceCompany}
@@ -744,9 +899,68 @@ function MedicalContent() {
           </div>
         </section>
 
+        {/* Dedicated Drug Allergies (NKDA) Card — First Question of Any Polish ER Doctor */}
+        <section
+          className={`rounded-2xl p-4 border-2 text-xs shadow-xs print:shadow-none print:break-inside-avoid ${
+            medicalRecord.hasDrugAllergies
+              ? 'bg-red-50 border-red-500 text-red-950'
+              : medicalRecord.noKnownDrugAllergies
+              ? 'bg-emerald-50 border-emerald-300 text-emerald-950'
+              : 'bg-amber-50 border-amber-300 text-amber-950'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <span className="text-[11px] font-black uppercase tracking-wider flex items-center gap-1.5">
+              <Pill className="w-4 h-4" />
+              {lang === 'pl'
+                ? 'Alergie na Leki / Antybiotyki / NLPZ (Drug Allergies)'
+                : lang === 'en'
+                ? 'Drug / Medication Allergies (NKDA Check)'
+                : 'Alergias a Medicamentos (Penicilina, AINEs, Látex)'}
+            </span>
+            <span
+              className={`px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase ${
+                medicalRecord.hasDrugAllergies
+                  ? 'bg-red-600 text-white'
+                  : medicalRecord.noKnownDrugAllergies
+                  ? 'bg-emerald-600 text-white'
+                  : 'bg-amber-200 text-amber-950'
+              }`}
+            >
+              {medicalRecord.hasDrugAllergies
+                ? lang === 'pl'
+                  ? 'ALERGIA NA LEKI'
+                  : lang === 'en'
+                  ? 'DRUG ALLERGY'
+                  : 'ALERGIA A FÁRMACOS'
+                : medicalRecord.noKnownDrugAllergies
+                ? lang === 'pl'
+                  ? 'NKDA — Brak znanych alergii na leki'
+                  : lang === 'en'
+                  ? 'NKDA — No Known Drug Allergies'
+                  : 'NKDA — Sin alergias a medicamentos'
+                : lang === 'pl'
+                ? 'Nie potwierdzono — zapytaj przed podaniem leku'
+                : lang === 'en'
+                ? 'Not confirmed — verify before prescribing'
+                : 'No declarado — confirmar antes de medicar'}
+            </span>
+          </div>
+          {medicalRecord.hasDrugAllergies && (
+            <div className="bg-white/90 rounded-xl p-2.5 border border-red-200 font-bold text-red-900">
+              <p>{getDrugAllergies()}</p>
+              {lang !== 'es' && medicalRecord.drugAllergiesES && (
+                <p className="text-[10px] text-slate-500 font-normal mt-1">
+                  Original (ES): {medicalRecord.drugAllergiesES}
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+
         {/* Detailed Medical Information Cards */}
         <section className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-          {/* Allergies */}
+          {/* Food & Environmental Allergies */}
           <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2 shadow-xs print:shadow-none print:border-slate-300 print:break-inside-avoid">
             <span className="text-[10px] font-bold text-red-700 uppercase tracking-wider flex items-center gap-1.5">
               <AlertTriangle className="w-3.5 h-3.5 text-red-600" />
@@ -777,9 +991,14 @@ function MedicalContent() {
                 </div>
               );
             })()}
-            <p className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
-              {getAllergies()}
-            </p>
+            <div className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200 space-y-1">
+              <p>{getAllergies()}</p>
+              {lang !== 'es' && medicalRecord.allergiesES && (
+                <p className="text-[10px] text-slate-500 font-normal">
+                  ES: {medicalRecord.allergiesES}
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Chronic Conditions */}
@@ -788,9 +1007,14 @@ function MedicalContent() {
               <Heart className="w-3.5 h-3.5 text-[#FEB135]" />
               {t.chronicConditions}
             </span>
-            <p className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
-              {getConditions()}
-            </p>
+            <div className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200 space-y-1">
+              <p>{getConditions()}</p>
+              {lang !== 'es' && medicalRecord.chronicConditionsES && (
+                <p className="text-[10px] text-slate-500 font-normal">
+                  ES: {medicalRecord.chronicConditionsES}
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Current Medications */}
@@ -799,9 +1023,14 @@ function MedicalContent() {
               <Pill className="w-3.5 h-3.5 text-indigo-600" />
               {t.currentMedications}
             </span>
-            <p className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
-              {getMedications()}
-            </p>
+            <div className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200 space-y-1">
+              <p>{getMedications()}</p>
+              {lang !== 'es' && medicalRecord.currentMedicationsES && (
+                <p className="text-[10px] text-slate-500 font-normal">
+                  ES: {medicalRecord.currentMedicationsES}
+                </p>
+              )}
+            </div>
           </div>
 
           {/* Dietary Restrictions */}
@@ -810,17 +1039,91 @@ function MedicalContent() {
               <FileText className="w-3.5 h-3.5 text-emerald-600" />
               {t.dietary}
             </span>
-            <p className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
-              {getDietary()}
-            </p>
+            <div className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200 space-y-1">
+              <p>{getDietary()}</p>
+              {lang !== 'es' && medicalRecord.dietaryRestrictionsES && (
+                <p className="text-[10px] text-slate-500 font-normal">
+                  ES: {medicalRecord.dietaryRestrictionsES}
+                </p>
+              )}
+            </div>
           </div>
 
-          {/* Vaccinations */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-1.5 shadow-xs print:shadow-none print:border-slate-300 print:break-inside-avoid">
+          {/* Vaccinations with Tetanus >5/>10 yr clinical warning & KZM/MMR */}
+          <div className="bg-white border border-slate-200 rounded-2xl p-4 space-y-2 shadow-xs print:shadow-none print:border-slate-300 print:break-inside-avoid">
             <span className="text-[10px] font-bold text-[#001558] uppercase tracking-wider flex items-center gap-1.5">
               <Syringe className="w-3.5 h-3.5 text-sky-600" />
               {t.vaccinations}
             </span>
+            <div className="flex flex-wrap gap-1.5">
+              {medicalRecord.tetanusVaccinated !== null && medicalRecord.tetanusVaccinated !== undefined && (
+                <span
+                  className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                    tetanusEval.status === 'UP_TO_DATE'
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-amber-50 text-amber-900 border-amber-300'
+                  }`}
+                >
+                  {lang === 'pl' ? 'Tężec' : lang === 'en' ? 'Tetanus' : 'Tétanos'}:{' '}
+                  {medicalRecord.tetanusVaccinated
+                    ? medicalRecord.tetanusLastDoseYear || 'OK'
+                    : lang === 'pl'
+                    ? 'Brak'
+                    : 'No'}
+                </span>
+              )}
+              {medicalRecord.diphtheriaVaccinated !== null && medicalRecord.diphtheriaVaccinated !== undefined && (
+                <span
+                  className={`px-2 py-0.5 rounded-md border text-[10px] font-bold ${
+                    medicalRecord.diphtheriaVaccinated
+                      ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                      : 'bg-slate-100 text-slate-700 border-slate-200'
+                  }`}
+                >
+                  {lang === 'pl' ? 'Błonica' : lang === 'en' ? 'Diphtheria' : 'Difteria'}:{' '}
+                  {medicalRecord.diphtheriaVaccinated
+                    ? medicalRecord.diphtheriaLastDoseYear || 'OK'
+                    : lang === 'pl'
+                    ? 'Brak'
+                    : 'No'}
+                </span>
+              )}
+              {medicalRecord.tickBorneEncephalitisVaccinated !== null &&
+                medicalRecord.tickBorneEncephalitisVaccinated !== undefined && (
+                  <span className="px-2 py-0.5 rounded-md border bg-sky-50 text-sky-900 border-sky-200 text-[10px] font-bold">
+                    KZM (TBE): {medicalRecord.tickBorneEncephalitisVaccinated ? '✓' : 'No'}
+                  </span>
+                )}
+              {medicalRecord.mmrVaccinated !== null && medicalRecord.mmrVaccinated !== undefined && (
+                <span className="px-2 py-0.5 rounded-md border bg-sky-50 text-sky-900 border-sky-200 text-[10px] font-bold">
+                  MMR: {medicalRecord.mmrVaccinated ? '✓' : 'No'}
+                </span>
+              )}
+            </div>
+            {(tetanusEval.status === 'UNVACCINATED' ||
+              tetanusEval.status === 'OVERDUE' ||
+              tetanusEval.status === 'DUE_DIRTY_WOUND') && (
+              <p className="text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5">
+                ⚠️{' '}
+                {tetanusEval.status === 'UNVACCINATED'
+                  ? lang === 'pl'
+                    ? 'Brak szczepienia przeciw tężcowi — przy ranie rozważ Td/Tdap + TIG.'
+                    : lang === 'en'
+                    ? 'Unvaccinated for Tetanus — evaluate Td/Tdap + TIG for wounds.'
+                    : 'Sin vacuna antitetánica — evaluar refuerzo/TIG ante heridas.'
+                  : tetanusEval.status === 'OVERDUE'
+                  ? lang === 'pl'
+                    ? `Ostatnia dawka tężca ≥10 lat temu (${medicalRecord.tetanusLastDoseYear}) — wymagane przypomnienie.`
+                    : lang === 'en'
+                    ? `Last tetanus dose ≥10 yrs ago (${medicalRecord.tetanusLastDoseYear}) — booster due.`
+                    : `Última dosis de tétanos hace ≥10 años (${medicalRecord.tetanusLastDoseYear}) — requiere refuerzo.`
+                  : lang === 'pl'
+                  ? `Ostatnia dawka tężca ≥5 lat temu (${medicalRecord.tetanusLastDoseYear}) — rozważ dawkę przy ranie brudnej.`
+                  : lang === 'en'
+                  ? `Last tetanus dose ≥5 yrs ago (${medicalRecord.tetanusLastDoseYear}) — booster needed for dirty camp wounds.`
+                  : `Última dosis de tétanos hace ≥5 años (${medicalRecord.tetanusLastDoseYear}) — evaluar refuerzo en heridas sucias.`}
+              </p>
+            )}
             <p className="text-slate-900 font-medium bg-[#F5F6F8] p-2.5 rounded-xl border border-slate-200">
               {getVaccinations()}
             </p>

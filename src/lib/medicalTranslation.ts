@@ -243,6 +243,67 @@ export const CLINICAL_DICTIONARY: MedicalDictionaryEntry[] = [
   { es: 'al día', en: 'Up to date', pl: 'Aktualne' },
   { es: 'autónomo', en: 'Autonomous / Self-administers medication', pl: 'Samodzielny / Samodzielnie przyjmuje leki' },
   { es: 'requiere supervisión', en: 'Requires adult supervision for medication', pl: 'Wymaga nadzoru osoby dorosłej przy przyjmowaniu leków' },
+
+  // --- ALÉRGENOS WSJ Y SEVERIDADES EXACTAS ---
+  { es: 'leche (leche de vaca)', en: "Cow's milk", pl: 'Mleko krowie' },
+  { es: 'caseína', en: 'Casein', pl: 'Kazeina' },
+  { es: 'cereales con gluten', en: 'Cereals containing gluten', pl: 'Zboża zawierające gluten' },
+  { es: 'maní (cacahuate)', en: 'Peanuts', pl: 'Orzeszki ziemne' },
+  { es: 'frutos secos de árbol', en: 'Tree nuts', pl: 'Orzechy z drzew orzechowych' },
+  { es: 'altramuces (lupino)', en: 'Lupin', pl: 'Łubin' },
+  { es: 'dióxido de azufre y sulfitos', en: 'Sulphur dioxide & sulphites (>10 ppm)', pl: 'Dwutlenek siarki i siarczyny (>10 ppm)' },
+  { es: 'aliáceas (cebolla/ajo)', en: 'Alliums (onion/garlic)', pl: 'Rośliny cebulowe (cebula/czosnek)' },
+  { es: 'frutas', en: 'Fruits', pl: 'Owoce' },
+  { es: 'intolerante a la lactosa', en: 'Lactose intolerant', pl: 'Nietolerancja laktozy' },
+  { es: 'intolerancia a la lactosa', en: 'Lactose intolerance', pl: 'Nietolerancja laktozy' },
+
+  // --- MARCAS CHILENAS -> PRINCIPIO ACTIVO INTERNACIONAL (INN/DCI) ---
+  { es: 'levorigotax', en: 'Levocetirizine (INN) [Chilean brand: Levorigotax]', pl: 'Lewocetyryzyna (INN) [marka: Levorigotax]' },
+  { es: 'eutirox', en: 'Levothyroxine (INN) [Eutirox]', pl: 'Lewotyroksyna (INN) [Eutirox]' },
+  { es: 'minfel', en: 'Methylphenidate (INN) [Minfel]', pl: 'Metylofenidat (INN) [Minfel]' },
+  { es: 'sertac', en: 'Sertraline (INN) [Sertac]', pl: 'Sertralina (INN) [Sertac]' },
+  { es: 'prestat', en: 'Pregabalin (INN) [Prestat]', pl: 'Pregabalina (INN) [Prestat]' },
+  { es: 'saxenda', en: 'Liraglutide (INN) [Saxenda]', pl: 'Liraglutyd (INN) [Saxenda]' },
+  { es: 'lantus', en: 'Insulin glargine (INN) [Lantus]', pl: 'Insulina glargine (INN) [Lantus]' },
+  { es: 'relvar', en: 'Fluticasone furoate / Vilanterol (INN) [Relvar]', pl: 'Flutykazon / Wilanterol (INN) [Relvar]' },
+  { es: 'vildavitae', en: 'Vildagliptin (INN) [Vildavitae]', pl: 'Wildagliptyna (INN) [Vildavitae]' },
+  { es: 'aerius', en: 'Desloratadine (INN) [Aerius]', pl: 'Desloratadyna (INN) [Aerius]' },
+  { es: 'metformina', en: 'Metformin (INN)', pl: 'Metformina (INN)' },
+  { es: 'losartán', en: 'Losartan (INN)', pl: 'Losartan (INN)' },
+  { es: 'losartan', en: 'Losartan (INN)', pl: 'Losartan (INN)' },
+  { es: 'atorvastatina', en: 'Atorvastatin (INN)', pl: 'Atorwastatyna (INN)' },
+  { es: 'budesonida', en: 'Budesonide (INN)', pl: 'Budezonid (INN)' },
+  { es: 'dudesonida', en: 'Budesonide (INN)', pl: 'Budezonid (INN)' },
+  { es: 'risperidona', en: 'Risperidone (INN)', pl: 'Rysperydon (INN)' },
+  { es: 'quetiapina', en: 'Quetiapine (INN)', pl: 'Kwetiapina (INN)' },
+  { es: 'aripiprazol', en: 'Aripiprazole (INN)', pl: 'Arypiprazol (INN)' },
+  { es: 'clorfenamina', en: 'Chlorpheniramine (INN)', pl: 'Chlorfeniramina (INN)' },
+  { es: 'anticonceptivos', en: 'Oral contraceptives', pl: 'Doustna antykoncepcja' },
+
+  // --- EQUIPAMIENTO MÉDICO, MOVILIDAD Y SENSIBILIDAD WSJ ---
+  { es: 'necesito refrigeración para medicamentos', en: 'Requires cold-chain medication refrigeration (2-8°C)', pl: 'Wymagane chłodzenie leków (2-8°C)' },
+  { es: 'necesito cargar baterías de equipos o ayudas médicas (por ejemplo, equipo cpap)', en: 'Requires battery charging for medical equipment (e.g., CPAP)', pl: 'Wymaga ładowania baterii sprzętu medycznego (np. CPAP)' },
+  { es: 'necesito cargar baterías de equipos o ayudas médicas', en: 'Requires battery charging for medical equipment', pl: 'Wymaga ładowania baterii sprzętu medycznego' },
+  { es: 'necesito suministro eléctrico permanente para equipos o ayudas médicas', en: 'Requires permanent electrical power supply for medical equipment', pl: 'Wymaga stałego zasilania elektrycznego dla sprzętu medycznego' },
+  { es: 'limitación de movilidad', en: 'Mobility limitation', pl: 'Ograniczenie ruchowe' },
+  { es: 'utiliza silla de ruedas', en: 'Uses wheelchair', pl: 'Porusza się na wózku inwalidzkim' },
+  { es: 'utiliza bastón/andador', en: 'Uses cane/walker', pl: 'Używa laski / balkonika' },
+  { es: 'otra necesidad de movilidad', en: 'Other mobility support need', pl: 'Inna potrzeba związana z mobilnością' },
+  { es: 'requiere tienda de campaña más grande', en: 'Requires larger tent', pl: 'Wymaga większego namiotu' },
+  { es: 'discapacidad visible declarada', en: 'Visible disability reported', pl: 'Zgłoszona widoczna niepełnosprawność' },
+  { es: 'discapacidad no visible declarada', en: 'Non-visible disability reported', pl: 'Zgłoszona niewidoczna niepełnosprawność' },
+  { es: 'ceguera', en: 'Blindness', pl: 'Ślepota' },
+  { es: 'discapacidad visual significativa', en: 'Significant visual impairment', pl: 'Znaczna wada wzroku' },
+  { es: 'sordera', en: 'Deafness', pl: 'Głuchota' },
+  { es: 'discapacidad auditiva significativa', en: 'Significant hearing impairment', pl: 'Znaczny ubytek słuchu' },
+  { es: 'limitación en uso de manos/brazos', en: 'Significant hand/arm limitation', pl: 'Ograniczenie sprawności rąk/ramion' },
+  { es: 'no cómodo: actividades sobre el agua (vela/kayak)', en: 'Uncomfortable on water (sailing/kayak)', pl: 'Dyskomfort na wodzie (żeglarstwo/kajak)' },
+  { es: 'no cómodo: actividades en el agua (nadar)', en: 'Uncomfortable swimming in water', pl: 'Dyskomfort w wodzie (pływanie)' },
+  { es: 'no cómodo: actividades con pérdida de equilibrio', en: 'Uncomfortable with loss of balance', pl: 'Dyskomfort przy utracie równowagi' },
+  { es: 'no cómodo: grandes aglomeraciones de personas', en: 'Uncomfortable in large crowds', pl: 'Dyskomfort w dużych tłumach' },
+  { es: 'no cómodo: luces intermitentes o destellantes', en: 'Sensitive to flashing lights', pl: 'Wrażliwość na migające światła' },
+  { es: 'no cómodo: ruidos fuertes', en: 'Sensitive to loud noises', pl: 'Wrażliwość na głośne dźwięki' },
+  { es: 'no cómodo: espacios reducidos o confinados', en: 'Uncomfortable in confined spaces', pl: 'Dyskomfort w zamkniętych przestrzeniach' },
 ];
 
 // Pre-ordenar una sola vez por longitud descendente para evitar colisiones de subcadenas
@@ -387,39 +448,45 @@ function translateSegmentHeuristic(segment: string): { en: string; pl: string } 
   let pl = segment;
 
   const patterns: [RegExp, string, string][] = [
+    // Severidades de alergias entre paréntesis
+    [/\(Leve\)/gi, '(Mild)', '(Łagodna)'],
+    [/\(Moderada\)/gi, '(Moderate)', '(Umiarkowana)'],
+    [/\(Grave\)/gi, '(Severe)', '(Ciężka)'],
+    [/\(Anafilaxia\)/gi, '(Anaphylaxis)', '(Anafilaksja)'],
+    [/\bDetalle:/gi, 'Details:', 'Szczegóły:'],
+    [/\bRequiere cuidador\/asistente:/gi, 'Requires personal caregiver/assistant:', 'Wymaga osobistego opiekuna/asystenta:'],
+    [/\bConsideración religiosa\/salud:/gi, 'Religious/healthcare note:', 'Uwaga religijna/zdrowotna:'],
+
     // Frecuencias y dosis
     [/(\d+)\s*(mg|miligramos)/gi, '$1 mg', '$1 mg'],
     [/(\d+)\s*(mcg|microgramos)/gi, '$1 mcg', '$1 mcg'],
     [/(\d+)\s*(ml|mililitros)/gi, '$1 mL', '$1 ml'],
+    [/(\d+)\s*(unidades|ui)\b/gi, '$1 IU', '$1 j.m.'],
     [/(\d+)\s*(gotas)/gi, '$1 drops', '$1 kropli'],
     [/(\d+)\s*(comprimidos|comprimido|pastillas|pastilla|tabletas|tableta)/gi, '$1 tablet(s)', '$1 tabl.'],
     [/(\d+)\s*(puffs|puff|disparos)/gi, '$1 puff(s)', '$1 dawek (inhalacji)'],
     [/cada\s*(\d+)\s*horas?/gi, 'every $1 hours', 'co $1 godz.'],
     [/cada\s*(\d+)\s*d[ií]as?/gi, 'every $1 days', 'co $1 dni'],
-    [/una vez al d[ií]a/gi, 'once daily (q.d.)', 'raz dziennie'],
-    [/dos veces al d[ií]a/gi, 'twice daily (b.i.d.)', 'dwa razy dziennie'],
+    [/una vez al d[ií]a|1 diaria|uno diario|1 diario/gi, 'once daily (q.d.)', 'raz dziennie'],
+    [/dos veces al d[ií]a|2 diarios|2 diarias/gi, 'twice daily (b.i.d.)', 'dwa razy dziennie'],
     [/tres veces al d[ií]a/gi, 'three times daily (t.i.d.)', 'trzy razy dziennie'],
     [/en la ma[ñn]ana/gi, 'in the morning', 'rano'],
     [/en la noche/gi, 'at bedtime / night', 'wieczorem / przed snem'],
     [/con las comidas/gi, 'with meals', 'z posiłkami'],
     [/en ayunas/gi, 'on an empty stomach', 'na czczo'],
-    [/s[oó]lo si es necesario|sos/gi, 'as needed (PRN)', 'w razie potrzeby (doraźnie)'],
+    [/s[oó]lo si es necesario|\bsos\b/gi, 'as needed (PRN)', 'w razie potrzeby (doraźnie)'],
     [/en caso de crisis/gi, 'in case of acute emergency / crisis', 'w razie ataku / kryzysu'],
     [/v[ií]a oral/gi, 'oral route', 'doustnie'],
     [/v[ií]a inhalatoria/gi, 'inhalation route', 'wziewnie'],
-    [/v[ií]a subcut[aá]nea/gi, 'subcutaneous injection', 'podskórnie'],
+    [/v[ií]a subcut[aá]nea|inyectable/gi, 'subcutaneous injection', 'podskórnie (iniekcja)'],
 
-    // Conectores clínicos
+    // Conectores clínicos seguros (evitando reemplazar preposiciones sueltas "con/sin" que rompen texto libre)
     [/al[eé]rgico a/gi, 'Allergic to', 'Uczulony na'],
     [/alergia a/gi, 'Allergy to', 'Alergia na'],
     [/diagn[oó]stico de/gi, 'Diagnosed with', 'Rozpoznanie:'],
     [/tratamiento con/gi, 'Treated with', 'Leczenie:'],
     [/antecedentes de/gi, 'History of', 'W wywiadzie:'],
     [/operado de/gi, 'Surgically operated for', 'Stan po operacji:'],
-    [/usa /gi, 'Uses ', 'Używa '],
-    [/requiere /gi, 'Requires ', 'Wymaga '],
-    [/sin /gi, 'Without ', 'Bez '],
-    [/con /gi, 'With ', 'Z '],
   ];
 
   for (const [regex, repEN, repPL] of patterns) {
@@ -435,10 +502,13 @@ function translateSegmentHeuristic(segment: string): { en: string; pl: string } 
  */
 export function translateCompleteMedicalRecord(data: {
   bloodType?: string | null;
+  drugAllergiesES?: string | null;
+  hasDrugAllergies?: boolean;
   allergiesES?: string | null;
   hasSevereAllergies?: boolean;
   carriesEpiPen?: boolean;
   chronicConditionsES?: string | null;
+  emergencyActionPlanES?: string | null;
   currentMedicationsES?: string | null;
   requiresColdChainMedication?: boolean;
   dietaryRestrictionsES?: string | null;
@@ -448,14 +518,23 @@ export function translateCompleteMedicalRecord(data: {
   devicesImplantsES?: string | null;
   physicalLimitationsES?: string | null;
 }) {
+  const drugAllergiesTrans = translateMedicalText(data.drugAllergiesES);
   const allergiesTrans = translateMedicalText(data.allergiesES);
   const conditionsTrans = translateMedicalText(data.chronicConditionsES);
+  const actionPlanTrans = translateMedicalText(data.emergencyActionPlanES);
   const medicationsTrans = translateMedicalText(data.currentMedicationsES);
   const dietaryTrans = translateMedicalText(data.dietaryRestrictionsES);
   const vaccinationTrans = translateMedicalText(data.vaccinationRecordsES);
   const surgeriesTrans = translateMedicalText(data.pastSurgeriesInjuriesES);
   const devicesTrans = translateMedicalText(data.devicesImplantsES);
   const limitationsTrans = translateMedicalText(data.physicalLimitationsES);
+
+  let drugAllergiesEN = data.drugAllergiesES ? drugAllergiesTrans.en : null;
+  let drugAllergiesPL = data.drugAllergiesES ? drugAllergiesTrans.pl : null;
+  if (data.hasDrugAllergies && drugAllergiesEN && drugAllergiesPL) {
+    drugAllergiesEN = `[DRUG ALLERGY ALERT] ${drugAllergiesEN}`;
+    drugAllergiesPL = `[UWAGA: ALERGIA NA LEKI] ${drugAllergiesPL}`;
+  }
 
   // Agregar flags críticos en inglés y polaco si corresponde
   let allergiesEN = allergiesTrans.en;
@@ -484,10 +563,14 @@ export function translateCompleteMedicalRecord(data: {
   }
 
   return {
+    drugAllergiesEN,
+    drugAllergiesPL,
     allergiesEN,
     allergiesPL,
     chronicConditionsEN: conditionsTrans.en,
     chronicConditionsPL: conditionsTrans.pl,
+    emergencyActionPlanEN: data.emergencyActionPlanES ? actionPlanTrans.en : null,
+    emergencyActionPlanPL: data.emergencyActionPlanES ? actionPlanTrans.pl : null,
     currentMedicationsEN: medicationsEN,
     currentMedicationsPL: medicationsPL,
     dietaryRestrictionsEN: dietaryTrans.en,
