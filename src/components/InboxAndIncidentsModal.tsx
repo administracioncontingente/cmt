@@ -32,6 +32,7 @@ import {
 import type {
   EmailMessageDTO,
   IncidentDTO,
+  IncidentReferenceDTO,
   IncidentCommentDTO,
   ParticipantDTO,
   EventSummary,
@@ -548,12 +549,38 @@ export function CrmWorkspace({
         if (data.incident) {
           setSelectedIncident(data.incident);
         }
+      } else {
+        setNotification({
+          type: 'error',
+          text: 'No se pudo cargar el detalle del ticket.',
+        });
       }
     } catch (err: unknown) {
       console.error('Error loading incident detail:', err);
+      setNotification({
+        type: 'error',
+        text: 'No se pudo cargar el detalle del ticket.',
+      });
     } finally {
       setLoadingIncidentDetail(false);
     }
+  };
+
+  const handleOpenIncidentByReference = async (ticketRef: IncidentReferenceDTO) => {
+    setActiveTab('incidents');
+    const existing = incidents.find((inc) => inc.id === ticketRef.id);
+    const initialIncident: IncidentDTO = existing || {
+      id: ticketRef.id,
+      ticketNumber: ticketRef.ticketNumber,
+      eventId: activeEventId || '',
+      title: ticketRef.title,
+      description: '',
+      category: ticketRef.category,
+      priority: ticketRef.priority,
+      status: ticketRef.status,
+      createdAt: new Date().toISOString(),
+    };
+    await handleSelectIncident(initialIncident);
   };
 
   // Convertir correo en Ticket
@@ -1422,49 +1449,65 @@ export function CrmWorkspace({
                       const effectiveParticipant = thread.participant || msg.participant;
                       const effectiveTicket = thread.ticket || msg.ticket;
                       return (
-                        <button
-                          type="button"
+                        <div
                           key={thread.threadKey}
-                          onClick={() => void handleSelectMessage(msg)}
-                          className={`w-full p-3.5 transition cursor-pointer text-left block ${
+                          className={`w-full p-3.5 transition ${
                             isSelected
                               ? 'bg-[#FFFBF0] border-l-4 border-l-[#FEB135]'
                               : 'hover:bg-slate-50'
                           }`}
                         >
-                          <div className="flex items-center justify-between gap-2 mb-1">
-                            <div className="flex items-center gap-1.5 min-w-0">
-                              <span className="font-bold text-xs text-[#001558] truncate">
-                                {msg.senderName || msg.senderEmail}
-                              </span>
-                              {thread.count > 1 && (
-                                <span className="px-1.5 py-0.5 rounded-full bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 text-[10px] font-black shrink-0">
-                                  {thread.count}
+                          <button
+                            type="button"
+                            onClick={() => void handleSelectMessage(msg)}
+                            className="w-full text-left cursor-pointer group block mb-1.5 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FEB135] rounded-md"
+                          >
+                            <div className="flex items-center justify-between gap-2 mb-1">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span className="font-bold text-xs text-[#001558] truncate group-hover:underline">
+                                  {msg.senderName || msg.senderEmail}
                                 </span>
-                              )}
+                                {thread.count > 1 && (
+                                  <span className="px-1.5 py-0.5 rounded-full bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 text-[10px] font-black shrink-0">
+                                    {thread.count}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[10px] text-slate-500 whitespace-nowrap">
+                                {new Date(msg.date).toLocaleDateString('es-CL', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
                             </div>
-                            <span className="text-[10px] text-slate-500 whitespace-nowrap">
-                              {new Date(msg.date).toLocaleDateString('es-CL', {
-                                day: '2-digit',
-                                month: 'short',
-                                hour: '2-digit',
-                                minute: '2-digit',
-                              })}
-                            </span>
-                          </div>
 
-                          <p className="text-xs font-bold text-slate-800 line-clamp-1 mb-1.5">
-                            {msg.subject}
-                          </p>
+                            <p className="text-xs font-bold text-slate-800 line-clamp-1 group-hover:text-[#001558] group-hover:underline">
+                              {msg.subject}
+                            </p>
+                          </button>
 
                           {/* Badges */}
                           <div className="flex items-center justify-between gap-2 text-[10px] flex-wrap">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               {effectiveParticipant ? (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
-                                  <User className="w-3 h-3 text-emerald-600" />
-                                  {effectiveParticipant.firstName} {effectiveParticipant.lastName} ({effectiveParticipant.rut})
-                                </span>
+                                onSelectParticipant && effectiveParticipant.id ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => onSelectParticipant(effectiveParticipant.id)}
+                                    title="Ver ficha del participante"
+                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 hover:border-emerald-400 font-semibold transition-colors cursor-pointer hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                  >
+                                    <User className="w-3 h-3 text-emerald-600 shrink-0" />
+                                    {effectiveParticipant.firstName} {effectiveParticipant.lastName} ({effectiveParticipant.rut})
+                                  </button>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                                    <User className="w-3 h-3 text-emerald-600 shrink-0" />
+                                    {effectiveParticipant.firstName} {effectiveParticipant.lastName} ({effectiveParticipant.rut})
+                                  </span>
+                                )
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
                                   <AlertTriangle className="w-3 h-3 text-amber-600" />
@@ -1473,23 +1516,32 @@ export function CrmWorkspace({
                               )}
 
                               {effectiveTicket && (
-                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 font-bold">
-                                  <Ticket className="w-3 h-3" />
+                                <button
+                                  type="button"
+                                  onClick={() => void handleOpenIncidentByReference(effectiveTicket)}
+                                  title={`Ver detalle del ticket ${effectiveTicket.ticketNumber}`}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EEF2FF] hover:bg-[#001558] text-[#001558] hover:text-white border border-[#001558]/20 hover:border-[#001558] font-bold transition-colors cursor-pointer hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FEB135]"
+                                >
+                                  <Ticket className="w-3 h-3 shrink-0" />
                                   {effectiveTicket.ticketNumber}
-                                </span>
+                                </button>
                               )}
                             </div>
 
-                            <span className="inline-flex items-center gap-1 text-[#001558] font-bold text-[10px]">
+                            <button
+                              type="button"
+                              onClick={() => void handleSelectMessage(msg)}
+                              className="inline-flex items-center gap-1 text-[#001558] font-bold text-[10px] hover:underline cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FEB135] rounded"
+                            >
                               {msg.googleThreadId ? (
                                 <span className="text-slate-500 font-mono text-[9px] mr-1">
                                   {msg.googleThreadId.slice(0, 10)}...
                                 </span>
                               ) : null}
                               Ver hilo en vivo →
-                            </span>
+                            </button>
                           </div>
-                        </button>
+                        </div>
                       );
                     })
                   )}
@@ -1829,7 +1881,8 @@ export function CrmWorkspace({
                           Descripción Inicial del Caso
                         </span>
                         <p className="text-slate-700 whitespace-pre-wrap leading-relaxed">
-                          {selectedIncident.description}
+                          {selectedIncident.description ||
+                            (loadingIncidentDetail ? 'Cargando detalle del caso...' : '')}
                         </p>
                       </div>
 
