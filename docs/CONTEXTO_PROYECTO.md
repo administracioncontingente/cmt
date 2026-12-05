@@ -44,7 +44,7 @@ Eventos registrados en BD:
 - `/` y `/panel`: Dashboard general y resumen por evento (`/api/panel`, `/api/stats`).
 - `/nomina`: Nómina de participantes, edición, importación/exportación (`/api/participants`, `/api/import`, `/api/export`).
 - `/finanzas`: Libro financiero de pagos, comprobantes y pestaña **Planes de Pago** (`/api/payments`, `/api/plans`, `/api/receipts/[id]`).
-- `/presupuesto`: Presupuesto jerárquico de 3 niveles con descripciones editables, transacciones y rendiciones/anticipos (`/api/budget`, `/api/budget/nodes`, `/api/budget/transactions`, `/api/budget/advances`).
+- `/presupuesto`: Presupuesto jerárquico de 3 niveles con descripciones editables, transacciones, rendiciones/anticipos y pestaña **Devoluciones** (`RefundRequest`) (`/api/budget`, `/api/budget/nodes`, `/api/budget/transactions`, `/api/budget/advances`, `/api/budget/refunds`, `/api/budget/refunds/[id]`).
 - `/unidades`: Gestión de Unidades, Patrullas, jefes de unidad, adultos responsables y asignación de miembros (`/api/units`).
 - `/salud`, `/ficha-medica` y `/medico/[code]`: Fichas médicas trilingües (`EN / PL / ES`) adaptadas a estándares de urgencias polacas (SOR) y WSJ 2027 (`/api/medical/[id]`, `/api/medical/qr/[code]`, `/api/medical/request-otp`, `/api/medical/verify-otp`, `src/lib/medicalCatalog.ts`, `src/lib/medicalTranslation.ts`). Incluye alergias a medicamentos (NKDA), matriz estructurada de 17 alérgenos WSJ, plan de acción ante crisis, vacunación (Tétanos con alerta automática ≥5/≥10 años, Difteria, KZM, MMR), accesibilidad/movilidad/baños neutros/carpa grande/cuidador, sensibilidad sensorial, pasaporte/EKUZ, marcación E.164, herencia automática de póliza de seguro y privacidad RODO (`noindex, nofollow`).
 - `/seguros`: Seguros de asistencia en viaje y pólizas por evento (`/api/insurance`).
@@ -62,6 +62,7 @@ Eventos registrados en BD:
 ## 5. Cambios Recientes Destacados (Historial Git en `master`)
 - **Dossier Médico PDF de Patrulla en Portal (`/portal` y `/api/portal/patrol-medical-pdf`):** Los Adultos Responsables de Patrulla activos pueden consultar el resumen de triage de su patrulla y descargar un PDF (`pdf-lib` + `@pdf-lib/fontkit` con fuentes Unicode `LiberationSans` en `src/assets/fonts/` para soporte completo ES/PL/EN) con portada de triage, fichas clínicas individuales y códigos QR embebidos (`/medico/[code]`), con autorización estricta por patrulla activa (`src/lib/patrolMedical.ts`, `src/lib/patrolMedicalPdf.ts`, `src/components/portal/PortalPatrolMedicalCard.tsx`).
 - **Ficha Médica WSJ / Estándar SOR Polonia:** Ampliación de `MedicalRecord` y `Participant` (pasaporte, nivel de inglés, alergias a medicamentos/NKDA, matriz de 17 alérgenos WSJ, plan de acción ante crisis, tétanos/difteria/KZM/MMR, energía/CPAP, movilidad, discapacidad, baños neutros, carpa grande, cuidador, sensibilidad sensorial), mejoras al traductor clínico con principios activos INN (`src/lib/medicalTranslation.ts`), catálogo clínico (`src/lib/medicalCatalog.ts`), herencia de seguro en `/api/medical/qr/[code]`, marcación E.164, notación polaca `0+/0-`, RODO `noindex` y sincronización de 921 fichas desde la planilla oficial.
+- `84708ab`: Módulo de Solicitudes de Devolución (`RefundRequest`) en `/presupuesto` con flujo de aprobación y auditoría.
 - `3df410f` / `47ce013`: Vista dividida 25/75 de incidencias CRM con scroll independiente y enlaces directos entre hilos de correo, participantes y tickets (`6311d95`).
 - `5454e0f`: Seguimiento de fecha de retiro/baja (`withdrawnAt`) en participantes.
 - `7b3e0d5`: Rollback limpio de supervisor/escalamiento en tickets (no requerido en producción).
@@ -104,9 +105,27 @@ La carga desde la planilla oficial de Google Sheets (`Registro Actualización Co
 - **Campaña de completado de fichas desde `/crm`:** Enviar recordatorio masivo a apoderados/participantes con enlace a `/portal` para firmar consentimiento médico, completar peso, pasaporte, alergias a fármacos/NKDA y revisar refuerzo de tétanos.
 - **Revisión médica del glosario INN/PL:** Validar con el equipo médico del contingente los nuevos medicamentos de texto libre que ingresen las familias para ampliar `CLINICAL_DICTIONARY` en `src/lib/medicalTranslation.ts`.
 
+### 6.5 Datos Incompletos en Finanzas, Devoluciones, CRM, Retiros y Módulos (`WSJ-2027` — 1.360 participantes)
+- **Fechas históricas de Baja (`Participant.withdrawnAt`) — `371/371` retirados sin fecha:** la columna `withdrawnAt` quedó agregada y sincronizada en Supabase (`5454e0f`) con autocompletado para bajas futuras, pero los `371` registros `RETIRADO` históricos permanecen con `withdrawnAt = null` (pendiente backfill desde la planilla oficial vía `/api/import` columna `Fecha Baja (AAAA-MM-DD)` o script).
+- **Fecha histórica de Inscripción (`Participant.createdAt`):** `Participant` no tiene columna dedicada para la marca temporal original del formulario; los `987` participantes activos migrados inicialmente conservan como `createdAt` la fecha de carga en BD (`17/11/2026`), reflejando fecha real solo los ingresos posteriores.
+- **Planes de Pago (`PaymentPlan`) — `5` participantes sin plan (`planId = null`):** de `1.360` participantes, `1.355` están vinculados a los `65` planes y `379` cuotas; los `5` restantes tienen `feeType = null` y `targetFeeUSD = 0` (`3` en `RETIRADO`/`BAJA` y `2` en `CONFIRMADO` sin tipo de cuota — consultables en Supabase con `WHERE "planId" IS NULL AND "feeType" IS NULL`).
+- **Solicitudes de Devolución (`RefundRequest`) — `96` solicitudes con monto `0`:** `96/96` importadas y vinculadas con participantes y cuentas bancarias completas (`0` sin cuenta), todas con `requestedAmount = 0` y estado `PENDING_REVIEW` porque la planilla de Google Forms (`Respuestas de formulario 1`) no incluye columna de monto ni retenciones.
+- **Correos e Incidencias (`EmailMessage` / `Incident`):** `628` de `657` correos aún tienen `bodyText = null` y `bodyHtml = null` (conservan `snippet`; se hidratan al abrir cada hilo o resincronizando); `240` de `657` correos y `170` de `334` tickets no tienen `participantId` asociado; `264` tickets permanecen abiertos (`ABIERTA` / `EN_PROCESO`).
+- **Módulos sin registros cargados o con carga parcial:** `0` `EventUnit` y `0` `EventPatrol` en `/unidades` (participantes solo con `unitName`/`patrolName`), `0` de `1.360` en `ParticipantInsurance` (`/seguros`), `0` de `1.360` en `ParticipantLogistics` (`/logistica`), y `438` de `1.360` participantes totales sin `MedicalRecord` (`922` cargadas en total; `72` faltantes entre los `989` activos, ver 6.2).
+
+### 6.6 Tareas Operativas, Formularios e Infraestructura Pendientes
+- **Backfill de `withdrawnAt` y evaluación de fecha de inscripción original:** cargar fechas históricas de baja para los `371` retirados (vía Excel `Fecha Baja (AAAA-MM-DD)` o script) y definir si se agrega `enrolledAt` para los `987` registros migrados.
+- **Comparar y alinear `/inscripcion/[eventCode]` con el Google Form oficial:** revisar campo a campo `src/components/PublicRegistrationClient.tsx` y `/api/public/register` frente al Google Form oficial (el formulario exige login en `accounts.google.com`; pendiente aportar PDF, capturas o encabezados de la planilla de respuestas).
+- **Tesorería — Revisar las `96` Solicitudes de Devolución** (`/presupuesto` → pestaña **Devoluciones**): definir monto a devolver (cruzando con `totalPaidSheet` y retenciones aplicables) y **Aprobar**, **Rechazar** (con motivo) o **Marcar como Pagada**.
+- **Regularizar los `2` participantes `CONFIRMADO` sin `feeType`:** confirmar si son becas/exentos o asignarles plan/categoría en `/nomina`.
+- **Activar Google Apps Script en los Google Forms reales:** pegar y activar el trigger `onFormSubmit` (`scripts/google_forms_webhook.gs`) en ambos formularios (Inscripción y Devoluciones) apuntando a `/api/webhooks/google-forms` con el `x-webhook-secret` configurado en Vercel.
+- **Poblar Unidades y Patrullas en `/unidades`:** crear registros en `EventUnit`/`EventPatrol` o migrar los valores actuales de `unitName`/`patrolName`.
+- **Cargar Seguros (`/seguros`) y Logística (`/logistica`)**, atender los `264` tickets abiertos y vincular manualmente los correos/tickets sin participante en `/crm`.
+- **Infraestructura (opcional — migración desde Vercel a VPS Hostinger):** si se decide migrar, agregar `output: 'standalone'` en `next.config.ts` + `Dockerfile` (Coolify/Docker) o configurar Node 22 + PM2 + Nginx/Caddy con HTTPS y swap, actualizando `NEXT_PUBLIC_APP_URL`, `GOOGLE_REDIRECT_URI` (en Google Cloud Console) y webhooks de Fillout y Google Forms (no viable en hosting compartido PHP/MariaDB sin reescritura completa).
+
 ---
 
 ## 7. Reglas de Trabajo del Proyecto
 - Revisar siempre `AGENTS.md` (reglas de Next.js `16.4.6` en `node_modules/next/dist/docs/`).
 - Verificar siempre con `npm run lint` y `npx tsc --noEmit` antes de hacer `git push origin master`.
-- No commitear archivos `.env*` ni credenciales.
+- No commitear archivos `.env*`, credenciales ni datos personales (PII: nombres/RUTs) en la documentación del repositorio público.
