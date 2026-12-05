@@ -239,6 +239,50 @@ export async function POST(req: NextRequest) {
           })
       );
 
+      const refundCount = await prisma.refundRequest.count({
+        where: { eventId: event.id },
+      });
+      const refundCode = `DEV-${String(refundCount + 1).padStart(3, '0')}`;
+      const isUsd = Boolean(accountNumberUsd && !accountNumberClp);
+
+      await prisma.refundRequest.create({
+        data: {
+          eventId: event.id,
+          participantId: participant?.id || null,
+          code: refundCode,
+          submittedAt: new Date(),
+          requesterEmail: email || null,
+          participantName: displayName,
+          participantRut: rutRaw || participant?.rut || null,
+          scoutGroup: scoutGroup || null,
+          refundOption: option || null,
+          currency: isUsd ? 'USD' : 'CLP',
+          requestedAmount: 0,
+          approvedAmount: 0,
+          exchangeRate: 1,
+          baseAmount: 0,
+          accountHolder: accountHolder || null,
+          accountRut: accountRut || null,
+          bankName: bank || null,
+          accountType: accountType || null,
+          accountNumber: (isUsd ? accountNumberUsd : accountNumberClp) || null,
+          noticeEmail: noticeEmail || null,
+          status: 'PENDING_REVIEW',
+          source: 'GOOGLE_FORMS',
+          logs: {
+            create: {
+              action: 'CREATED',
+              fromStatus: null,
+              toStatus: 'PENDING_REVIEW',
+              amount: 0,
+              currency: isUsd ? 'USD' : 'CLP',
+              reason: `Solicitud recibida vía Google Forms (${incident.ticketNumber}).`,
+              actorName: 'Google Forms Webhook',
+            },
+          },
+        },
+      });
+
       return NextResponse.json({
         ok: true,
         formType: 'DEVOLUCION',

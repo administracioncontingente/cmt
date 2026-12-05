@@ -13,11 +13,13 @@ import {
   Copy,
   FileText,
   FolderTree,
+  History,
   Loader2,
   Pencil,
   Plus,
   Receipt,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
   Sparkles,
@@ -25,6 +27,7 @@ import {
   Upload,
   Wallet,
   X,
+  XCircle,
 } from 'lucide-react';
 import { AppShell, useAppShell } from '@/components/AppShell';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -128,6 +131,64 @@ interface CashAdvanceDTO {
   items: CashAdvanceItemDTO[];
 }
 
+interface RefundRequestLogDTO {
+  id: string;
+  refundRequestId: string;
+  action: string;
+  fromStatus: string | null;
+  toStatus: string;
+  amount: number | null;
+  currency: string | null;
+  reason: string | null;
+  actorId: string | null;
+  actorName: string;
+  createdAt: string;
+}
+
+interface RefundRequestDTO {
+  id: string;
+  eventId: string;
+  participantId: string | null;
+  code: string;
+  submittedAt: string;
+  requesterEmail: string | null;
+  participantName: string;
+  participantRut: string | null;
+  scoutGroup: string | null;
+  refundOption: string | null;
+  currency: string;
+  requestedAmount: number;
+  approvedAmount: number;
+  exchangeRate: number;
+  baseAmount: number;
+  accountHolder: string | null;
+  accountRut: string | null;
+  bankName: string | null;
+  accountType: string | null;
+  accountNumber: string | null;
+  noticeEmail: string | null;
+  status: string;
+  reviewedById: string | null;
+  reviewedBy?: { id: string; name: string; email: string } | null;
+  reviewedAt: string | null;
+  rejectionReason: string | null;
+  paidAt: string | null;
+  paymentReference: string | null;
+  notes: string | null;
+  source: string;
+  participant?: {
+    id: string;
+    rut: string;
+    firstName: string;
+    lastName: string;
+    email: string | null;
+    status: string;
+    totalPaidSheet: number | null;
+    targetFeeUSD: number | null;
+  } | null;
+  logs: RefundRequestLogDTO[];
+}
+
 interface BudgetOverviewResponse {
   event: { id: string; code: string; name: string; currency: string };
   permissions: {
@@ -161,7 +222,7 @@ interface BudgetOverviewResponse {
   };
 }
 
-type BudgetTab = 'tree' | 'transactions' | 'advances';
+type BudgetTab = 'tree' | 'transactions' | 'advances' | 'refunds';
 
 const STATUS_BADGE: Record<string, string> = {
   BORRADOR: 'bg-slate-100 text-slate-700 border-slate-200',
@@ -172,6 +233,26 @@ const STATUS_BADGE: Record<string, string> = {
   CERRADO: 'bg-[#001558] text-white border-[#001558]',
   RECHAZADO: 'bg-rose-50 text-rose-700 border-rose-200',
   PENDIENTE: 'bg-amber-50 text-amber-800 border-amber-200',
+  PENDING_REVIEW: 'bg-amber-50 text-amber-800 border-amber-200',
+  APPROVED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  REJECTED: 'bg-rose-50 text-rose-700 border-rose-200',
+  PAID: 'bg-[#001558] text-white border-[#001558]',
+};
+
+const REFUND_STATUS_LABEL: Record<string, string> = {
+  PENDING_REVIEW: 'Pendiente de Revisión',
+  APPROVED: 'Aprobada',
+  REJECTED: 'Rechazada',
+  PAID: 'Pagada',
+};
+
+const REFUND_LOG_ACTION_LABEL: Record<string, string> = {
+  CREATED: 'Creada',
+  APPROVED: 'Aprobada',
+  REJECTED: 'Rechazada',
+  MARKED_PAID: 'Pagada',
+  REOPENED: 'Reabierta',
+  UPDATED: 'Actualizada',
 };
 
 function flattenLevel3Nodes(tree: BudgetNodeTreeDTO[]): BudgetNodeTreeDTO[] {
@@ -210,6 +291,36 @@ function PresupuestoContent() {
 
   const [advances, setAdvances] = useState<CashAdvanceDTO[]>([]);
   const [selectedAdvanceId, setSelectedAdvanceId] = useState<string | null>(null);
+
+  // Devoluciones state
+  const [refunds, setRefunds] = useState<RefundRequestDTO[]>([]);
+  const [selectedRefundId, setSelectedRefundId] = useState<string | null>(null);
+  const [refundFilterStatus, setRefundFilterStatus] = useState<string>('ALL');
+  const [refundSearch, setRefundSearch] = useState('');
+  const [refundApproveAmount, setRefundApproveAmount] = useState('');
+  const [refundRejectOpen, setRefundRejectOpen] = useState(false);
+  const [refundRejectReason, setRefundRejectReason] = useState('');
+  const [refundPayRef, setRefundPayRef] = useState('');
+  const [refundActionLoading, setRefundActionLoading] = useState(false);
+  const [refundEditAmount, setRefundEditAmount] = useState('');
+  const [refundEditCurrency, setRefundEditCurrency] = useState<'CLP' | 'USD'>('CLP');
+  const [refundEditNotes, setRefundEditNotes] = useState('');
+  const [showRefundModal, setShowRefundModal] = useState(false);
+  const [newRefundName, setNewRefundName] = useState('');
+  const [newRefundRut, setNewRefundRut] = useState('');
+  const [newRefundEmail, setNewRefundEmail] = useState('');
+  const [newRefundOption, setNewRefundOption] = useState(
+    'Transferencia en pesos a cuenta que indique'
+  );
+  const [newRefundCurrency, setNewRefundCurrency] = useState<'CLP' | 'USD'>('CLP');
+  const [newRefundAmount, setNewRefundAmount] = useState('0');
+  const [newRefundHolder, setNewRefundHolder] = useState('');
+  const [newRefundAccountRut, setNewRefundAccountRut] = useState('');
+  const [newRefundBank, setNewRefundBank] = useState('');
+  const [newRefundAccountType, setNewRefundAccountType] = useState('Cuenta Corriente');
+  const [newRefundAccountNumber, setNewRefundAccountNumber] = useState('');
+  const [newRefundNotes, setNewRefundNotes] = useState('');
+  const [savingNewRefund, setSavingNewRefund] = useState(false);
 
   // Modals
   const [showVersionModal, setShowVersionModal] = useState(false);
@@ -280,10 +391,11 @@ function PresupuestoContent() {
     async (eventId: string, versionId?: string) => {
       const qs = new URLSearchParams({ eventId });
       if (versionId) qs.set('versionId', versionId);
-      const [ovRes, txRes, advRes] = await Promise.all([
+      const [ovRes, txRes, advRes, refRes] = await Promise.all([
         fetch(`/api/budget?${qs.toString()}`),
         fetch(`/api/budget/transactions?eventId=${encodeURIComponent(eventId)}`),
         fetch(`/api/budget/advances?eventId=${encodeURIComponent(eventId)}`),
+        fetch(`/api/budget/refunds?eventId=${encodeURIComponent(eventId)}`),
       ]);
       if (!ovRes.ok) {
         const errData = (await ovRes.json().catch(() => ({}))) as { error?: string };
@@ -296,7 +408,15 @@ function PresupuestoContent() {
       const ad = advRes.ok
         ? ((await advRes.json()) as { advances?: CashAdvanceDTO[] })
         : { advances: [] };
-      return { data, transactions: td.transactions || [], advances: ad.advances || [] };
+      const rd = refRes.ok
+        ? ((await refRes.json()) as { refunds?: RefundRequestDTO[] })
+        : { refunds: [] };
+      return {
+        data,
+        transactions: td.transactions || [],
+        advances: ad.advances || [],
+        refunds: rd.refunds || [],
+      };
     },
     []
   );
@@ -312,6 +432,7 @@ function PresupuestoContent() {
         setOverview(result.data);
         setTransactions(result.transactions);
         setAdvances(result.advances);
+        setRefunds(result.refunds);
         if (result.data.selectedVersion && !vId) {
           setSelectedVersionId(result.data.selectedVersion.id);
         }
@@ -347,6 +468,7 @@ function PresupuestoContent() {
         setOverview(result.data);
         setTransactions(result.transactions);
         setAdvances(result.advances);
+        setRefunds(result.refunds);
         setSelectedVersionId(result.data.selectedVersion?.id || '');
         const next = new Set<string>();
         for (const l1 of result.data.tree) {
@@ -393,6 +515,23 @@ function PresupuestoContent() {
     () => advances.find((a) => a.id === selectedAdvanceId) || null,
     [advances, selectedAdvanceId]
   );
+
+  const selectedRefund = useMemo(
+    () => refunds.find((r) => r.id === selectedRefundId) || null,
+    [refunds, selectedRefundId]
+  );
+
+  const filteredRefunds = useMemo(() => {
+    return refunds.filter((r) => {
+      if (refundFilterStatus !== 'ALL' && r.status !== refundFilterStatus) return false;
+      if (refundSearch.trim()) {
+        const q = refundSearch.toLowerCase();
+        const hay = `${r.code} ${r.participantName} ${r.participantRut || ''} ${r.requesterEmail || ''} ${r.bankName || ''} ${r.accountHolder || ''} ${r.scoutGroup || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [refunds, refundFilterStatus, refundSearch]);
 
   const toggleExpand = (id: string) => {
     setExpandedNodes((prev) => {
@@ -455,6 +594,7 @@ function PresupuestoContent() {
       showToast('error', err instanceof Error ? err.message : 'Error');
     }
   };
+
 
   const handleSaveNode = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -554,6 +694,7 @@ function PresupuestoContent() {
     }
   };
 
+
   const handleCreateAdvance = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!activeEventId || !advTitle.trim() || !advRecipient.trim() || !advAmount) return;
@@ -608,6 +749,7 @@ function PresupuestoContent() {
     }
   };
 
+
   const handleAddAdvanceItem = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedAdvance || !itemDesc.trim() || !itemAmount) return;
@@ -660,6 +802,107 @@ function PresupuestoContent() {
       await loadBudget();
     } catch (err: unknown) {
       showToast('error', err instanceof Error ? err.message : 'Error');
+    }
+  };
+
+  const handleSelectRefund = (refund: RefundRequestDTO) => {
+    setSelectedRefundId(refund.id);
+    setRefundRejectOpen(false);
+    setRefundRejectReason('');
+    setRefundPayRef(refund.paymentReference || '');
+    const defaultAppr =
+      refund.approvedAmount > 0
+        ? refund.approvedAmount
+        : refund.requestedAmount > 0
+          ? refund.requestedAmount
+          : refund.participant?.totalPaidSheet || 0;
+    setRefundApproveAmount(String(defaultAppr));
+    setRefundEditAmount(String(refund.requestedAmount || 0));
+    setRefundEditCurrency(refund.currency === 'USD' ? 'USD' : 'CLP');
+    setRefundEditNotes(refund.notes || '');
+  };
+
+  const handleRefundAction = async (
+    refundId: string,
+    action: 'APPROVE' | 'REJECT' | 'MARK_PAID' | 'REOPEN' | 'UPDATE',
+    extra?: Record<string, unknown>
+  ) => {
+    setRefundActionLoading(true);
+    try {
+      const res = await fetch(`/api/budget/refunds/${refundId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...extra }),
+      });
+      const data = (await res.json()) as { refund?: RefundRequestDTO; error?: string };
+      if (!res.ok || !data.refund) {
+        throw new Error(data.error || 'Error al actualizar la solicitud');
+      }
+      setRefunds((prev) =>
+        prev.map((item) => (item.id === refundId ? data.refund! : item))
+      );
+      setRefundRejectOpen(false);
+      setRefundRejectReason('');
+      const msgMap: Record<string, string> = {
+        APPROVE: 'Solicitud de devolución aprobada.',
+        REJECT: 'Solicitud de devolución rechazada.',
+        MARK_PAID: 'Devolución marcada como pagada.',
+        REOPEN: 'Solicitud reabierta para revisión.',
+        UPDATE: 'Solicitud actualizada.',
+      };
+      showToast('success', msgMap[action] || 'Actualizado');
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error al procesar');
+    } finally {
+      setRefundActionLoading(false);
+    }
+  };
+
+  const handleCreateRefund = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeEventId || !newRefundName.trim()) return;
+    setSavingNewRefund(true);
+    try {
+      const res = await fetch('/api/budget/refunds', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventId: activeEventId,
+          participantName: newRefundName.trim(),
+          participantRut: newRefundRut.trim() || null,
+          requesterEmail: newRefundEmail.trim() || null,
+          refundOption: newRefundOption,
+          currency: newRefundCurrency,
+          requestedAmount: Number(newRefundAmount) || 0,
+          accountHolder: newRefundHolder.trim() || null,
+          accountRut: newRefundAccountRut.trim() || null,
+          bankName: newRefundBank.trim() || null,
+          accountType: newRefundAccountType.trim() || null,
+          accountNumber: newRefundAccountNumber.trim() || null,
+          notes: newRefundNotes.trim() || null,
+        }),
+      });
+      const data = (await res.json()) as { refund?: RefundRequestDTO; error?: string };
+      if (!res.ok || !data.refund) {
+        throw new Error(data.error || 'No se pudo crear la solicitud');
+      }
+      setRefunds((prev) => [data.refund!, ...prev]);
+      handleSelectRefund(data.refund);
+      setShowRefundModal(false);
+      setNewRefundName('');
+      setNewRefundRut('');
+      setNewRefundEmail('');
+      setNewRefundAmount('0');
+      setNewRefundHolder('');
+      setNewRefundAccountRut('');
+      setNewRefundBank('');
+      setNewRefundAccountNumber('');
+      setNewRefundNotes('');
+      showToast('success', 'Solicitud de devolución creada.');
+    } catch (err: unknown) {
+      showToast('error', err instanceof Error ? err.message : 'Error');
+    } finally {
+      setSavingNewRefund(false);
     }
   };
 
@@ -893,6 +1136,17 @@ function PresupuestoContent() {
         >
           <Banknote className="w-4 h-4" />
           Fondos por Rendir & Rendiciones ({advances.length})
+        </button>
+        <button
+          onClick={() => setTab('refunds')}
+          className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-2 cursor-pointer transition-colors ${
+            tab === 'refunds'
+              ? 'bg-[#001558] text-white'
+              : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <RotateCcw className="w-4 h-4" />
+          Devoluciones ({refunds.length})
         </button>
       </div>
 
@@ -1788,7 +2042,515 @@ function PresupuestoContent() {
         </div>
       )}
 
-      {/* MODAL: Nueva Versión */}
+      {/* TAB 4: SOLICITUDES DE DEVOLUCIÓN */}
+      {tab === 'refunds' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden flex flex-col">
+            <div className="p-4 border-b border-slate-200 space-y-3 bg-slate-50/70">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-black text-[#001558] uppercase">
+                  Solicitudes de Devolución
+                </span>
+                {perms?.canManageFinance && (
+                  <button
+                    onClick={() => setShowRefundModal(true)}
+                    className="px-3 py-1.5 rounded-xl bg-[#001558] text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    Nueva Solicitud
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                  <input
+                    type="text"
+                    value={refundSearch}
+                    onChange={(e) => setRefundSearch(e.target.value)}
+                    placeholder="Buscar nombre, RUT, banco..."
+                    className="w-full bg-white border border-slate-300 rounded-lg pl-8 pr-2.5 py-1.5 text-xs focus:border-[#001558] focus:outline-none"
+                  />
+                </div>
+                <select
+                  aria-label="Filtrar solicitudes por estado"
+                  value={refundFilterStatus}
+                  onChange={(e) => setRefundFilterStatus(e.target.value)}
+                  className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 focus:border-[#001558] focus:outline-none"
+                >
+                  <option value="ALL">Todos ({refunds.length})</option>
+                  <option value="PENDING_REVIEW">
+                    Pendientes ({refunds.filter((r) => r.status === 'PENDING_REVIEW').length})
+                  </option>
+                  <option value="APPROVED">
+                    Aprobadas ({refunds.filter((r) => r.status === 'APPROVED').length})
+                  </option>
+                  <option value="PAID">
+                    Pagadas ({refunds.filter((r) => r.status === 'PAID').length})
+                  </option>
+                  <option value="REJECTED">
+                    Rechazadas ({refunds.filter((r) => r.status === 'REJECTED').length})
+                  </option>
+                </select>
+              </div>
+            </div>
+
+            <div className="divide-y divide-slate-100 max-h-[600px] overflow-y-auto">
+              {filteredRefunds.length === 0 ? (
+                <p className="p-6 text-center text-xs text-slate-500">
+                  No hay solicitudes de devolución para el filtro seleccionado.
+                </p>
+              ) : (
+                filteredRefunds.map((ref) => (
+                  <button
+                    key={ref.id}
+                    type="button"
+                    onClick={() => handleSelectRefund(ref)}
+                    className={`w-full text-left p-3.5 hover:bg-slate-50 transition-colors cursor-pointer ${
+                      selectedRefundId === ref.id ? 'bg-[#EEF2FF]' : ''
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-black text-[#001558]">
+                        {ref.code} • {ref.participantRut || 'Sin RUT'}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          STATUS_BADGE[ref.status] || 'bg-slate-100'
+                        }`}
+                      >
+                        {REFUND_STATUS_LABEL[ref.status] || ref.status}
+                      </span>
+                    </div>
+                    <p className="text-xs font-bold text-slate-800 mt-1">
+                      {ref.participantName}
+                    </p>
+                    <div className="flex items-center justify-between text-[11px] text-slate-500 mt-1">
+                      <span className="truncate max-w-[60%]">
+                        {ref.bankName || ref.refundOption || 'Sin banco'}
+                      </span>
+                      <span className="font-mono">
+                        {new Date(ref.submittedAt).toLocaleDateString('es-CL')}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px] mt-1">
+                      <span className="text-slate-500">
+                        {ref.participant?.totalPaidSheet != null
+                          ? `Pagado BD: ${formatBudgetMoney(ref.participant.totalPaidSheet, 'USD')}`
+                          : 'Sin cruce BD'}
+                      </span>
+                      <span className="font-bold text-[#001558]">
+                        {ref.status === 'APPROVED' || ref.status === 'PAID'
+                          ? `Aprobado: ${formatBudgetMoney(ref.approvedAmount, ref.currency)}`
+                          : ref.requestedAmount > 0
+                            ? `Solic.: ${formatBudgetMoney(ref.requestedAmount, ref.currency)}`
+                            : ref.currency}
+                      </span>
+                    </div>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-xs">
+            {!selectedRefund ? (
+              <div className="py-16 text-center text-xs text-slate-500">
+                Selecciona una solicitud de devolución para revisar sus datos bancarios,
+                aprobar o rechazar el movimiento y consultar el historial completo.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {/* Header */}
+                <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 pb-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-black text-[#001558]">
+                        {selectedRefund.code}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                          STATUS_BADGE[selectedRefund.status] || ''
+                        }`}
+                      >
+                        {REFUND_STATUS_LABEL[selectedRefund.status] || selectedRefund.status}
+                      </span>
+                      <span className="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-semibold">
+                        {selectedRefund.source}
+                      </span>
+                    </div>
+                    <h3 className="text-base font-black text-slate-900 mt-1">
+                      {selectedRefund.participantName}
+                    </h3>
+                    <p className="text-xs text-slate-500">
+                      RUT: <strong>{selectedRefund.participantRut || 'No informado'}</strong>
+                      {selectedRefund.requesterEmail
+                        ? ` • ${selectedRefund.requesterEmail}`
+                        : ''}
+                      {selectedRefund.scoutGroup
+                        ? ` • Grupo: ${selectedRefund.scoutGroup}`
+                        : ''}
+                    </p>
+                    <p className="text-[11px] text-slate-400 mt-0.5">
+                      Enviada: {new Date(selectedRefund.submittedAt).toLocaleString('es-CL')}
+                    </p>
+                  </div>
+
+                  {perms?.canManageFinance && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {selectedRefund.status === 'PENDING_REVIEW' && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={refundActionLoading}
+                            onClick={() =>
+                              void handleRefundAction(selectedRefund.id, 'APPROVE', {
+                                approvedAmount: Number(refundApproveAmount) || 0,
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5" />
+                            Aprobar
+                          </button>
+                          <button
+                            type="button"
+                            disabled={refundActionLoading}
+                            onClick={() => setRefundRejectOpen((v) => !v)}
+                            className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          >
+                            <XCircle className="w-3.5 h-3.5" />
+                            Rechazar
+                          </button>
+                        </>
+                      )}
+                      {selectedRefund.status === 'APPROVED' && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={refundActionLoading}
+                            onClick={() =>
+                              void handleRefundAction(selectedRefund.id, 'MARK_PAID', {
+                                paymentReference: refundPayRef.trim() || null,
+                              })
+                            }
+                            className="px-3 py-1.5 rounded-lg bg-[#001558] hover:bg-[#001e7a] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                          >
+                            Marcar Pagada
+                          </button>
+                          <button
+                            type="button"
+                            disabled={refundActionLoading}
+                            onClick={() => setRefundRejectOpen((v) => !v)}
+                            className="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer"
+                          >
+                            Rechazar
+                          </button>
+                        </>
+                      )}
+                      {(selectedRefund.status === 'REJECTED' ||
+                        selectedRefund.status === 'PAID') && (
+                        <button
+                          type="button"
+                          disabled={refundActionLoading}
+                          onClick={() =>
+                            void handleRefundAction(selectedRefund.id, 'REOPEN')
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          Reabrir a Revisión
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Inline Approve Amount / Payment Ref / Rejection Form */}
+                {perms?.canManageFinance && selectedRefund.status === 'PENDING_REVIEW' && (
+                  <div className="bg-emerald-50/60 border border-emerald-200 rounded-xl p-3 flex flex-wrap items-center gap-3 text-xs">
+                    <label className="font-bold text-emerald-900">
+                      Monto a aprobar ({selectedRefund.currency}):
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={refundApproveAmount}
+                      onChange={(e) => setRefundApproveAmount(e.target.value)}
+                      className="w-36 bg-white border border-emerald-300 rounded-lg px-2.5 py-1 text-xs font-bold text-[#001558]"
+                    />
+                    {selectedRefund.participant?.totalPaidSheet != null && (
+                      <span className="text-[11px] text-emerald-800">
+                        Total pagado en BD:{' '}
+                        <strong>
+                          {formatBudgetMoney(selectedRefund.participant.totalPaidSheet, 'USD')}
+                        </strong>
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {perms?.canManageFinance && selectedRefund.status === 'APPROVED' && (
+                  <div className="bg-blue-50/60 border border-blue-200 rounded-xl p-3 flex flex-wrap items-center gap-2 text-xs">
+                    <label className="font-bold text-blue-900">
+                      Referencia de transferencia (opcional):
+                    </label>
+                    <input
+                      type="text"
+                      value={refundPayRef}
+                      onChange={(e) => setRefundPayRef(e.target.value)}
+                      placeholder="N° comprobante o folio..."
+                      className="flex-1 min-w-[180px] bg-white border border-blue-300 rounded-lg px-2.5 py-1 text-xs"
+                    />
+                  </div>
+                )}
+
+                {refundRejectOpen && perms?.canManageFinance && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleRefundAction(selectedRefund.id, 'REJECT', {
+                        rejectionReason: refundRejectReason,
+                      });
+                    }}
+                    className="bg-rose-50 border border-rose-200 rounded-xl p-3 space-y-2 text-xs"
+                  >
+                    <label className="block font-bold text-rose-900">
+                      Motivo del rechazo (obligatorio para registro contable):
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={refundRejectReason}
+                      onChange={(e) => setRefundRejectReason(e.target.value)}
+                      placeholder="Ej: Datos bancarios incorrectos, solicitud duplicada, sin saldo a favor..."
+                      className="w-full bg-white border border-rose-300 rounded-lg px-2.5 py-1.5 text-xs"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setRefundRejectOpen(false)}
+                        className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 font-bold cursor-pointer"
+                      >
+                        Cancelar
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={refundActionLoading}
+                        className="px-3 py-1 rounded-lg bg-rose-600 text-white font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        Confirmar Rechazo
+                      </button>
+                    </div>
+                  </form>
+                )}
+
+                {selectedRefund.status === 'REJECTED' && selectedRefund.rejectionReason && (
+                  <div className="bg-rose-50 border border-rose-200 rounded-xl p-3 text-xs text-rose-800">
+                    <strong>Motivo de rechazo:</strong> {selectedRefund.rejectionReason}
+                    {selectedRefund.reviewedBy && (
+                      <span className="block text-[11px] text-rose-700 mt-0.5">
+                        Rechazado por {selectedRefund.reviewedBy.name} el{' '}
+                        {selectedRefund.reviewedAt
+                          ? new Date(selectedRefund.reviewedAt).toLocaleString('es-CL')
+                          : ''}
+                      </span>
+                    )}
+                  </div>
+                )}
+
+                {/* Summary cards */}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                  <div className="bg-slate-50 rounded-xl p-3 border border-slate-200">
+                    <span className="text-slate-500 block">Monto Solicitado</span>
+                    <strong className="text-[#001558] text-sm">
+                      {formatBudgetMoney(
+                        selectedRefund.requestedAmount,
+                        selectedRefund.currency
+                      )}
+                    </strong>
+                  </div>
+                  <div className="bg-emerald-50/70 rounded-xl p-3 border border-emerald-200">
+                    <span className="text-emerald-700 block">Monto Aprobado</span>
+                    <strong className="text-emerald-900 text-sm">
+                      {formatBudgetMoney(
+                        selectedRefund.approvedAmount,
+                        selectedRefund.currency
+                      )}
+                    </strong>
+                  </div>
+                  <div className="bg-[#FFFBF0] rounded-xl p-3 border border-[#FEB135]/40">
+                    <span className="text-slate-600 block">Pagado en BD (WSJ)</span>
+                    <strong className="text-[#001558] text-sm">
+                      {selectedRefund.participant?.totalPaidSheet != null
+                        ? formatBudgetMoney(selectedRefund.participant.totalPaidSheet, 'USD')
+                        : 'Sin vincular'}
+                    </strong>
+                  </div>
+                </div>
+
+                {/* Bank details */}
+                <div className="bg-slate-50 border border-slate-200 rounded-xl p-3.5 text-xs space-y-2">
+                  <p className="font-black text-[#001558] uppercase text-[11px]">
+                    Datos Bancarios y Opción de Devolución
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
+                    <div>
+                      <span className="text-slate-500">Opción: </span>
+                      <strong className="text-slate-800">
+                        {selectedRefund.refundOption || 'No especificada'}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Moneda: </span>
+                      <strong className="text-slate-800">{selectedRefund.currency}</strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Titular: </span>
+                      <strong className="text-slate-800">
+                        {selectedRefund.accountHolder || '—'}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">RUT Titular: </span>
+                      <strong className="text-slate-800">
+                        {selectedRefund.accountRut || '—'}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Banco: </span>
+                      <strong className="text-slate-800">
+                        {selectedRefund.bankName || '—'}
+                      </strong>
+                    </div>
+                    <div>
+                      <span className="text-slate-500">Tipo / N° Cuenta: </span>
+                      <strong className="text-slate-800">
+                        {selectedRefund.accountType || '—'}{' '}
+                        {selectedRefund.accountNumber || ''}
+                      </strong>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <span className="text-slate-500">Email aviso transferencia: </span>
+                      <strong className="text-slate-800">
+                        {selectedRefund.noticeEmail || '—'}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Editable amount & notes */}
+                {perms?.canManageFinance && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void handleRefundAction(selectedRefund.id, 'UPDATE', {
+                        requestedAmount: Number(refundEditAmount) || 0,
+                        currency: refundEditCurrency,
+                        notes: refundEditNotes,
+                      });
+                    }}
+                    className="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 text-xs"
+                  >
+                    <p className="font-bold text-[#001558]">
+                      Editar Monto Solicitado / Notas
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <input
+                        type="number"
+                        min="0"
+                        step="any"
+                        value={refundEditAmount}
+                        onChange={(e) => setRefundEditAmount(e.target.value)}
+                        placeholder="Monto"
+                        className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
+                      />
+                      <select
+                        aria-label="Moneda de la devolución"
+                        value={refundEditCurrency}
+                        onChange={(e) =>
+                          setRefundEditCurrency(e.target.value === 'USD' ? 'USD' : 'CLP')
+                        }
+                        className="bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
+                      >
+                        <option value="CLP">CLP</option>
+                        <option value="USD">USD</option>
+                      </select>
+                      <button
+                        type="submit"
+                        disabled={refundActionLoading}
+                        className="px-3 py-1.5 rounded-lg bg-[#001558] text-white font-bold cursor-pointer disabled:opacity-50"
+                      >
+                        Guardar Cambios
+                      </button>
+                    </div>
+                    <input
+                      type="text"
+                      value={refundEditNotes}
+                      onChange={(e) => setRefundEditNotes(e.target.value)}
+                      placeholder="Notas internas de tesorería..."
+                      className="w-full bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs"
+                    />
+                  </form>
+                )}
+
+                {/* Audit Log */}
+                <div className="space-y-2">
+                  <p className="text-xs font-black text-[#001558] uppercase flex items-center gap-1.5">
+                    <History className="w-3.5 h-3.5 text-[#FEB135]" />
+                    Log de Movimientos y Aprobación / Rechazo ({selectedRefund.logs.length})
+                  </p>
+                  {selectedRefund.logs.length === 0 ? (
+                    <p className="text-xs text-slate-500">Sin movimientos registrados.</p>
+                  ) : (
+                    <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+                      {selectedRefund.logs.map((log) => (
+                        <div
+                          key={log.id}
+                          className="border border-slate-200 rounded-xl p-2.5 text-xs bg-slate-50/70 space-y-1"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                                  STATUS_BADGE[log.toStatus] || 'bg-slate-100'
+                                }`}
+                              >
+                                {REFUND_LOG_ACTION_LABEL[log.action] || log.action}
+                              </span>
+                              <span className="font-bold text-slate-800">
+                                {log.actorName}
+                              </span>
+                            </div>
+                            <span className="text-[10px] text-slate-500 font-mono">
+                              {new Date(log.createdAt).toLocaleString('es-CL')}
+                            </span>
+                          </div>
+                          {log.fromStatus && log.fromStatus !== log.toStatus && (
+                            <p className="text-[11px] text-slate-500">
+                              Estado: {REFUND_STATUS_LABEL[log.fromStatus] || log.fromStatus}{' '}
+                              →{' '}
+                              <strong>
+                                {REFUND_STATUS_LABEL[log.toStatus] || log.toStatus}
+                              </strong>
+                              {log.amount != null && log.currency
+                                ? ` • ${formatBudgetMoney(log.amount, log.currency)}`
+                                : ''}
+                            </p>
+                          )}
+                          {log.reason && (
+                            <p className="text-[11px] text-slate-700">{log.reason}</p>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
       {showVersionModal && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
           <form
@@ -2256,6 +3018,164 @@ function PresupuestoContent() {
                 className="px-4 py-2 rounded-xl bg-[#001558] text-white text-xs font-bold cursor-pointer"
               >
                 {savingAdv ? 'Creando...' : 'Crear Fondo'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* MODAL: Nueva Solicitud de Devolución */}
+      {showRefundModal && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleCreateRefund}
+            className="bg-white rounded-2xl max-w-lg w-full p-5 space-y-3 shadow-xl max-h-[90vh] overflow-y-auto"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-[#001558]">
+                Nueva Solicitud de Devolución
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowRefundModal(false)}
+                className="text-slate-400 hover:text-slate-600 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">
+                  Nombre Participante *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newRefundName}
+                  onChange={(e) => setNewRefundName(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">RUT Participante</label>
+                <input
+                  type="text"
+                  value={newRefundRut}
+                  onChange={(e) => setNewRefundRut(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Correo Solicitante</label>
+                <input
+                  type="email"
+                  value={newRefundEmail}
+                  onChange={(e) => setNewRefundEmail(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Opción</label>
+                <input
+                  type="text"
+                  value={newRefundOption}
+                  onChange={(e) => setNewRefundOption(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Moneda</label>
+                <select
+                  value={newRefundCurrency}
+                  onChange={(e) =>
+                    setNewRefundCurrency(e.target.value === 'USD' ? 'USD' : 'CLP')
+                  }
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                >
+                  <option value="CLP">CLP</option>
+                  <option value="USD">USD</option>
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Monto Solicitado</label>
+                <input
+                  type="number"
+                  min="0"
+                  step="any"
+                  value={newRefundAmount}
+                  onChange={(e) => setNewRefundAmount(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Titular Cuenta</label>
+                <input
+                  type="text"
+                  value={newRefundHolder}
+                  onChange={(e) => setNewRefundHolder(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">RUT Titular</label>
+                <input
+                  type="text"
+                  value={newRefundAccountRut}
+                  onChange={(e) => setNewRefundAccountRut(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Banco</label>
+                <input
+                  type="text"
+                  value={newRefundBank}
+                  onChange={(e) => setNewRefundBank(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-slate-700 block mb-1">Tipo de Cuenta</label>
+                <input
+                  type="text"
+                  value={newRefundAccountType}
+                  onChange={(e) => setNewRefundAccountType(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">N° de Cuenta</label>
+                <input
+                  type="text"
+                  value={newRefundAccountNumber}
+                  onChange={(e) => setNewRefundAccountNumber(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="font-bold text-slate-700 block mb-1">Notas</label>
+                <textarea
+                  rows={2}
+                  value={newRefundNotes}
+                  onChange={(e) => setNewRefundNotes(e.target.value)}
+                  className="w-full border border-slate-300 rounded-lg px-3 py-2"
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowRefundModal(false)}
+                className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={savingNewRefund}
+                className="px-4 py-2 rounded-xl bg-[#001558] text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+              >
+                {savingNewRefund ? 'Creando...' : 'Crear Solicitud'}
               </button>
             </div>
           </form>
