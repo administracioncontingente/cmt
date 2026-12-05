@@ -1027,7 +1027,7 @@ export function CrmWorkspace({
       }
     >
       {/* Header */}
-      <div className="bg-[#001558] px-6 py-4 border-b-4 border-b-[#FEB135] flex items-center justify-between gap-4">
+      <div className="bg-[#001558] px-6 py-4 border-b-4 border-b-[#FEB135] flex items-center justify-between gap-4 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-[#FEB135] text-[#001558] flex items-center justify-center shrink-0">
             {activeTab === 'inbox' ? (
@@ -1122,7 +1122,7 @@ export function CrmWorkspace({
 
       {/* Google Workspace Integration Bar */}
       {googleStatus && (
-        <div className="px-4 sm:px-6 py-2.5 bg-[#EEF2FF]/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="px-4 sm:px-6 py-2.5 bg-[#EEF2FF]/70 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
           {googleStatus.accounts.length > 0 ? (
             <>
               <div className="flex flex-wrap items-center gap-2 text-[#001558]">
@@ -1255,7 +1255,7 @@ export function CrmWorkspace({
         {(incidentMetrics.myPending ?? 0) > 0 && (
           <div
             role="status"
-            className="px-4 sm:px-6 py-2.5 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950"
+            className="px-4 sm:px-6 py-2.5 bg-amber-50 border-b border-amber-200 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950 shrink-0"
           >
             <div className="flex items-center gap-2 font-bold">
               <Bell className="w-4 h-4 text-amber-600 shrink-0" aria-hidden="true" />
@@ -1288,7 +1288,7 @@ export function CrmWorkspace({
         {/* Status Notification */}
         {notification && (
           <div
-            className={`px-6 py-2.5 text-xs flex items-center justify-between border-b ${
+            className={`px-6 py-2.5 text-xs flex items-center justify-between border-b shrink-0 ${
               notification.type === 'success'
                 ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
                 : 'bg-red-50 text-red-700 border-red-200'
@@ -1316,7 +1316,7 @@ export function CrmWorkspace({
           className={
             embedded
               ? activeTab === 'incidents'
-                ? 'flex-1 flex flex-col md:flex-row min-h-[540px] md:h-[calc(100vh-220px)] md:min-h-[540px] md:overflow-hidden'
+                ? 'flex-none flex flex-col md:flex-row min-h-[540px] md:min-h-[460px] md:h-[calc(100vh_-_220px)] md:max-h-[calc(100vh_-_220px)] md:overflow-hidden'
                 : 'flex-1 flex flex-col md:flex-row min-h-[540px]'
               : 'flex-1 min-h-0 overflow-hidden flex flex-col md:flex-row'
           }
@@ -1557,7 +1557,7 @@ export function CrmWorkspace({
             <>
               {/* Left Column: Incidents List */}
               <div
-                className={`w-full md:w-1/4 md:shrink-0 border-r border-slate-200 flex-col min-h-0 overflow-hidden bg-white ${
+                className={`w-full md:w-1/4 md:shrink-0 md:h-full border-r border-slate-200 flex-col min-h-0 overflow-hidden bg-white ${
                   selectedIncident ? 'hidden md:flex' : 'flex'
                 }`}
               >
@@ -1717,12 +1717,12 @@ export function CrmWorkspace({
 
               {/* Right Column: Incident Detail, Linked Messages & Comments */}
               <div
-                className={`w-full md:w-3/4 md:flex-1 md:min-w-0 flex-col min-h-0 overflow-hidden bg-[#F5F6F8] ${
+                className={`w-full md:w-3/4 md:flex-1 md:min-w-0 md:h-full flex-col min-h-0 overflow-hidden bg-[#F5F6F8] ${
                   selectedIncident ? 'flex' : 'hidden md:flex'
                 }`}
               >
                 {selectedIncident ? (
-                  <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                  <div className="flex-1 min-h-0 h-full flex flex-col overflow-hidden">
                     {/* Incident Header */}
                     <div className="p-4 bg-white border-b border-slate-200 space-y-3 shrink-0">
                       <button
