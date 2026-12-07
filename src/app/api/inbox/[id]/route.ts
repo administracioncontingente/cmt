@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
 import { apiErrorResponse } from '@/lib/apiUtils';
@@ -116,7 +117,7 @@ export async function GET(
   }
 }
 
-// PUT /api/inbox/[id] -> Actualizar asociación manual a participante
+// PUT /api/inbox/[id] -> Actualizar asociación manual a participante o ticket existente
 export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -131,7 +132,15 @@ export async function PUT(
   try {
     const existingMessage = await prisma.emailMessage.findUnique({
       where: { id },
-      select: { id: true, eventId: true, googleThreadId: true },
+      select: {
+        id: true,
+        eventId: true,
+        googleThreadId: true,
+        subject: true,
+        senderEmail: true,
+        participantId: true,
+        ticketId: true,
+      },
     });
 
     if (!existingMessage) {
@@ -145,15 +154,31 @@ export async function PUT(
       );
     }
 
-    const body = (await req.json()) as { participantId?: unknown };
-    const participantId =
-      typeof body.participantId === 'string' && body.participantId.trim()
-        ? body.participantId.trim()
+    const rawBody = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!rawBody || typeof rawBody !== 'object' || Array.isArray(rawBody)) {
+      return NextResponse.json({ error: 'Cuerpo JSON inválido' }, { status: 400 });
+    }
+
+    const hasParticipantField = 'participantId' in rawBody;
+    const hasTicketField = 'ticketId' in rawBody;
+
+    if (!hasParticipantField && !hasTicketField) {
+      return NextResponse.json(
+        { error: 'Debes indicar participantId o ticketId' },
+        { status: 400 }
+      );
+    }
+
+    const requestedParticipantId =
+      hasParticipantField &&
+      typeof rawBody.participantId === 'string' &&
+      rawBody.participantId.trim()
+        ? rawBody.participantId.trim()
         : null;
 
-    if (participantId) {
+    if (hasParticipantField && requestedParticipantId) {
       const participant = await prisma.participant.findUnique({
-        where: { id: participantId },
+        where: { id: requestedParticipantId },
         select: { id: true, eventId: true },
       });
 
@@ -172,42 +197,171 @@ export async function PUT(
       }
     }
 
-    const updated = await prisma.emailMessage.update({
-      where: { id },
-      data: {
-        participantId,
-        matchMethod: participantId ? 'MANUAL' : null,
-      },
-      include: {
-        participant: {
-          select: {
-            id: true,
-            rut: true,
-            firstName: true,
-            lastName: true,
-          },
-        },
-      },
-    });
+    const requestedTicketId =
+      hasTicketField &&
+      typeof rawBody.ticketId === 'string' &&
+      rawBody.ticketId.trim()
+        ? rawBody.ticketId.trim()
+        : null;
 
-    if (existingMessage.googleThreadId) {
-      await prisma.emailMessage.updateMany({
-        where: {
-          eventId: existingMessage.eventId,
-          googleThreadId: existingMessage.googleThreadId,
-          id: { not: id },
-        },
-        data: {
-          participantId,
-          matchMethod: participantId ? 'THREAD_INHERIT' : null,
+    let targetIncident: {
+      id: string;
+      eventId: string;
+      ticketNumber: string;
+      title: string;
+      participantId: string | null;
+    } | null = null;
+
+    if (hasTicketField && requestedTicketId) {
+      targetIncident = await prisma.incident.findUnique({
+        where: { id: requestedTicketId },
+        select: {
+          id: true,
+          eventId: true,
+          ticketNumber: true,
+          title: true,
+          participantId: true,
         },
       });
+
+      if (!targetIncident) {
+        return NextResponse.json(
+          { error: 'Incidencia no encontrada' },
+          { status: 404 }
+        );
+      }
+
+      if (targetIncident.eventId !== existingMessage.eventId) {
+        return NextResponse.json(
+          { error: 'La incidencia no pertenece al evento del mensaje' },
+          { status: 400 }
+        );
+      }
     }
 
+    const inheritedParticipantId =
+      !hasParticipantField &&
+      !existingMessage.participantId &&
+      targetIncident?.participantId
+        ? targetIncident.participantId
+        : null;
+
+    const updated = await prisma.$transaction(async (tx) => {
+      const primaryData: Prisma.EmailMessageUncheckedUpdateInput = {};
+      if (hasParticipantField) {
+        primaryData.participantId = requestedParticipantId;
+        primaryData.matchMethod = requestedParticipantId ? 'MANUAL' : null;
+      } else if (inheritedParticipantId) {
+        primaryData.participantId = inheritedParticipantId;
+        primaryData.matchMethod = 'MANUAL';
+      }
+      if (hasTicketField) {
+        primaryData.ticketId = requestedTicketId;
+      }
+
+      const updatedMsg = await tx.emailMessage.update({
+        where: { id },
+        data: primaryData,
+        include: {
+          participant: {
+            select: {
+              id: true,
+              rut: true,
+              firstName: true,
+              lastName: true,
+            },
+          },
+          ticket: {
+            select: {
+              id: true,
+              ticketNumber: true,
+              title: true,
+              status: true,
+              priority: true,
+              category: true,
+            },
+          },
+        },
+      });
+
+      if (existingMessage.googleThreadId) {
+        const siblingData: Prisma.EmailMessageUncheckedUpdateManyInput = {};
+        if (hasParticipantField) {
+          siblingData.participantId = requestedParticipantId;
+          siblingData.matchMethod = requestedParticipantId ? 'THREAD_INHERIT' : null;
+        }
+        if (hasTicketField) {
+          siblingData.ticketId = requestedTicketId;
+        }
+
+        if (hasParticipantField || hasTicketField) {
+          await tx.emailMessage.updateMany({
+            where: {
+              eventId: existingMessage.eventId,
+              googleThreadId: existingMessage.googleThreadId,
+              id: { not: id },
+            },
+            data: siblingData,
+          });
+        }
+
+        if (inheritedParticipantId) {
+          await tx.emailMessage.updateMany({
+            where: {
+              eventId: existingMessage.eventId,
+              googleThreadId: existingMessage.googleThreadId,
+              participantId: null,
+            },
+            data: {
+              participantId: inheritedParticipantId,
+              matchMethod: 'THREAD_INHERIT',
+            },
+          });
+        }
+      }
+
+      if (hasTicketField && requestedTicketId && requestedTicketId !== existingMessage.ticketId) {
+        await tx.incidentComment.create({
+          data: {
+            incidentId: requestedTicketId,
+            userId: user.id,
+            authorName: user.name,
+            content: `Hilo de correo "${existingMessage.subject}" (${existingMessage.senderEmail}) vinculado manualmente a este ticket.`,
+            isInternal: true,
+          },
+        });
+      }
+
+      if (
+        hasTicketField &&
+        existingMessage.ticketId &&
+        existingMessage.ticketId !== requestedTicketId
+      ) {
+        await tx.incidentComment.create({
+          data: {
+            incidentId: existingMessage.ticketId,
+            userId: user.id,
+            authorName: user.name,
+            content: `Hilo de correo "${existingMessage.subject}" (${existingMessage.senderEmail}) desvinculado de este ticket.`,
+            isInternal: true,
+          },
+        });
+      }
+
+      return updatedMsg;
+    });
+
+    const responseMessage =
+      hasTicketField && !hasParticipantField
+        ? targetIncident
+          ? `Hilo vinculado al ticket ${targetIncident.ticketNumber} exitosamente`
+          : 'Ticket desvinculado del hilo'
+        : requestedParticipantId
+          ? 'Mensaje asociado al participante exitosamente'
+          : 'Asociación removida';
+
     return NextResponse.json({
-      message: participantId
-        ? 'Mensaje asociado al participante exitosamente'
-        : 'Asociación removida',
+      message: responseMessage,
       updated,
     });
   } catch (error: unknown) {

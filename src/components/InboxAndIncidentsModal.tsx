@@ -203,6 +203,14 @@ export function CrmWorkspace({
   const [participantCandidates, setParticipantCandidates] = useState<ParticipantDTO[]>([]);
   const [searchingCandidates, setSearchingCandidates] = useState(false);
 
+  // Link Thread to Existing Ticket state
+  const [showLinkTicketModal, setShowLinkTicketModal] = useState(false);
+  const [messageToLinkTicket, setMessageToLinkTicket] = useState<EmailMessageDTO | null>(null);
+  const [linkTicketSearch, setLinkTicketSearch] = useState('');
+  const [linkTicketCandidates, setLinkTicketCandidates] = useState<IncidentDTO[]>([]);
+  const [searchingLinkTickets, setSearchingLinkTickets] = useState(false);
+  const [linkingTicket, setLinkingTicket] = useState(false);
+
   const [notification, setNotification] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [googleStatus, setGoogleStatus] = useState<GoogleStatusDTO | null>(null);
   const [disconnectingGoogle, setDisconnectingGoogle] = useState(false);
@@ -210,11 +218,13 @@ export function CrmWorkspace({
   const threadDialogRef = useRef<HTMLDivElement>(null);
   const newTicketDialogRef = useRef<HTMLDivElement>(null);
   const associateDialogRef = useRef<HTMLDivElement>(null);
+  const linkTicketDialogRef = useRef<HTMLDivElement>(null);
 
   useDialogA11y({
     isOpen: Boolean(showThreadModal && selectedMessage),
     onClose: () => setShowThreadModal(false),
     containerRef: threadDialogRef,
+    disabled: showAssociateModal || showLinkTicketModal,
   });
 
   useDialogA11y({
@@ -228,6 +238,13 @@ export function CrmWorkspace({
     isOpen: showAssociateModal,
     onClose: () => setShowAssociateModal(false),
     containerRef: associateDialogRef,
+  });
+
+  useDialogA11y({
+    isOpen: showLinkTicketModal,
+    onClose: () => setShowLinkTicketModal(false),
+    containerRef: linkTicketDialogRef,
+    disabled: linkingTicket,
   });
 
   const canManageCrm = Boolean(permissions?.canManageCrm || permissions?.isEventAdmin);
@@ -644,6 +661,8 @@ export function CrmWorkspace({
   const ticketCandidateAbortRef = useRef<AbortController | null>(null);
   const candidateSearchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const candidateSearchAbortRef = useRef<AbortController | null>(null);
+  const linkTicketTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const linkTicketAbortRef = useRef<AbortController | null>(null);
   const [accountToDisconnect, setAccountToDisconnect] = useState<{
     id: string;
     email?: string;
@@ -653,8 +672,10 @@ export function CrmWorkspace({
     return () => {
       if (ticketCandidateTimerRef.current) clearTimeout(ticketCandidateTimerRef.current);
       if (candidateSearchTimerRef.current) clearTimeout(candidateSearchTimerRef.current);
+      if (linkTicketTimerRef.current) clearTimeout(linkTicketTimerRef.current);
       ticketCandidateAbortRef.current?.abort();
       candidateSearchAbortRef.current?.abort();
+      linkTicketAbortRef.current?.abort();
     };
   }, []);
 
@@ -824,6 +845,147 @@ export function CrmWorkspace({
         type: 'error',
         text: err instanceof Error ? err.message : 'Error al asociar el correo',
       });
+    }
+  };
+
+  const fetchLinkTicketCandidates = async (query: string, participantId?: string | null) => {
+    if (!activeEvent?.id) {
+      setLinkTicketCandidates([]);
+      setSearchingLinkTickets(false);
+      return;
+    }
+
+    linkTicketAbortRef.current?.abort();
+    const controller = new AbortController();
+    linkTicketAbortRef.current = controller;
+    setSearchingLinkTickets(true);
+
+    try {
+      const trimmed = query.trim();
+      if (trimmed) {
+        const res = await fetch(
+          `/api/incidents?eventId=${encodeURIComponent(activeEvent.id)}&search=${encodeURIComponent(trimmed)}`,
+          { signal: controller.signal }
+        );
+        if (res.ok) {
+          const data = (await res.json()) as { incidents?: IncidentDTO[] };
+          setLinkTicketCandidates((data.incidents || []).slice(0, 20));
+        }
+        return;
+      }
+
+      if (participantId) {
+        const pRes = await fetch(
+          `/api/incidents?eventId=${encodeURIComponent(activeEvent.id)}&participantId=${encodeURIComponent(participantId)}`,
+          { signal: controller.signal }
+        );
+        if (pRes.ok) {
+          const pData = (await pRes.json()) as { incidents?: IncidentDTO[] };
+          if (pData.incidents && pData.incidents.length > 0) {
+            setLinkTicketCandidates(pData.incidents.slice(0, 20));
+            return;
+          }
+        }
+      }
+
+      const fallbackRes = await fetch(
+        `/api/incidents?eventId=${encodeURIComponent(activeEvent.id)}`,
+        { signal: controller.signal }
+      );
+      if (fallbackRes.ok) {
+        const data = (await fallbackRes.json()) as { incidents?: IncidentDTO[] };
+        setLinkTicketCandidates((data.incidents || []).slice(0, 15));
+      }
+    } catch (err: unknown) {
+      if (!(err instanceof DOMException && err.name === 'AbortError')) {
+        console.error('Error searching ticket candidates:', err);
+      }
+    } finally {
+      if (linkTicketAbortRef.current === controller) {
+        setSearchingLinkTickets(false);
+      }
+    }
+  };
+
+  const searchLinkTickets = (query: string) => {
+    setLinkTicketSearch(query);
+    if (linkTicketTimerRef.current) {
+      clearTimeout(linkTicketTimerRef.current);
+    }
+    linkTicketAbortRef.current?.abort();
+    const participantId = messageToLinkTicket?.participantId;
+    linkTicketTimerRef.current = setTimeout(() => {
+      void fetchLinkTicketCandidates(query, participantId);
+    }, 250);
+  };
+
+  const handleOpenLinkTicketModal = (msg: EmailMessageDTO) => {
+    setMessageToLinkTicket(msg);
+    setLinkTicketSearch('');
+    setShowLinkTicketModal(true);
+    void fetchLinkTicketCandidates('', msg.participantId);
+  };
+
+  const handleLinkTicket = async (ticketId: string | null) => {
+    if (!messageToLinkTicket?.id) return;
+    const targetMsg = messageToLinkTicket;
+    setLinkingTicket(true);
+    try {
+      const res = await fetch(`/api/inbox/${targetMsg.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ticketId }),
+      });
+      const data = (await res.json()) as {
+        updated?: EmailMessageDTO;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'Error al vincular el hilo con el ticket');
+      }
+
+      if (data.updated && selectedMessage?.id === targetMsg.id) {
+        setSelectedMessage((prev) =>
+          prev
+            ? {
+                ...prev,
+                ticketId: data.updated!.ticketId ?? null,
+                ticket: data.updated!.ticket ?? null,
+                participantId: data.updated!.participantId ?? prev.participantId,
+                participant: data.updated!.participant ?? prev.participant,
+              }
+            : data.updated || null
+        );
+      }
+
+      setShowLinkTicketModal(false);
+      setMessageToLinkTicket(null);
+      setNotification({
+        type: 'success',
+        text:
+          data.message ||
+          (ticketId
+            ? 'Hilo vinculado al ticket exitosamente.'
+            : 'Ticket desvinculado del hilo.'),
+      });
+      await Promise.all([loadMessages(), loadIncidents()]);
+      if (
+        selectedIncident &&
+        (selectedIncident.id === ticketId || selectedIncident.id === targetMsg.ticketId)
+      ) {
+        void handleSelectIncident(selectedIncident);
+      }
+    } catch (err: unknown) {
+      setNotification({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Error al vincular el hilo con el ticket',
+      });
+    } finally {
+      setLinkingTicket(false);
     }
   };
 
@@ -2247,34 +2409,51 @@ export function CrmWorkspace({
 
             {/* Action & Participant Toolbar */}
             <div className="px-5 py-3 bg-[#F5F6F8] border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
-              {selectedMessage.participant ? (
-                <div className="flex items-center gap-2.5 text-xs">
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
-                    <User className="w-3.5 h-3.5 text-emerald-600" />
-                    {selectedMessage.participant.firstName} {selectedMessage.participant.lastName} ({selectedMessage.participant.rut})
+              <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                {selectedMessage.participant ? (
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
+                      <User className="w-3.5 h-3.5 text-emerald-600" />
+                      {selectedMessage.participant.firstName} {selectedMessage.participant.lastName} ({selectedMessage.participant.rut})
+                    </span>
+                    {onSelectParticipant && selectedMessage.participant.id && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowThreadModal(false);
+                          onSelectParticipant(selectedMessage.participant!.id);
+                        }}
+                        className="text-xs font-extrabold text-[#001558] hover:underline inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        Ver Ficha
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
+                    Correo aún no asociado a un participante
                   </span>
-                  {onSelectParticipant && selectedMessage.participant.id && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowThreadModal(false);
-                        onSelectParticipant(selectedMessage.participant!.id);
-                      }}
-                      className="text-xs font-extrabold text-[#001558] hover:underline inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      Ver Ficha
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg">
-                  Correo aún no asociado a un participante
-                </span>
-              )}
+                )}
+
+                {selectedMessage.ticket && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowThreadModal(false);
+                      void handleOpenIncidentByReference(selectedMessage.ticket!);
+                    }}
+                    title={`Ver detalle del ticket ${selectedMessage.ticket.ticketNumber}`}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EEF2FF] hover:bg-[#001558] border border-[#001558]/20 hover:border-[#001558] text-[#001558] hover:text-white font-bold transition-colors cursor-pointer"
+                  >
+                    <Ticket className="w-3.5 h-3.5 shrink-0" />
+                    <span>{selectedMessage.ticket.ticketNumber}</span>
+                  </button>
+                )}
+              </div>
 
               {canManageCrm && (
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {!selectedMessage.participantId && (
                     <button
                       type="button"
@@ -2290,6 +2469,14 @@ export function CrmWorkspace({
                       Asociar a Participante
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => handleOpenLinkTicketModal(selectedMessage)}
+                    className="px-3 py-1.5 rounded-xl bg-white hover:bg-[#EEF2FF] text-[#001558] border border-[#001558]/30 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Link2 className="w-3.5 h-3.5 text-[#001558]" />
+                    {selectedMessage.ticketId ? 'Cambiar Ticket' : 'Vincular a Ticket'}
+                  </button>
                   {!selectedMessage.ticketId && (
                     <button
                       type="button"
@@ -2730,6 +2917,178 @@ export function CrmWorkspace({
                       </span>
                     </button>
                   ))
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal de Vinculación de Hilo a Ticket Existente */}
+      {showLinkTicketModal && messageToLinkTicket && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-[#001558]/40 backdrop-blur-xs"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !linkingTicket) {
+              setShowLinkTicketModal(false);
+            }
+          }}
+        >
+          <div
+            ref={linkTicketDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={
+              messageToLinkTicket.ticketId
+                ? 'Cambiar Ticket Vinculado'
+                : 'Vincular Hilo a Ticket Existente'
+            }
+            className="bg-white border border-slate-200 w-full max-w-xl rounded-2xl shadow-2xl overflow-hidden"
+          >
+            <div className="bg-[#001558] px-6 py-4 border-b-4 border-b-[#FEB135] flex items-center justify-between">
+              <h3 className="text-sm font-black text-white flex items-center gap-2">
+                <Ticket className="w-4 h-4 text-[#FEB135]" />
+                {messageToLinkTicket.ticketId
+                  ? 'Cambiar Ticket Vinculado'
+                  : 'Vincular Hilo a Ticket Existente'}
+              </h3>
+              <button
+                type="button"
+                aria-label="Cerrar diálogo de vinculación a ticket"
+                disabled={linkingTicket}
+                onClick={() => setShowLinkTicketModal(false)}
+                className="text-slate-200 hover:text-white cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-3">
+              <div className="text-xs text-slate-600 space-y-0.5">
+                <p className="line-clamp-1">
+                  Hilo:{' '}
+                  <strong className="text-[#001558]">
+                    {messageToLinkTicket.subject}
+                  </strong>
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  Remitente: {messageToLinkTicket.senderName || messageToLinkTicket.senderEmail}{' '}
+                  &lt;{messageToLinkTicket.senderEmail}&gt;
+                </p>
+              </div>
+
+              {messageToLinkTicket.ticket && (
+                <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#EEF2FF] border border-[#001558]/20 text-xs">
+                  <div className="min-w-0">
+                    <span className="text-[10px] font-bold text-slate-500 uppercase block">
+                      Ticket actualmente vinculado
+                    </span>
+                    <span className="font-bold text-[#001558] truncate block">
+                      {messageToLinkTicket.ticket.ticketNumber} —{' '}
+                      {messageToLinkTicket.ticket.title}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={linkingTicket}
+                    onClick={() => void handleLinkTicket(null)}
+                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-red-50 border border-red-200 text-red-700 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
+                  >
+                    <Unlink className="w-3 h-3" />
+                    Desvincular
+                  </button>
+                </div>
+              )}
+
+              <div>
+                <label
+                  htmlFor="crm-link-ticket-search"
+                  className="block text-[11px] font-bold text-slate-700 mb-1"
+                >
+                  Buscar ticket por N° de ticket, título, participante o RUT:
+                </label>
+                <div className="relative">
+                  <Search
+                    className="w-3.5 h-3.5 absolute left-3 top-2.5 text-slate-400"
+                    aria-hidden="true"
+                  />
+                  <input
+                    id="crm-link-ticket-search"
+                    type="text"
+                    placeholder="Buscar por N° ticket (ej: 0028), título, participante o RUT..."
+                    value={linkTicketSearch}
+                    onChange={(e) => searchLinkTickets(e.target.value)}
+                    className="w-full bg-white border border-slate-300 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* Ticket Candidates List */}
+              <div className="max-h-64 overflow-y-auto divide-y divide-slate-200 border border-slate-200 rounded-xl bg-[#F5F6F8]">
+                {searchingLinkTickets ? (
+                  <div className="p-4 text-center text-xs text-slate-500 flex items-center justify-center gap-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#001558]" />
+                    <span>Buscando tickets...</span>
+                  </div>
+                ) : linkTicketCandidates.length === 0 ? (
+                  <div className="p-4 text-center text-xs text-slate-500">
+                    {linkTicketSearch.trim()
+                      ? 'No se encontraron tickets con esa búsqueda.'
+                      : 'No hay tickets registrados en este evento.'}
+                  </div>
+                ) : (
+                  linkTicketCandidates.map((inc) => {
+                    const isCurrent = inc.id === messageToLinkTicket.ticketId;
+                    return (
+                      <button
+                        type="button"
+                        key={inc.id}
+                        disabled={linkingTicket || isCurrent}
+                        onClick={() => void handleLinkTicket(inc.id)}
+                        className={`w-full text-left p-3 flex items-center justify-between gap-3 text-xs transition ${
+                          isCurrent
+                            ? 'bg-emerald-50/70 cursor-default'
+                            : 'hover:bg-white cursor-pointer disabled:opacity-50'
+                        }`}
+                      >
+                        <div className="min-w-0 space-y-1">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono font-bold text-[11px] text-[#001558] bg-[#FFF8E1] border border-[#FEB135] px-1.5 py-0.5 rounded">
+                              {inc.ticketNumber}
+                            </span>
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-bold border ${getIncidentStatusBadge(
+                                inc.status
+                              )}`}
+                            >
+                              {inc.status}
+                            </span>
+                            <span className="px-1.5 py-0.5 rounded bg-[#EEF2FF] text-[#001558] border border-[#001558]/20 text-[10px] font-semibold">
+                              {getTicketCategoryLabel(inc.category)}
+                            </span>
+                          </div>
+                          <strong className="text-[#001558] block truncate">
+                            {inc.title}
+                          </strong>
+                          {inc.participant && (
+                            <span className="text-[11px] text-slate-500 block truncate">
+                              {inc.participant.firstName} {inc.participant.lastName} (
+                              {inc.participant.rut})
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`px-2.5 py-1 rounded font-bold text-[10px] shrink-0 ${
+                            isCurrent
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-300'
+                              : 'bg-[#001558] text-white'
+                          }`}
+                        >
+                          {isCurrent ? 'Vinculado' : 'Vincular'}
+                        </span>
+                      </button>
+                    );
+                  })
                 )}
               </div>
             </div>
