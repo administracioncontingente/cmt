@@ -2935,16 +2935,14 @@ function PortalParticipanteContent() {
 
       {/* Main content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        <div className={activeTab === 'resumen' ? 'mb-6' : 'hidden'}>
-          <PortalLocationCard
-            key={participant.id}
-            participant={participant}
-            eventName={eventName}
-            geoRequestFromUrl={geoRequestParam}
-            onLocationUpdated={refreshPortalMe}
-            renderCard
-          />
-        </div>
+        <PortalLocationCard
+          key={participant.id}
+          participant={participant}
+          eventName={eventName}
+          geoRequestFromUrl={geoRequestParam}
+          onLocationUpdated={refreshPortalMe}
+          renderCard={activeTab === 'resumen'}
+        />
 
         {/* TAB 1: RESUMEN */}
         {activeTab === 'resumen' && (

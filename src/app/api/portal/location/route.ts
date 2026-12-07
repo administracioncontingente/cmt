@@ -83,7 +83,7 @@ export async function POST(req: NextRequest) {
       const openTargets = await tx.locationRequestTarget.findMany({
         where: {
           participantId: auth.participantId,
-          status: 'PENDING',
+          status: { in: ['PENDING', 'NO_APP', 'SHARING_DISABLED'] },
           request: {
             expiresAt: { gt: now },
           },
@@ -107,7 +107,6 @@ export async function POST(req: NextRequest) {
         await tx.locationRequestTarget.updateMany({
           where: {
             id: { in: openTargets.map((t) => t.id) },
-            status: 'PENDING',
           },
           data: {
             status: 'RESPONDED',
@@ -124,7 +123,7 @@ export async function POST(req: NextRequest) {
           where: {
             requestId,
             participantId: auth.participantId,
-            status: { in: ['PENDING', 'EXPIRED'] },
+            status: { in: ['PENDING', 'NO_APP', 'SHARING_DISABLED', 'EXPIRED'] },
           },
           data: {
             status: 'RESPONDED',
@@ -162,11 +161,42 @@ export async function POST(req: NextRequest) {
         await tx.participantDevice
           .updateMany({
             where: {
-              participantId: auth.participantId,
               deviceUid,
+              participantId: { not: auth.participantId },
               isActive: true,
             },
-            data: { lastSeenAt: now },
+            data: {
+              isActive: false,
+              tokenHash: null,
+              tokenExpiresAt: null,
+            },
+          })
+          .catch(() => undefined);
+
+        await tx.participantDevice
+          .upsert({
+            where: {
+              participantId_deviceUid: {
+                participantId: auth.participantId,
+                deviceUid,
+              },
+            },
+            create: {
+              participantId: auth.participantId,
+              deviceUid,
+              platform: 'WEB_PWA',
+              pushProvider: 'NONE',
+              locationSharingEnabled: true,
+              permissionLevel: 'WHEN_IN_USE',
+              lastSeenAt: now,
+              isActive: true,
+            },
+            update: {
+              lastSeenAt: now,
+              isActive: true,
+              locationSharingEnabled: true,
+              permissionLevel: 'WHEN_IN_USE',
+            },
           })
           .catch(() => undefined);
       }
