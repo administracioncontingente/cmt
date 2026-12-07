@@ -24,7 +24,6 @@ import {
   Sparkles,
   UserCheck,
   UserPlus,
-  Wallet,
 } from 'lucide-react';
 import { EventDocumentsList } from '@/components/EventDocumentsList';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -32,7 +31,6 @@ import {
   formatEventTypeLabel,
   safeHexColor,
 } from '@/lib/eventDocuments';
-import { formatCurrency } from '@/lib/finance';
 import type { PublicEventPageDTO } from '@/types/domain';
 
 function formatDateLong(value?: string | Date | null): string | null {
@@ -42,17 +40,6 @@ function formatDateLong(value?: string | Date | null): string | null {
   return parsed.toLocaleDateString('es-CL', {
     day: '2-digit',
     month: 'long',
-    year: 'numeric',
-  });
-}
-
-function formatDateShort(value?: string | Date | null): string {
-  if (!value) return '—';
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return '—';
-  return parsed.toLocaleDateString('es-CL', {
-    day: '2-digit',
-    month: 'short',
     year: 'numeric',
   });
 }
@@ -225,7 +212,6 @@ export function EventPublicPageClient() {
   const location = [ev.city, ev.country].filter(Boolean).join(', ');
   const documents = data.documents || [];
   const highlights = data.highlights || [];
-  const plans = data.plans || [];
   const encodedCode = encodeURIComponent(ev.code);
 
   return (
@@ -558,86 +544,6 @@ export function EventPublicPageClient() {
                 </div>
               )}
             </section>
-
-            {/* Registration & Fee Plans */}
-            {(ev.registrationInfo || plans.length > 0) && (
-              <section className="bg-white border border-slate-200 rounded-3xl p-5 shadow-xs space-y-4">
-                <h3 className="text-sm font-black text-[#001558] uppercase tracking-wider flex items-center gap-2">
-                  <Wallet className="w-4 h-4 text-[#FEB135]" />
-                  Inscripción y Cuotas
-                </h3>
-
-                {ev.registrationInfo && (
-                  <p className="text-xs text-slate-700 leading-relaxed whitespace-pre-line">
-                    {ev.registrationInfo}
-                  </p>
-                )}
-
-                {plans.length > 0 && (
-                  <div className="space-y-2.5">
-                    {plans.map((plan) => (
-                      <div
-                        key={plan.id}
-                        className="bg-[#F5F6F8] border border-slate-200 rounded-2xl p-3.5 space-y-1.5"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <span className="text-[10px] font-black uppercase tracking-wider text-[#001558]/70 block">
-                              {plan.roleKey}
-                            </span>
-                            <h4 className="text-xs font-extrabold text-[#001558]">
-                              {plan.name}
-                            </h4>
-                          </div>
-                          <span className="text-sm font-black text-[#001558] whitespace-nowrap">
-                            {formatCurrency(
-                              plan.totalAmount,
-                              plan.currency || ev.currency || 'USD'
-                            )}
-                          </span>
-                        </div>
-
-                        {plan.description && (
-                          <p className="text-[11px] text-slate-600">
-                            {plan.description}
-                          </p>
-                        )}
-
-                        {plan.installments && plan.installments.length > 0 && (
-                          <details className="pt-1">
-                            <summary className="text-[11px] font-bold text-[#001558] cursor-pointer hover:underline">
-                              Ver calendario ({plan.installments.length}{' '}
-                              {plan.installments.length === 1
-                                ? 'cuota'
-                                : 'cuotas'}
-                              )
-                            </summary>
-                            <ul className="mt-2 space-y-1 border-t border-slate-200 pt-2">
-                              {plan.installments.map((inst) => (
-                                <li
-                                  key={inst.id}
-                                  className="flex items-center justify-between text-[11px] text-slate-600 gap-2"
-                                >
-                                  <span className="truncate">
-                                    {inst.title} ({formatDateShort(inst.dueDate)})
-                                  </span>
-                                  <span className="font-mono font-bold text-[#001558] shrink-0">
-                                    {formatCurrency(
-                                      inst.amount,
-                                      plan.currency || ev.currency || 'USD'
-                                    )}
-                                  </span>
-                                </li>
-                              ))}
-                            </ul>
-                          </details>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </section>
-            )}
 
             {/* Official Contact */}
             {(ev.contactEmail || ev.contactPhone || ev.officialWebsiteUrl) && (
