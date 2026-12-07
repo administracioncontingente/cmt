@@ -20,6 +20,8 @@ const PUBLIC_PATH_PREFIXES = [
   '/api/medical',
   '/portal',
   '/api/portal',
+  '/manifest.webmanifest',
+  '/sw.js',
   '/_next',
   '/favicon.ico',
   '/public',
@@ -123,5 +125,7 @@ export async function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)'],
+  matcher: [
+    '/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest|sw\\.js|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico)$).*)',
+  ],
 };

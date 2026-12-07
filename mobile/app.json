@@ -1,0 +1,65 @@
+{
+  "expo": {
+    "name": "Portal AGSCH",
+    "slug": "portal-agsch",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "scheme": "agsch",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#001558"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "cl.agsch.participantes",
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Portal AGSCH usa tu ubicación para compartir tus coordenadas con el equipo organizador cuando lo solicite o presiones compartir ubicación.",
+        "NSLocationAlwaysAndWhenInUseUsageDescription": "Portal AGSCH permite responder solicitudes de ubicación del contingente incluso en segundo plano si activas esta opción para emergencias y logística del evento.",
+        "NSLocationAlwaysUsageDescription": "Portal AGSCH permite compartir tu ubicación en segundo plano si activas esta opción para seguridad durante el evento.",
+        "UIBackgroundModes": [
+          "location",
+          "remote-notification"
+        ]
+      }
+    },
+    "android": {
+      "package": "cl.agsch.participantes",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#001558"
+      },
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_BACKGROUND_LOCATION",
+        "POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Permitir que Portal AGSCH acceda a tu ubicación incluso en segundo plano para responder solicitudes de emergencia y coordinación del contingente.",
+          "locationWhenInUsePermission": "Permitir que Portal AGSCH acceda a tu ubicación mientras usas la aplicación.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/notification-icon.png",
+          "color": "#001558"
+        }
+      ],
+      "expo-secure-store"
+    ],
+    "extra": {
+      "portalUrl": "https://cmt-daqj.vercel.app"
+    }
+  }
+}

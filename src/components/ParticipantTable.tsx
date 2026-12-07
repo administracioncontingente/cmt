@@ -20,6 +20,7 @@ import {
   ChevronLeft,
   ChevronRight,
   RotateCcw,
+  MapPin,
 } from 'lucide-react';
 import { formatCurrency } from '@/lib/finance';
 import { getRoleBadgeInfo } from '@/lib/roles';
@@ -37,6 +38,8 @@ interface ParticipantTableProps {
   onEditParticipant: (participant: ParticipantDTO) => void;
   onNewParticipant: () => void;
   onOpenImport: () => void;
+  onGeolocateFiltered?: () => void;
+  onGeolocateParticipant?: (participant: ParticipantDTO) => void;
   searchTerm: string;
   setSearchTerm: (s: string) => void;
   roleFilter: string;
@@ -119,6 +122,18 @@ function buildPageNumbers(current: number, total: number): Array<number | 'ellip
   return pages;
 }
 
+function formatLocationAge(ts?: string | Date | null): string {
+  if (!ts) return 'Ubicación OK';
+  const d = new Date(ts);
+  if (Number.isNaN(d.getTime())) return 'Ubicación OK';
+  const diffMin = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60000));
+  if (diffMin < 1) return 'ahora';
+  if (diffMin < 60) return `hace ${diffMin}m`;
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return `hace ${diffH}h`;
+  return `hace ${Math.floor(diffH / 24)}d`;
+}
+
 export function ParticipantTable({
   participants,
   loading,
@@ -129,6 +144,8 @@ export function ParticipantTable({
   onEditParticipant,
   onNewParticipant,
   onOpenImport,
+  onGeolocateFiltered,
+  onGeolocateParticipant,
   searchTerm,
   setSearchTerm,
   roleFilter,
@@ -164,6 +181,7 @@ export function ParticipantTable({
   const canDeleteParticipants = Boolean(
     permissions?.canDeleteParticipants || permissions?.isEventAdmin
   );
+  const canGeolocateParticipants = Boolean(permissions?.canGeolocateParticipants);
 
   const effectiveTotal = totalCount ?? participants.length;
   const effectiveTotalPages = Math.max(1, totalPages);
@@ -411,6 +429,19 @@ export function ParticipantTable({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
+              {canGeolocateParticipants && onGeolocateFiltered && (
+                <button
+                  type="button"
+                  disabled={effectiveTotal === 0}
+                  onClick={onGeolocateFiltered}
+                  title="Solicitar ubicación on-demand y ver mapa de la lista filtrada"
+                  className="px-3.5 py-2 bg-[#001558] hover:bg-[#0b2370] text-white rounded-xl text-xs font-extrabold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <MapPin className="w-3.5 h-3.5 text-[#FEB135]" />
+                  Geolocalizar ({effectiveTotal.toLocaleString('es-CL')})
+                </button>
+              )}
+
               {canEditParticipants && (
                 <button
                   type="button"
@@ -649,6 +680,13 @@ export function ParticipantTable({
                         ⚠️ Alergia Severa
                       </span>
                     )}
+                    {canGeolocateParticipants &&
+                      typeof p.lat === 'number' &&
+                      typeof p.lon === 'number' && (
+                        <span className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-[#EEF2FF] border border-[#001558]/20 text-[#001558] font-bold">
+                          📍 {formatLocationAge(p.timestamp)}
+                        </span>
+                      )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-[11px] bg-[#F5F6F8] rounded-xl p-2.5 border border-slate-200/70">
@@ -709,9 +747,19 @@ export function ParticipantTable({
                   </div>
 
                   <div
-                    className="flex items-center justify-end gap-2 pt-1"
+                    className="flex flex-wrap items-center justify-end gap-2 pt-1"
                     onClick={(e) => e.stopPropagation()}
                   >
+                    {canGeolocateParticipants && onGeolocateParticipant && (
+                      <button
+                        type="button"
+                        onClick={() => onGeolocateParticipant(p)}
+                        className="px-2.5 py-1.5 rounded-lg bg-[#FFFBF0] border border-[#FEB135] text-[#001558] text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                      >
+                        <MapPin className="w-3.5 h-3.5 text-[#001558]" />
+                        Geolocalizar
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onSelectParticipant(p.id)}
@@ -932,6 +980,16 @@ export function ParticipantTable({
                               ⚠️ Alergia Severa
                             </span>
                           )}
+                          {canGeolocateParticipants &&
+                            typeof p.lat === 'number' &&
+                            typeof p.lon === 'number' && (
+                              <span
+                                className="inline-flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded bg-[#EEF2FF] border border-[#001558]/20 text-[#001558] font-bold"
+                                title={`Lat: ${p.lat.toFixed(5)}, Lon: ${p.lon.toFixed(5)}`}
+                              >
+                                📍 {formatLocationAge(p.timestamp)}
+                              </span>
+                            )}
                         </div>
                       </td>
 
@@ -1010,6 +1068,18 @@ export function ParticipantTable({
                         className="py-3.5 px-4 text-right space-x-1 whitespace-nowrap"
                         onClick={(e) => e.stopPropagation()}
                       >
+                        {canGeolocateParticipants && onGeolocateParticipant && (
+                          <button
+                            type="button"
+                            onClick={() => onGeolocateParticipant(p)}
+                            title="Geolocalizar participante"
+                            aria-label={`Geolocalizar a ${p.firstName} ${p.lastName}`}
+                            className="p-1.5 text-slate-500 hover:text-[#001558] hover:bg-[#FFF8E1] rounded-lg transition-colors cursor-pointer"
+                          >
+                            <MapPin className="w-4 h-4" />
+                          </button>
+                        )}
+
                         <button
                           type="button"
                           onClick={() => onSelectParticipant(p.id)}

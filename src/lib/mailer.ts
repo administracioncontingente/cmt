@@ -518,3 +518,148 @@ Vigencia: ${expiresMinutes} minutos (un solo uso)
   }
   return { delivered: false, provider: 'console' };
 }
+
+/**
+ * Sends a 6-digit OTP access code for the Participant Portal / Mobile App via Google Workspace or Resend.
+ */
+export async function sendPortalOtpEmail(params: {
+  toEmail: string;
+  recipientName: string;
+  code: string;
+  eventName: string;
+  eventId?: string | null;
+  expiresMinutes?: number;
+}): Promise<{ delivered: boolean; provider: 'google' | 'resend' | 'console' }> {
+  const expiresMinutes =
+    typeof params.expiresMinutes === 'number' && params.expiresMinutes > 0
+      ? Math.round(params.expiresMinutes)
+      : 15;
+
+  const cleanEventName =
+    (params.eventName || 'AGSCH Eventos').replace(/[\r\n]+/g, ' ').trim() || 'AGSCH Eventos';
+  const cleanRecipientName =
+    params.recipientName.replace(/[\r\n]+/g, ' ').trim() || 'Participante';
+  const safeCode = escapeHtml(params.code.trim());
+  const safeRecipient = escapeHtml(cleanRecipientName);
+  const safeEvent = escapeHtml(cleanEventName);
+
+  const subject = `Código de ingreso (${params.code.trim()}) • Portal del Participante ${cleanEventName}`;
+
+  const html = `<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>${escapeHtml(subject)}</title>
+  </head>
+  <body style="margin:0;padding:0;background-color:#F5F6F8;font-family:'Nunito Sans',Arial,Helvetica,sans-serif;color:#1E293B;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color:#F5F6F8;padding:32px 16px;">
+      <tr>
+        <td align="center">
+          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:540px;background-color:#FFFFFF;border-radius:12px;overflow:hidden;border:1px solid #E2E8F0;">
+            <tr>
+              <td style="background-color:#001558;padding:22px 28px;border-bottom:4px solid #FEB135;">
+                <p style="margin:0;font-size:11px;letter-spacing:0.08em;text-transform:uppercase;color:#FEB135;font-weight:700;">
+                  Asociación de Guías y Scouts de Chile
+                </p>
+                <h1 style="margin:6px 0 0 0;font-size:19px;line-height:1.3;color:#FFFFFF;font-weight:700;">
+                  Portal del Participante • ${safeEvent}
+                </h1>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:28px;">
+                <p style="margin:0 0 14px 0;font-size:15px;line-height:1.5;color:#0F172A;">
+                  Hola <strong>${safeRecipient}</strong>,
+                </p>
+                <p style="margin:0 0 18px 0;font-size:14px;line-height:1.6;color:#334155;">
+                  Usa el siguiente código de 6 dígitos para iniciar sesión en el <strong>Portal del Participante</strong> o en la app móvil <strong>Portal AGSCH</strong>:
+                </p>
+                <div style="margin:0 0 20px 0;padding:18px;text-align:center;background-color:#FFFBF0;border:2px solid #FEB135;border-radius:10px;">
+                  <span style="font-family:monospace;font-size:30px;font-weight:900;letter-spacing:0.25em;color:#001558;">
+                    ${safeCode}
+                  </span>
+                </div>
+                <p style="margin:0;font-size:13px;line-height:1.5;color:#64748B;">
+                  Este código es personal, válido por <strong>${expiresMinutes} minutos</strong> (máximo 5 intentos). Si no solicitaste este acceso, puedes ignorar este correo.
+                </p>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding:16px 28px;background-color:#F8FAFC;border-top:1px solid #E2E8F0;">
+                <p style="margin:0;font-size:12px;line-height:1.5;color:#64748B;">
+                  AGSCH Eventos • Portal Oficial de Participantes y Contingentes
+                </p>
+              </td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>`;
+
+  const text = [
+    `Asociación de Guías y Scouts de Chile — Portal del Participante`,
+    `Evento: ${cleanEventName}`,
+    '',
+    `Hola ${cleanRecipientName},`,
+    '',
+    `Tu código de acceso de 6 dígitos es: ${params.code.trim()}`,
+    `Válido por ${expiresMinutes} minutos (máximo 5 intentos).`,
+    '',
+    'Si no solicitaste este acceso, ignora este mensaje.',
+  ].join('\n');
+
+  const googleResult = await sendEmailViaGoogleWorkspace({
+    eventId: params.eventId,
+    toEmail: params.toEmail,
+    subject,
+    html,
+    text,
+  });
+  if (googleResult.delivered) {
+    return { delivered: true, provider: 'google' };
+  }
+
+  const apiKey = process.env.RESEND_API_KEY?.trim();
+  if (apiKey) {
+    const from = process.env.MAIL_FROM?.trim() || 'AGSCH Eventos <onboarding@resend.dev>';
+    try {
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from,
+          to: [params.toEmail],
+          subject,
+          html,
+          text,
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      if (res.ok) {
+        return { delivered: true, provider: 'resend' };
+      }
+      const errorBody = await res.text().catch(() => '');
+      console.error(
+        `[AGSCH Mailer] Error enviando OTP de portal con Resend (HTTP ${res.status}): ${errorBody.slice(0, 200)}`
+      );
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Error de red desconocido';
+      console.error(`[AGSCH Mailer] Excepción enviando OTP de portal con Resend: ${message}`);
+    }
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    console.log(
+      `\n[AGSCH DEV] OTP Portal para ${params.toEmail}: ${params.code}\n`
+    );
+  } else {
+    console.warn('[AGSCH Mailer] No se pudo entregar código OTP del portal.');
+  }
+  return { delivered: false, provider: 'console' };
+}

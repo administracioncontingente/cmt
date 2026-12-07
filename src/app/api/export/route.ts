@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, resolveAuthorizedEventId, getEventPermissions } from '@/lib/auth';
 import {
@@ -7,8 +6,10 @@ import {
   resolveParticipantTargetAmount,
   matchesHealthFilter,
 } from '@/lib/finance';
-import { buildRoleWhereClause } from '@/lib/roles';
-import { cleanRut } from '@/lib/rut';
+import {
+  buildParticipantBaseWhere,
+  matchesMedicalFilter,
+} from '@/lib/participantQuery';
 import { apiErrorResponse } from '@/lib/apiUtils';
 import * as XLSX from 'xlsx';
 
@@ -51,43 +52,35 @@ export async function GET(req: NextRequest) {
     const role = searchParams.get('role')?.trim() || '';
     const status = searchParams.get('status')?.trim() || '';
     const health = searchParams.get('health')?.trim() || '';
+    const medical = searchParams.get('medical')?.trim().toUpperCase() || '';
 
-    const where: Prisma.ParticipantWhereInput = { eventId: activeEventId };
-
-    if (role && role !== 'ALL') {
-      const roleFilter = buildRoleWhereClause(role);
-      if (roleFilter.contingentRole !== undefined) {
-        where.contingentRole = roleFilter.contingentRole;
-      }
-    }
-
-    if (status && status !== 'ALL') {
-      where.status = status;
-    }
-
-    if (search) {
-      const cleanS = cleanRut(search);
-      where.OR = [
-        { firstName: { contains: search, mode: 'insensitive' } },
-        { lastName: { contains: search, mode: 'insensitive' } },
-        { secondLastName: { contains: search, mode: 'insensitive' } },
-        { rut: { contains: search, mode: 'insensitive' } },
-        { rutClean: { contains: cleanS || search, mode: 'insensitive' } },
-        { scoutGroup: { contains: search, mode: 'insensitive' } },
-        { scoutZone: { contains: search, mode: 'insensitive' } },
-        { scoutDistrict: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
-        { cupoCode: { contains: search, mode: 'insensitive' } },
-        { unitName: { contains: search, mode: 'insensitive' } },
-        { patrolName: { contains: search, mode: 'insensitive' } },
-        { city: { contains: search, mode: 'insensitive' } },
-        { commune: { contains: search, mode: 'insensitive' } },
-      ];
-    }
+    const where = buildParticipantBaseWhere({
+      eventId: activeEventId,
+      search,
+      role,
+      status,
+    });
 
     const participants = await prisma.participant.findMany({
       where,
       include: {
+        medicalRecord: {
+          select: {
+            completionStatus: true,
+            hasDrugAllergies: true,
+            hasSevereAllergies: true,
+            carriesEpiPen: true,
+            requiresColdChainMedication: true,
+            requiresBatteryCharging: true,
+            requiresPermanentPower: true,
+            requiresGenderNeutralBathrooms: true,
+            requiresLargerTent: true,
+            hasMobilityLimitations: true,
+            hasVisibleDisability: true,
+            hasNonVisibleDisability: true,
+            requiresPersonalCaregiver: true,
+          },
+        },
         plan: {
           include: {
             installments: { orderBy: { installmentNumber: 'asc' } },
@@ -108,9 +101,15 @@ export async function GET(req: NextRequest) {
       return { ...p, financial: fin, totalAmount };
     });
 
-    const filtered = health && health !== 'ALL'
-      ? enriched.filter((p) => matchesHealthFilter(p, health))
-      : enriched;
+    const filtered = enriched.filter((p) => {
+      if (health && health !== 'ALL' && !matchesHealthFilter(p, health)) {
+        return false;
+      }
+      if (medical && medical !== 'ALL' && !matchesMedicalFilter(p.medicalRecord, medical)) {
+        return false;
+      }
+      return true;
+    });
 
     const dataRows = filtered.map((p) => {
       const remaining = Math.max(0, p.totalAmount - p.financial.totalPaid);
@@ -146,6 +145,15 @@ export async function GET(req: NextRequest) {
         'Teléfono Apoderado': p.guardianPhone || '',
         'Correo Apoderado': p.guardianEmail || '',
         'Cédula Drive URL': p.idCardUrl || '',
+        ...(permissions.canGeolocateParticipants
+          ? {
+              'Latitud': p.lat ?? '',
+              'Longitud': p.lon ?? '',
+              'Última Ubicación': p.timestamp
+                ? new Date(p.timestamp).toISOString()
+                : '',
+            }
+          : {}),
       };
     });
 

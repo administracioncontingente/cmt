@@ -67,6 +67,7 @@ model Event {
   participantLogistics  ParticipantLogistics[]
   units                 EventUnit[]
   refundRequests        RefundRequest[]
+  locationRequests      LocationRequest[]
 }
 
 model EventMembership {
@@ -111,6 +112,7 @@ model User {
   createdRefundRequests  RefundRequest[]    @relation("CreatedRefundRequests")
   reviewedRefundRequests RefundRequest[]    @relation("ReviewedRefundRequests")
   refundRequestLogs      RefundRequestLog[] @relation("RefundRequestLogActor")
+  locationRequests       LocationRequest[]  @relation("CreatedLocationRequests")
 }
 
 model PasswordResetToken {
@@ -259,18 +261,27 @@ model Participant {
   incidents            Incident[]
 
   // Portal del Participante y Kit
-  magicLinks           ParticipantMagicLink[]
-  kitSizes             ParticipantKitSize[]
-  bulkEmailDeliveries  BulkEmailDelivery[]
-  insurance            ParticipantInsurance?
-  logistics            ParticipantLogistics?
-  refundRequests       RefundRequest[]
+  magicLinks             ParticipantMagicLink[]
+  portalOtpCodes         ParticipantOtpCode[]
+  devices                ParticipantDevice[]
+  locationRequestTargets LocationRequestTarget[]
+  kitSizes               ParticipantKitSize[]
+  bulkEmailDeliveries    BulkEmailDelivery[]
+  insurance              ParticipantInsurance?
+  logistics              ParticipantLogistics?
+  refundRequests         RefundRequest[]
+
+  // Geolocalización On-Demand (última ubicación compartida)
+  lat                  Float?
+  lon                  Float?
+  timestamp            DateTime?
 
   notes                String?
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
 
   @@index([eventId])
+  @@index([eventId, timestamp])
   @@index([rut])
   @@index([rutClean])
   @@index([email])
@@ -1071,4 +1082,98 @@ model EventPatrol {
 
   @@unique([unitId, name])
   @@index([unitId])
+}
+
+// -------------------------------------------------------------
+// AUTENTICACIÓN OTP PORTAL, DISPOSITIVOS Y GEOLOCALIZACIÓN
+// -------------------------------------------------------------
+
+model ParticipantOtpCode {
+  id             String      @id @default(cuid())
+  participantId  String
+  participant    Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  email          String
+  codeHash       String
+  expiresAt      DateTime
+  usedAt         DateTime?
+  failedAttempts Int         @default(0)
+  ipAddress      String?
+  userAgent      String?
+  createdAt      DateTime    @default(now())
+
+  @@index([participantId, email])
+  @@index([email, createdAt])
+  @@index([expiresAt])
+}
+
+model ParticipantDevice {
+  id                     String      @id @default(cuid())
+  participantId          String
+  participant            Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  deviceUid              String
+  platform               String      // ANDROID | IOS | WEB_PWA
+  pushProvider           String      @default("NONE") // EXPO | WEB_PUSH | NONE
+  expoPushToken          String?
+  webPushEndpoint        String?
+  webPushP256dh          String?
+  webPushAuth            String?
+  locationSharingEnabled Boolean     @default(true)
+  permissionLevel        String      @default("UNKNOWN") // ALWAYS | WHEN_IN_USE | DENIED | UNKNOWN
+  appVersion             String?
+  deviceName             String?
+  tokenHash              String?     @unique
+  tokenExpiresAt         DateTime?
+  lastSeenAt             DateTime    @default(now())
+  isActive               Boolean     @default(true)
+  createdAt              DateTime    @default(now())
+  updatedAt              DateTime    @updatedAt
+
+  @@unique([participantId, deviceUid])
+  @@index([participantId, isActive])
+  @@index([expoPushToken])
+  @@index([webPushEndpoint])
+}
+
+model LocationRequest {
+  id              String                  @id @default(cuid())
+  eventId         String
+  event           Event                   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  requestedById   String?
+  requestedBy     User?                   @relation("CreatedLocationRequests", fields: [requestedById], references: [id], onDelete: SetNull)
+  requestedByName String?
+  mode            String                  @default("SILENT_FIRST")
+  filterJson      String?
+  totalTargets    Int                     @default(0)
+  linkedTargets   Int                     @default(0)
+  respondedCount  Int                     @default(0)
+  expiresAt       DateTime
+  createdAt       DateTime                @default(now())
+  updatedAt       DateTime                @updatedAt
+
+  targets         LocationRequestTarget[]
+
+  @@index([eventId, createdAt])
+}
+
+model LocationRequestTarget {
+  id            String          @id @default(cuid())
+  requestId     String
+  request       LocationRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  participantId String
+  participant   Participant     @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  status        String          @default("PENDING") // PENDING | RESPONDED | NO_APP | SHARING_DISABLED | PUSH_FAILED | EXPIRED
+  pushModeSent  String?         // SILENT | VISIBLE | POLL_ONLY | NONE
+  pushSentAt    DateTime?
+  visibleSentAt DateTime?
+  respondedAt   DateTime?
+  lat           Float?
+  lon           Float?
+  accuracy      Float?
+  errorMessage  String?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+
+  @@unique([requestId, participantId])
+  @@index([participantId, status])
+  @@index([requestId, status])
 }

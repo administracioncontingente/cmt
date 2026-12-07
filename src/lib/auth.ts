@@ -176,6 +176,11 @@ export function getEventPermissions(user: UserSession, eventId: string) {
   const canManageDocuments = isSuperAdmin || (Boolean(membership) && eventRole !== 'VIEWER');
   const canManageEventPage = isSuperAdmin || eventRole === 'EVENT_ADMIN' || eventRole === 'COORDINATOR';
   const canDeleteParticipants = isEventAdmin;
+  const canGeolocateParticipants =
+    isSuperAdmin ||
+    eventRole === 'EVENT_ADMIN' ||
+    eventRole === 'COORDINATOR' ||
+    eventRole === 'MEDICAL_STAFF';
   const canView = isSuperAdmin || Boolean(membership);
 
   return {
@@ -188,6 +193,7 @@ export function getEventPermissions(user: UserSession, eventId: string) {
     canManageDocuments,
     canManageEventPage,
     canDeleteParticipants,
+    canGeolocateParticipants,
     canView,
     role: isSuperAdmin ? 'SUPER_ADMIN' : eventRole || 'NONE',
     title: membership?.title || (isSuperAdmin ? 'Administrador Global' : 'Sin rol'),

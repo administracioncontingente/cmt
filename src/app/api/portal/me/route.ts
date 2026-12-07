@@ -83,6 +83,10 @@ export async function GET(req: NextRequest) {
           orderBy: { paymentDate: 'desc' },
         },
         medicalRecord: true,
+        devices: {
+          where: { isActive: true },
+          select: { locationSharingEnabled: true },
+        },
         kitSizes: {
           include: {
             kitItem: {
@@ -111,7 +115,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const { event, ...participantData } = participantRecord;
+    const { event, devices, ...participantData } = participantRecord;
 
     const totalAmount = resolveParticipantTargetAmount(
       participantRecord.targetFeeUSD,
@@ -219,6 +223,8 @@ export async function GET(req: NextRequest) {
     const payload: PortalMeResponseDTO = {
       participant: {
         ...participantData,
+        activeDeviceCount: devices.length,
+        locationSharingEnabled: devices.some((d) => d.locationSharingEnabled),
         financial,
         kitSizes: participantRecord.kitSizes,
       },

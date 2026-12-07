@@ -14,6 +14,7 @@ export interface EventPermissions {
   canManageDocuments: boolean;
   canManageEventPage: boolean;
   canDeleteParticipants: boolean;
+  canGeolocateParticipants: boolean;
   canView: boolean;
   role: 'SUPER_ADMIN' | EventRole | 'NONE';
   title: string;
@@ -412,6 +413,11 @@ export interface ParticipantDTO {
   incidents?: IncidentDTO[];
   kitSizes?: ParticipantKitSizeDTO[];
   financial?: FinancialSummary;
+  lat?: number | null;
+  lon?: number | null;
+  timestamp?: string | Date | null;
+  activeDeviceCount?: number;
+  locationSharingEnabled?: boolean;
   notes?: string | null;
   createdAt?: string | Date;
   updatedAt?: string | Date;
@@ -1028,4 +1034,96 @@ export interface PanelDashboardDTO {
     byTerritorium: PanelDistributionRow[];
     topScoutZones: PanelDistributionRow[];
   };
+}
+
+// -------------------------------------------------------------
+// GEOLOCALIZACIÓN ON-DEMAND Y DISPOSITIVOS MÓVILES / PWA
+// -------------------------------------------------------------
+
+export type DevicePlatform = 'ANDROID' | 'IOS' | 'WEB_PWA';
+export type PushProviderType = 'EXPO' | 'WEB_PUSH' | 'NONE';
+export type LocationPermissionLevel = 'ALWAYS' | 'WHEN_IN_USE' | 'DENIED' | 'UNKNOWN';
+export type LocationTargetStatus =
+  | 'PENDING'
+  | 'RESPONDED'
+  | 'NO_APP'
+  | 'SHARING_DISABLED'
+  | 'PUSH_FAILED'
+  | 'EXPIRED';
+
+export interface ParticipantLocationDeviceDTO {
+  id: string;
+  platform: DevicePlatform | string;
+  pushProvider: PushProviderType | string;
+  locationSharingEnabled: boolean;
+  permissionLevel: LocationPermissionLevel | string;
+  appVersion?: string | null;
+  deviceName?: string | null;
+  lastSeenAt: string | Date;
+}
+
+export interface GeolocationMapParticipantDTO {
+  id: string;
+  rut: string;
+  firstName: string;
+  lastName: string;
+  secondLastName?: string | null;
+  contingentRole: string;
+  status: string;
+  cupoCode?: string | null;
+  scoutGroup?: string | null;
+  scoutZone?: string | null;
+  unitName?: string | null;
+  patrolName?: string | null;
+  phone?: string | null;
+  email?: string;
+  lat: number | null;
+  lon: number | null;
+  timestamp: string | Date | null;
+  hasLinkedApp: boolean;
+  locationSharingEnabled: boolean;
+  devices: ParticipantLocationDeviceDTO[];
+  targetStatus?: LocationTargetStatus | null;
+  pushModeSent?: string | null;
+  respondedAt?: string | Date | null;
+  targetErrorMessage?: string | null;
+}
+
+export interface LocationRequestSummaryDTO {
+  id: string;
+  eventId: string;
+  requestedByName?: string | null;
+  mode: string;
+  totalTargets: number;
+  linkedTargets: number;
+  respondedCount: number;
+  pendingCount: number;
+  noAppCount: number;
+  sharingDisabledCount: number;
+  pushFailedCount: number;
+  expiredCount: number;
+  expiresAt: string | Date;
+  createdAt: string | Date;
+}
+
+export interface GeolocationMapResponseDTO {
+  event: {
+    id: string;
+    code: string;
+    name: string;
+    shortName?: string | null;
+  } | null;
+  summary: {
+    totalFiltered: number;
+    withLocation: number;
+    withLinkedApp: number;
+    sharingEnabled: number;
+  };
+  activeRequest: LocationRequestSummaryDTO | null;
+  participants: GeolocationMapParticipantDTO[];
+}
+
+export interface CreateLocationRequestResponseDTO {
+  success: boolean;
+  request: LocationRequestSummaryDTO;
 }

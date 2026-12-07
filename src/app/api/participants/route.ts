@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, resolveAuthorizedEventId, getEventPermissions } from '@/lib/auth';
 import {
@@ -8,7 +7,11 @@ import {
   matchesHealthFilter,
 } from '@/lib/finance';
 import { formatRut, cleanRut } from '@/lib/rut';
-import { buildRoleWhereClause, normalizeRoleKey } from '@/lib/roles';
+import { normalizeRoleKey } from '@/lib/roles';
+import {
+  buildParticipantBaseWhere,
+  matchesMedicalFilter,
+} from '@/lib/participantQuery';
 import {
   apiErrorResponse,
   parseOptionalDate,
@@ -28,61 +31,6 @@ function parseSortField(raw: string | null): ParticipantSortField {
 
 function parseSortDirection(raw: string | null): SortDirection {
   return raw === 'desc' ? 'desc' : 'asc';
-}
-
-function matchesMedicalFilter(
-  medicalRecord: {
-    completionStatus?: string | null;
-    hasDrugAllergies?: boolean | null;
-    hasSevereAllergies?: boolean | null;
-    carriesEpiPen?: boolean | null;
-    requiresColdChainMedication?: boolean | null;
-    requiresBatteryCharging?: boolean | null;
-    requiresPermanentPower?: boolean | null;
-    requiresGenderNeutralBathrooms?: boolean | null;
-    requiresLargerTent?: boolean | null;
-    hasMobilityLimitations?: boolean | null;
-    hasVisibleDisability?: boolean | null;
-    hasNonVisibleDisability?: boolean | null;
-    requiresPersonalCaregiver?: boolean | null;
-  } | null,
-  medicalFilter: string
-): boolean {
-  if (!medicalFilter || medicalFilter === 'ALL') return true;
-  const status = medicalRecord?.completionStatus;
-  switch (medicalFilter) {
-    case 'COMPLETED':
-      return status === 'COMPLETED' || status === 'VERIFIED';
-    case 'PENDING':
-      return status !== 'COMPLETED' && status !== 'VERIFIED';
-    case 'DRUG_ALLERGY':
-      return Boolean(medicalRecord?.hasDrugAllergies);
-    case 'SEVERE_ALLERGY':
-      return Boolean(medicalRecord?.hasSevereAllergies);
-    case 'EPIPEN':
-      return Boolean(medicalRecord?.carriesEpiPen);
-    case 'COLD_CHAIN':
-      return Boolean(medicalRecord?.requiresColdChainMedication);
-    case 'MEDICAL_POWER':
-      return Boolean(
-        medicalRecord?.requiresBatteryCharging ||
-          medicalRecord?.requiresPermanentPower
-      );
-    case 'GENDER_NEUTRAL':
-      return Boolean(medicalRecord?.requiresGenderNeutralBathrooms);
-    case 'LARGER_TENT':
-      return Boolean(medicalRecord?.requiresLargerTent);
-    case 'MOBILITY_DISABILITY':
-      return Boolean(
-        medicalRecord?.hasMobilityLimitations ||
-          medicalRecord?.hasVisibleDisability ||
-          medicalRecord?.hasNonVisibleDisability
-      );
-    case 'CAREGIVER':
-      return Boolean(medicalRecord?.requiresPersonalCaregiver);
-    default:
-      return true;
-  }
 }
 
 export async function GET(req: NextRequest) {
@@ -134,38 +82,12 @@ export async function GET(req: NextRequest) {
     const sortBy = parseSortField(searchParams.get('sortBy')?.trim() || null);
     const sortDir = parseSortDirection(searchParams.get('sortDir')?.trim() || null);
 
-    const where: Prisma.ParticipantWhereInput = { eventId: activeEventId };
-
-    if (role && role !== 'ALL') {
-      const roleFilter = buildRoleWhereClause(role);
-      if (roleFilter.contingentRole !== undefined) {
-        where.contingentRole = roleFilter.contingentRole;
-      }
-    }
-
-    if (status && status !== 'ALL') {
-      where.status = status;
-    }
-
-    if (search) {
-      const cleanS = cleanRut(search);
-      where.OR = [
-        { firstName: { contains: search, mode: 'insensitive' } },
-        { lastName: { contains: search, mode: 'insensitive' } },
-        { secondLastName: { contains: search, mode: 'insensitive' } },
-        { rut: { contains: search, mode: 'insensitive' } },
-        { rutClean: { contains: cleanS || search, mode: 'insensitive' } },
-        { scoutGroup: { contains: search, mode: 'insensitive' } },
-        { scoutZone: { contains: search, mode: 'insensitive' } },
-        { scoutDistrict: { contains: search, mode: 'insensitive' } },
-        { email: { contains: search, mode: 'insensitive' } },
-        { cupoCode: { contains: search, mode: 'insensitive' } },
-        { unitName: { contains: search, mode: 'insensitive' } },
-        { patrolName: { contains: search, mode: 'insensitive' } },
-        { city: { contains: search, mode: 'insensitive' } },
-        { commune: { contains: search, mode: 'insensitive' } },
-      ];
-    }
+    const where = buildParticipantBaseWhere({
+      eventId: activeEventId,
+      search,
+      role,
+      status,
+    });
 
     const participants = await prisma.participant.findMany({
       where,
@@ -192,6 +114,13 @@ export async function GET(req: NextRequest) {
             declaredAt: true,
           },
         },
+        devices: {
+          where: { isActive: true },
+          select: {
+            id: true,
+            locationSharingEnabled: true,
+          },
+        },
         plan: {
           include: {
             installments: {
@@ -206,7 +135,7 @@ export async function GET(req: NextRequest) {
       orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
     });
 
-    const enriched = participants.map((p) => {
+    const enriched = participants.map(({ devices, ...p }) => {
       const totalAmount = resolveParticipantTargetAmount(p.targetFeeUSD, p.plan?.totalAmount);
       const fin = calculateFinancialSummary(
         p.plan?.installments || [],
@@ -216,6 +145,8 @@ export async function GET(req: NextRequest) {
 
       return {
         ...p,
+        activeDeviceCount: devices.length,
+        locationSharingEnabled: devices.some((d) => d.locationSharingEnabled),
         financial: fin,
       };
     });

@@ -18,8 +18,21 @@ export const metadata: Metadata = {
   title: 'AGSCH • Plataforma de Gestión de Eventos y Contingentes',
   description:
     'Plataforma oficial multievento de la Asociación de Guías y Scouts de Chile para la gestión de contingentes, cuotas, salud y comunicaciones',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'Portal AGSCH',
+  },
   icons: {
-    icon: '/favicon.ico',
+    icon: [
+      { url: '/favicon.ico' },
+      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
   },
 };
 

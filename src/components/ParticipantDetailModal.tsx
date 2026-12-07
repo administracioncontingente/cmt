@@ -33,6 +33,7 @@ import {
   Shirt,
   Syringe,
   XCircle,
+  MapPin,
 } from 'lucide-react';
 import { formatCurrency, FinancialSummary } from '@/lib/finance';
 import {
@@ -1287,6 +1288,51 @@ export function ParticipantDetailModal({
                   </div>
                 </div>
               </div>
+
+              {/* Latest Geolocation (if authorized and recorded) */}
+              {permissions?.canGeolocateParticipants &&
+                typeof data.lat === 'number' &&
+                typeof data.lon === 'number' && (
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 mb-3 pb-2 border-b border-slate-200">
+                      <h3 className="text-xs font-bold text-[#001558] uppercase tracking-wider flex items-center gap-2">
+                        <MapPin className="w-4 h-4 text-[#FEB135]" />
+                        Última Ubicación Compartida
+                      </h3>
+                      <a
+                        href={`https://www.google.com/maps?q=${encodeURIComponent(`${data.lat},${data.lon}`)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="px-2.5 py-1 rounded-lg bg-[#FFF8E1] hover:bg-[#FEB135]/20 border border-[#FEB135] text-[#001558] text-[11px] font-bold inline-flex items-center gap-1"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        Ver en Google Maps
+                      </a>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Latitud</span>
+                        <span className="font-mono font-bold text-[#001558]">
+                          {data.lat.toFixed(6)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Longitud</span>
+                        <span className="font-mono font-bold text-[#001558]">
+                          {data.lon.toFixed(6)}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-slate-500 block text-[11px]">Timestamp</span>
+                        <span className="text-slate-700 font-medium">
+                          {data.timestamp
+                            ? new Date(data.timestamp).toLocaleString('es-CL')
+                            : 'Sin fecha'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
               {/* Previous Events */}
               {data.previousEvents && (

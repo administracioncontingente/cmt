@@ -16,6 +16,7 @@ import {
   FileSpreadsheet,
   FileText,
   Heart,
+  KeyRound,
   Layers,
   LifeBuoy,
   Link2,
@@ -42,6 +43,7 @@ import PortalPatrolMedicalCard from '@/components/portal/PortalPatrolMedicalCard
 import { EventDocumentsList } from '@/components/EventDocumentsList';
 import { PortalSupportTickets } from '@/components/portal/PortalSupportTickets';
 import { PortalRefundRequestCard } from '@/components/portal/PortalRefundRequestCard';
+import { PortalLocationCard } from '@/components/portal/PortalLocationCard';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatCurrency, type FinancialSummary } from '@/lib/finance';
 import { prepareReceiptFileForUpload } from '@/lib/imageCompression';
@@ -1612,8 +1614,15 @@ function PortalParticipanteContent() {
     });
   }, [activeTab]);
   const [showCalendarPreview, setShowCalendarPreview] = useState(false);
+  const geoRequestParam = searchParams.get('geoRequest')?.trim() || null;
 
   // Unauthenticated login request form state
+  const [authMethod, setAuthMethod] = useState<'otp' | 'magic_link'>('otp');
+  const [otpStep, setOtpStep] = useState<'request' | 'verify'>('request');
+  const [otpCode, setOtpCode] = useState('');
+  const [verifyingOtp, setVerifyingOtp] = useState(false);
+  const [otpDebugCode, setOtpDebugCode] = useState<string | null>(null);
+
   const [emailInput, setEmailInput] = useState('');
   const [rutInput, setRutInput] = useState('');
   const [requestingLink, setRequestingLink] = useState(false);
@@ -1713,12 +1722,149 @@ function PortalParticipanteContent() {
   }, [fetchPortalMe]);
 
   useEffect(() => {
+    if (authState !== 'unauthenticated') return;
+    if (typeof window !== 'undefined' && window.ReactNativeWebView) {
+      try {
+        window.ReactNativeWebView.postMessage(
+          JSON.stringify({ type: 'PORTAL_AUTH_STATE', authenticated: false })
+        );
+      } catch {
+        // ignore bridge error
+      }
+    }
+  }, [authState]);
+
+  useEffect(() => {
     if (cooldownSeconds <= 0) return;
     const timer = setInterval(() => {
       setCooldownSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
     }, 1000);
     return () => clearInterval(timer);
   }, [cooldownSeconds]);
+
+  const handleRequestOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRequestError(null);
+    setOtpDebugCode(null);
+
+    const trimmedEmail = emailInput.trim().toLowerCase();
+    if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setRequestError('Ingresa un correo electrónico válido.');
+      return;
+    }
+
+    const trimmedRut = rutInput.trim();
+    if (trimmedRut) {
+      const cleaned = cleanRut(trimmedRut);
+      if (!cleaned || !validateRut(cleaned)) {
+        setRequestError(
+          'El RUT ingresado no es válido. Déjalo vacío o corrige el dígito verificador.'
+        );
+        return;
+      }
+    }
+
+    try {
+      setRequestingLink(true);
+      const res = await fetch('/api/portal/auth/request-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          rut: trimmedRut ? formatRut(cleanRut(trimmedRut)) : undefined,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        message?: string;
+        debugCode?: string;
+        error?: string;
+      };
+
+      if (res.status === 429) {
+        setCooldownSeconds(45);
+        const msg =
+          data.error ||
+          'Debes esperar 45 segundos antes de solicitar un nuevo código.';
+        setRequestError(msg);
+        toast.info(msg);
+        return;
+      }
+
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo enviar el código de ingreso');
+      }
+
+      setCooldownSeconds(45);
+      setOtpStep('verify');
+      setOtpCode('');
+      setOtpDebugCode(data.debugCode || null);
+      toast.success(
+        'Revisa tu correo para obtener el código de 6 dígitos.',
+        'Código enviado'
+      );
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Error al solicitar código de acceso';
+      setRequestError(msg);
+      toast.error(msg);
+    } finally {
+      setRequestingLink(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRequestError(null);
+
+    const trimmedEmail = emailInput.trim().toLowerCase();
+    const cleanCode = otpCode.trim();
+
+    if (!/^\d{6}$/.test(cleanCode)) {
+      setRequestError('Ingresa el código de 6 dígitos enviado a tu correo.');
+      return;
+    }
+
+    const trimmedRut = rutInput.trim();
+
+    try {
+      setVerifyingOtp(true);
+      const res = await fetch('/api/portal/auth/verify-otp', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: trimmedEmail,
+          code: cleanCode,
+          rut: trimmedRut ? formatRut(cleanRut(trimmedRut)) : undefined,
+        }),
+      });
+
+      const data = (await res.json().catch(() => ({}))) as {
+        success?: boolean;
+        error?: string;
+      };
+
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Código inválido o expirado.');
+      }
+
+      toast.success('¡Ingreso verificado!');
+      setOtpStep('request');
+      setOtpCode('');
+      setOtpDebugCode(null);
+      await refreshPortalMe();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Error al verificar código';
+      setRequestError(msg);
+      toast.error(msg);
+    } finally {
+      setVerifyingOtp(false);
+    }
+  };
 
   const handleRequestMagicLink = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1835,11 +1981,36 @@ function PortalParticipanteContent() {
   const handleLogout = async () => {
     try {
       setLoggingOut(true);
+      if (typeof window !== 'undefined') {
+        if (window.ReactNativeWebView) {
+          try {
+            window.ReactNativeWebView.postMessage(
+              JSON.stringify({ type: 'PORTAL_LOGOUT' })
+            );
+          } catch {
+            // ignore bridge error
+          }
+        } else {
+          const pwaUid = window.localStorage.getItem('agsch_pwa_device_uid');
+          if (pwaUid) {
+            await fetch('/api/portal/devices/register', {
+              method: 'DELETE',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ deviceUid: pwaUid }),
+            }).catch(() => undefined);
+          }
+        }
+      }
+
       await fetch('/api/portal/auth/logout', { method: 'POST' });
       setPortalData(null);
       setAuthState('unauthenticated');
       setActiveTab('resumen');
       setRequestSentInfo(null);
+      setOtpStep('request');
+      setOtpCode('');
+      setOtpDebugCode(null);
       toast.info('Has cerrado tu sesión en el Portal del Participante');
     } catch {
       toast.error('Error al cerrar sesión');
@@ -2065,9 +2236,52 @@ function PortalParticipanteContent() {
                     Portal del Participante AGSCH
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-600">
-                    Accede con un enlace seguro enviado a tu correo electrónico
-                    (sin contraseña)
+                    {authMethod === 'otp'
+                      ? 'Ingresa con un código de 6 dígitos enviado a tu correo (ideal desde la app)'
+                      : 'Accede con un enlace seguro enviado a tu correo electrónico (sin contraseña)'}
                   </p>
+                </div>
+
+                {/* Selector de método de ingreso */}
+                <div
+                  role="tablist"
+                  aria-label="Método de acceso"
+                  className="grid grid-cols-2 gap-1.5 p-1 bg-[#F5F6F8] border border-slate-200 rounded-2xl"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMethod === 'otp'}
+                    onClick={() => {
+                      setAuthMethod('otp');
+                      setRequestError(null);
+                    }}
+                    className={`py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      authMethod === 'otp'
+                        ? 'bg-[#001558] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-[#001558]'
+                    }`}
+                  >
+                    <KeyRound className="w-3.5 h-3.5 text-[#FEB135]" />
+                    Código de 6 dígitos
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={authMethod === 'magic_link'}
+                    onClick={() => {
+                      setAuthMethod('magic_link');
+                      setRequestError(null);
+                    }}
+                    className={`py-2 px-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
+                      authMethod === 'magic_link'
+                        ? 'bg-[#001558] text-white shadow-xs'
+                        : 'text-slate-600 hover:text-[#001558]'
+                    }`}
+                  >
+                    <Link2 className="w-3.5 h-3.5 text-[#FEB135]" />
+                    Enlace por correo
+                  </button>
                 </div>
 
                 {requestError && (
@@ -2080,130 +2294,315 @@ function PortalParticipanteContent() {
                   </div>
                 )}
 
-                {requestSentInfo && (
-                  <div className="space-y-3">
-                    <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-1.5">
-                      <div className="flex items-start gap-2 font-extrabold">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>
-                          Enlace solicitado para{' '}
-                          <span className="font-mono">{requestSentInfo.email}</span>
-                        </span>
-                      </div>
-                      <p className="text-emerald-800 leading-relaxed pl-6">
-                        Revisa tu bandeja de entrada o carpeta de spam. El enlace
-                        expira en 15 minutos y es de un solo uso.
-                      </p>
-                    </div>
-
-                    {requestSentInfo.previewUrl && (
-                      <div className="p-4 rounded-2xl bg-[#FFFBF0] border-2 border-[#FEB135] text-[#001558] text-xs space-y-2.5 shadow-2xs">
-                        <div className="font-black uppercase tracking-wider text-[11px] flex items-center gap-1.5">
-                          <Sparkles className="w-4 h-4 text-[#FEB135]" />
-                          Acceso directo (modo desarrollo / sin SMTP configurado)
+                {authMethod === 'otp' ? (
+                  otpStep === 'verify' ? (
+                    <form onSubmit={handleVerifyOtp} className="space-y-4">
+                      <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-1">
+                        <div className="flex items-start gap-2 font-extrabold">
+                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                          <span>
+                            Código enviado a{' '}
+                            <span className="font-mono">{emailInput.trim().toLowerCase()}</span>
+                          </span>
                         </div>
-                        <p className="text-slate-700 text-[11px]">
-                          El servidor no tiene proveedor SMTP activo en este
-                          entorno. Usa este enlace directo para continuar las
-                          pruebas:
+                        <p className="text-emerald-800 pl-6">
+                          Ingresa el código de 6 dígitos (vigencia: 15 minutos).
                         </p>
-                        <a
-                          href={requestSentInfo.previewUrl}
-                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white font-black text-xs transition-colors shadow-xs"
+                      </div>
+
+                      {otpDebugCode && (
+                        <div className="p-3.5 rounded-2xl bg-[#FFFBF0] border-2 border-[#FEB135] text-[#001558] text-xs space-y-1">
+                          <div className="font-black uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                            <Sparkles className="w-4 h-4 text-[#FEB135]" />
+                            Código de prueba (modo desarrollo / sin SMTP)
+                          </div>
+                          <p className="font-mono font-black text-lg tracking-[0.25em]">
+                            {otpDebugCode}
+                          </p>
+                        </div>
+                      )}
+
+                      <div>
+                        <label
+                          htmlFor="portal-auth-otp"
+                          className="block text-xs font-bold text-[#001558] uppercase tracking-wider mb-1.5"
                         >
-                          Ingresar con enlace generado
-                          <ArrowRight className="w-3.5 h-3.5 text-[#FEB135]" />
-                        </a>
+                          Código de verificación (6 dígitos) *
+                        </label>
+                        <input
+                          id="portal-auth-otp"
+                          type="text"
+                          inputMode="numeric"
+                          pattern="[0-9]{6}"
+                          maxLength={6}
+                          autoComplete="one-time-code"
+                          required
+                          value={otpCode}
+                          onChange={(e) =>
+                            setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6))
+                          }
+                          placeholder="000000"
+                          className={`${INPUT_CLASS} font-mono text-center text-xl font-black tracking-[0.35em]`}
+                        />
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={verifyingOtp || otpCode.trim().length !== 6}
+                        className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white font-black text-xs uppercase tracking-wider shadow-md disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer transition-all"
+                      >
+                        {verifyingOtp ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Verificando código...
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="w-4 h-4 text-[#FEB135]" />
+                            Verificar e Ingresar al Portal
+                          </>
+                        )}
+                      </button>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOtpStep('request');
+                            setOtpCode('');
+                            setRequestError(null);
+                          }}
+                          className="font-bold text-slate-600 hover:text-[#001558] cursor-pointer"
+                        >
+                          ← Cambiar correo
+                        </button>
+                        <button
+                          type="button"
+                          disabled={requestingLink || cooldownSeconds > 0}
+                          onClick={(e) => void handleRequestOtp(e)}
+                          className="font-bold text-[#001558] hover:underline disabled:opacity-50 cursor-pointer"
+                        >
+                          {cooldownSeconds > 0
+                            ? `Reenviar en ${cooldownSeconds}s`
+                            : 'Reenviar código'}
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <form onSubmit={handleRequestOtp} className="space-y-4">
+                      <div>
+                        <label
+                          htmlFor="portal-auth-email"
+                          className="block text-xs font-bold text-[#001558] uppercase tracking-wider mb-1.5"
+                        >
+                          Correo electrónico registrado *
+                        </label>
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
+                          <input
+                            id="portal-auth-email"
+                            type="email"
+                            required
+                            autoComplete="email"
+                            value={emailInput}
+                            onChange={(e) => {
+                              setEmailInput(e.target.value);
+                              if (cooldownSeconds > 0) {
+                                setCooldownSeconds(0);
+                              }
+                            }}
+                            placeholder="participante@ejemplo.cl o apoderado@ejemplo.cl"
+                            className={`${INPUT_CLASS} pl-10`}
+                          />
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Puede ser el correo del participante o el correo del
+                          apoderado registrado en la ficha.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="portal-auth-rut"
+                          className="block text-xs font-bold text-[#001558] uppercase tracking-wider mb-1.5"
+                        >
+                          RUT del Participante (Opcional)
+                        </label>
+                        <input
+                          id="portal-auth-rut"
+                          type="text"
+                          value={rutInput}
+                          onChange={(e) => setRutInput(e.target.value)}
+                          onBlur={() => {
+                            if (rutInput.trim()) {
+                              setRutInput(formatRut(rutInput));
+                            }
+                          }}
+                          placeholder="Ej: 21.345.678-4"
+                          className={`${INPUT_CLASS} font-mono`}
+                        />
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Útil para elegir directamente un participante cuando un
+                          apoderado inscribe a más de uno con el mismo correo.
+                        </p>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={requestingLink || cooldownSeconds > 0}
+                        className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white font-black text-xs uppercase tracking-wider shadow-md disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer transition-all"
+                      >
+                        {requestingLink ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Enviando código...
+                          </>
+                        ) : cooldownSeconds > 0 ? (
+                          <>
+                            <Mail className="w-4 h-4 text-[#FEB135]" />
+                            Reenviar disponible en {cooldownSeconds}s
+                          </>
+                        ) : (
+                          <>
+                            <KeyRound className="w-4 h-4 text-[#FEB135]" />
+                            Enviar código de 6 dígitos
+                          </>
+                        )}
+                      </button>
+                      <p className="text-[11px] text-slate-600 text-center leading-relaxed">
+                        ¿No llegó en 2 minutos? Revisa spam o confirma que sea el correo
+                        registrado en tu inscripción (o consulta con tu dirigente).
+                      </p>
+                    </form>
+                  )
+                ) : (
+                  <>
+                    {requestSentInfo && (
+                      <div className="space-y-3">
+                        <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs space-y-1.5">
+                          <div className="flex items-start gap-2 font-extrabold">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                            <span>
+                              Enlace solicitado para{' '}
+                              <span className="font-mono">{requestSentInfo.email}</span>
+                            </span>
+                          </div>
+                          <p className="text-emerald-800 leading-relaxed pl-6">
+                            Revisa tu bandeja de entrada o carpeta de spam. El enlace
+                            expira en 15 minutos y es de un solo uso.
+                          </p>
+                        </div>
+
+                        {requestSentInfo.previewUrl && (
+                          <div className="p-4 rounded-2xl bg-[#FFFBF0] border-2 border-[#FEB135] text-[#001558] text-xs space-y-2.5 shadow-2xs">
+                            <div className="font-black uppercase tracking-wider text-[11px] flex items-center gap-1.5">
+                              <Sparkles className="w-4 h-4 text-[#FEB135]" />
+                              Acceso directo (modo desarrollo / sin SMTP configurado)
+                            </div>
+                            <p className="text-slate-700 text-[11px]">
+                              El servidor no tiene proveedor SMTP activo en este
+                              entorno. Usa este enlace directo para continuar las
+                              pruebas:
+                            </p>
+                            <a
+                              href={requestSentInfo.previewUrl}
+                              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white font-black text-xs transition-colors shadow-xs"
+                            >
+                              Ingresar con enlace generado
+                              <ArrowRight className="w-3.5 h-3.5 text-[#FEB135]" />
+                            </a>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
+
+                    <form onSubmit={handleRequestMagicLink} className="space-y-4">
+                      <div>
+                        <label
+                          htmlFor="portal-auth-email"
+                          className="block text-xs font-bold text-[#001558] uppercase tracking-wider mb-1.5"
+                        >
+                          Correo electrónico registrado *
+                        </label>
+                        <div className="relative">
+                          <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
+                          <input
+                            id="portal-auth-email"
+                            type="email"
+                            required
+                            autoComplete="email"
+                            value={emailInput}
+                            onChange={(e) => {
+                              setEmailInput(e.target.value);
+                              if (cooldownSeconds > 0) {
+                                setCooldownSeconds(0);
+                              }
+                            }}
+                            placeholder="participante@ejemplo.cl o apoderado@ejemplo.cl"
+                            className={`${INPUT_CLASS} pl-10`}
+                          />
+                        </div>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Puede ser el correo del participante o el correo del
+                          apoderado registrado en la ficha.
+                        </p>
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="portal-auth-rut"
+                          className="block text-xs font-bold text-[#001558] uppercase tracking-wider mb-1.5"
+                        >
+                          RUT del Participante (Opcional)
+                        </label>
+                        <input
+                          id="portal-auth-rut"
+                          type="text"
+                          value={rutInput}
+                          onChange={(e) => setRutInput(e.target.value)}
+                          onBlur={() => {
+                            if (rutInput.trim()) {
+                              setRutInput(formatRut(rutInput));
+                            }
+                          }}
+                          placeholder="Ej: 21.345.678-4"
+                          className={`${INPUT_CLASS} font-mono`}
+                        />
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Útil para elegir directamente un participante cuando un
+                          apoderado inscribe a más de uno con el mismo correo.
+                        </p>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={requestingLink || cooldownSeconds > 0}
+                        className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white font-black text-xs uppercase tracking-wider shadow-md disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer transition-all"
+                      >
+                        {requestingLink ? (
+                          <>
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                            Enviando enlace...
+                          </>
+                        ) : cooldownSeconds > 0 ? (
+                          <>
+                            <Mail className="w-4 h-4 text-[#FEB135]" />
+                            Reenviar disponible en {cooldownSeconds}s
+                          </>
+                        ) : (
+                          <>
+                            <Send className="w-4 h-4 text-[#FEB135]" />
+                            Enviar enlace de acceso a mi correo
+                          </>
+                        )}
+                      </button>
+                      <p className="text-[11px] text-slate-600 text-center leading-relaxed">
+                        ¿No llegó en 2 minutos? Revisa spam o confirma que sea el correo
+                        registrado en tu inscripción (o consulta con tu dirigente).
+                      </p>
+                    </form>
+                  </>
                 )}
-
-                <form onSubmit={handleRequestMagicLink} className="space-y-4">
-                  <div>
-                    <label
-                      htmlFor="portal-auth-email"
-                      className="block text-xs font-bold text-[#001558] uppercase tracking-wider mb-1.5"
-                    >
-                      Correo electrónico registrado *
-                    </label>
-                    <div className="relative">
-                      <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5 pointer-events-none" />
-                      <input
-                        id="portal-auth-email"
-                        type="email"
-                        required
-                        autoComplete="email"
-                        value={emailInput}
-                        onChange={(e) => {
-                          setEmailInput(e.target.value);
-                          if (cooldownSeconds > 0) {
-                            setCooldownSeconds(0);
-                          }
-                        }}
-                        placeholder="participante@ejemplo.cl o apoderado@ejemplo.cl"
-                        className={`${INPUT_CLASS} pl-10`}
-                      />
-                    </div>
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Puede ser el correo del participante o el correo del
-                      apoderado registrado en la ficha.
-                    </p>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="portal-auth-rut"
-                      className="block text-xs font-bold text-[#001558] uppercase tracking-wider mb-1.5"
-                    >
-                      RUT del Participante (Opcional)
-                    </label>
-                    <input
-                      id="portal-auth-rut"
-                      type="text"
-                      value={rutInput}
-                      onChange={(e) => setRutInput(e.target.value)}
-                      onBlur={() => {
-                        if (rutInput.trim()) {
-                          setRutInput(formatRut(rutInput));
-                        }
-                      }}
-                      placeholder="Ej: 21.345.678-4"
-                      className={`${INPUT_CLASS} font-mono`}
-                    />
-                    <p className="text-[11px] text-slate-500 mt-1">
-                      Útil para elegir directamente un participante cuando un
-                      apoderado inscribe a más de uno con el mismo correo.
-                    </p>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={requestingLink || cooldownSeconds > 0}
-                    className="w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white font-black text-xs uppercase tracking-wider shadow-md disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer transition-all"
-                  >
-                    {requestingLink ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        Enviando enlace...
-                      </>
-                    ) : cooldownSeconds > 0 ? (
-                      <>
-                        <Mail className="w-4 h-4 text-[#FEB135]" />
-                        Reenviar disponible en {cooldownSeconds}s
-                      </>
-                    ) : (
-                      <>
-                        <Send className="w-4 h-4 text-[#FEB135]" />
-                        Enviar enlace de acceso a mi correo
-                      </>
-                    )}
-                  </button>
-                  <p className="text-[11px] text-slate-600 text-center leading-relaxed">
-                    ¿No llegó en 2 minutos? Revisa spam o confirma que sea el correo
-                    registrado en tu inscripción (o consulta con tu dirigente).
-                  </p>
-                </form>
 
                 {/* Enlaces útiles inferiores */}
                 <div className="pt-4 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2536,6 +2935,17 @@ function PortalParticipanteContent() {
 
       {/* Main content */}
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+        <div className={activeTab === 'resumen' ? 'mb-6' : 'hidden'}>
+          <PortalLocationCard
+            key={participant.id}
+            participant={participant}
+            eventName={eventName}
+            geoRequestFromUrl={geoRequestParam}
+            onLocationUpdated={refreshPortalMe}
+            renderCard
+          />
+        </div>
+
         {/* TAB 1: RESUMEN */}
         {activeTab === 'resumen' && (
           <div className="space-y-6">

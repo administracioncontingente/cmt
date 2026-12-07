@@ -7,6 +7,7 @@ import { ParticipantTable } from '@/components/ParticipantTable';
 import { ParticipantDetailModal } from '@/components/ParticipantDetailModal';
 import { ParticipantFormModal } from '@/components/ParticipantFormModal';
 import { ImportModal } from '@/components/ImportModal';
+import { GeolocationMapModal } from '@/components/GeolocationMapModal';
 import type { ParticipantDTO, ParticipantsListResponseDTO } from '@/types/domain';
 
 function DashboardContent() {
@@ -45,6 +46,15 @@ function DashboardContent() {
   const [editingParticipant, setEditingParticipant] = useState<ParticipantDTO | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [geoModalState, setGeoModalState] = useState<{
+    isOpen: boolean;
+    participantId: string | null;
+    autoRequest: boolean;
+  }>({
+    isOpen: false,
+    participantId: null,
+    autoRequest: false,
+  });
 
   const currentPage =
     pagination.eventVersion === eventVersion ? pagination.page : 1;
@@ -237,6 +247,20 @@ function DashboardContent() {
         onEditParticipant={(p) => setEditingParticipant(p)}
         onNewParticipant={() => setShowCreateModal(true)}
         onOpenImport={() => setShowImportModal(true)}
+        onGeolocateFiltered={() =>
+          setGeoModalState({
+            isOpen: true,
+            participantId: null,
+            autoRequest: true,
+          })
+        }
+        onGeolocateParticipant={(p) =>
+          setGeoModalState({
+            isOpen: true,
+            participantId: p.id,
+            autoRequest: true,
+          })
+        }
         searchTerm={searchTerm}
         setSearchTerm={handleSearchChange}
         roleFilter={roleFilter}
@@ -304,6 +328,37 @@ function DashboardContent() {
           activeEvent={activeEvent}
           onClose={() => setShowImportModal(false)}
           onSuccess={handleRefreshAll}
+        />
+      )}
+
+      {geoModalState.isOpen && (
+        <GeolocationMapModal
+          isOpen={geoModalState.isOpen}
+          initialParticipantId={geoModalState.participantId}
+          autoRequest={geoModalState.autoRequest}
+          filters={{
+            search: debouncedSearch,
+            role: roleFilter,
+            status: statusFilter,
+            health: healthFilter,
+            medical: medicalFilter,
+          }}
+          onClose={() =>
+            setGeoModalState({
+              isOpen: false,
+              participantId: null,
+              autoRequest: false,
+            })
+          }
+          onSelectParticipant={(id) => {
+            setGeoModalState({
+              isOpen: false,
+              participantId: null,
+              autoRequest: false,
+            });
+            setSelectedParticipantId(id);
+          }}
+          onLocationsUpdated={handleRefreshAll}
         />
       )}
     </>
