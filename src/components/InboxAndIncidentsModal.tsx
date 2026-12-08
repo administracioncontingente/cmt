@@ -64,10 +64,12 @@ interface InboxMetrics {
   associated: number;
   unassociated: number;
   tickets: number;
+  noTickets: number;
   totalThreads: number;
   associatedThreads: number;
   unassociatedThreads: number;
   ticketThreads: number;
+  noTicketThreads: number;
 }
 
 interface IncidentMetrics {
@@ -108,10 +110,12 @@ const EMPTY_INBOX_METRICS: InboxMetrics = {
   associated: 0,
   unassociated: 0,
   tickets: 0,
+  noTickets: 0,
   totalThreads: 0,
   associatedThreads: 0,
   unassociatedThreads: 0,
   ticketThreads: 0,
+  noTicketThreads: 0,
 };
 
 function formatConversationEmailPair(threads: number, emails: number): string {
@@ -150,7 +154,7 @@ export function CrmWorkspace({
   // Inbox state
   const [messages, setMessages] = useState<EmailMessageDTO[]>([]);
   const [inboxMetrics, setInboxMetrics] = useState<InboxMetrics>(EMPTY_INBOX_METRICS);
-  const [inboxFilter, setInboxFilter] = useState<'all' | 'associated' | 'unassociated' | 'tickets'>('all');
+  const [inboxFilter, setInboxFilter] = useState<'all' | 'associated' | 'unassociated' | 'tickets' | 'no-tickets'>('all');
   const [inboxSearch, setInboxSearch] = useState('');
   const [selectedMessage, setSelectedMessage] = useState<EmailMessageDTO | null>(null);
   const [threadMessages, setThreadMessages] = useState<EmailMessageDTO[]>([]);
@@ -1541,14 +1545,14 @@ export function CrmWorkspace({
                     <button
                       type="button"
                       onClick={() => setInboxFilter('unassociated')}
-                      title="Conversaciones / Correos"
+                      title="Conversaciones / Correos sin participante asociado"
                       className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
                         inboxFilter === 'unassociated'
                           ? 'bg-[#FEB135] text-[#001558] border-[#FEB135]'
                           : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
                       }`}
                     >
-                      Pendientes (
+                      Sin asociar (
                       {formatConversationEmailPair(
                         inboxMetrics.unassociatedThreads,
                         inboxMetrics.unassociated
@@ -1558,7 +1562,7 @@ export function CrmWorkspace({
                     <button
                       type="button"
                       onClick={() => setInboxFilter('tickets')}
-                      title="Conversaciones / Correos"
+                      title="Conversaciones / Correos con ticket asociado"
                       className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
                         inboxFilter === 'tickets'
                           ? 'bg-purple-700 text-white border-purple-700'
@@ -1569,6 +1573,23 @@ export function CrmWorkspace({
                       {formatConversationEmailPair(
                         inboxMetrics.ticketThreads,
                         inboxMetrics.tickets
+                      )}
+                      )
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setInboxFilter('no-tickets')}
+                      title="Conversaciones / Correos sin ticket asociado"
+                      className={`px-2.5 py-1 rounded-lg font-bold transition whitespace-nowrap cursor-pointer border ${
+                        inboxFilter === 'no-tickets'
+                          ? 'bg-slate-700 text-white border-slate-700'
+                          : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                      }`}
+                    >
+                      Sin Ticket (
+                      {formatConversationEmailPair(
+                        inboxMetrics.noTicketThreads,
+                        inboxMetrics.noTickets
                       )}
                       )
                     </button>

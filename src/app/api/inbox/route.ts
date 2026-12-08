@@ -40,10 +40,12 @@ export async function GET(req: NextRequest) {
           associated: 0,
           unassociated: 0,
           tickets: 0,
+          noTickets: 0,
           totalThreads: 0,
           associatedThreads: 0,
           unassociatedThreads: 0,
           ticketThreads: 0,
+          noTicketThreads: 0,
         },
       });
     }
@@ -56,7 +58,7 @@ export async function GET(req: NextRequest) {
     }
 
     const participantId = searchParams.get('participantId');
-    const filter = searchParams.get('filter'); // 'all', 'associated', 'unassociated', 'tickets'
+    const filter = searchParams.get('filter'); // 'all', 'associated', 'unassociated', 'tickets', 'no-tickets'
     const search = searchParams.get('search')?.trim().toLowerCase() || '';
 
     const where: Prisma.EmailMessageWhereInput = { eventId: activeEventId };
@@ -69,6 +71,8 @@ export async function GET(req: NextRequest) {
       where.participantId = null;
     } else if (filter === 'tickets') {
       where.ticketId = { not: null };
+    } else if (filter === 'no-tickets') {
+      where.ticketId = null;
     }
 
     if (search) {
@@ -131,9 +135,11 @@ export async function GET(req: NextRequest) {
     const associatedThreads = new Set<string>();
     const unassociatedThreads = new Set<string>();
     const ticketThreads = new Set<string>();
+    const noTicketThreads = new Set<string>();
     let associatedCount = 0;
     let unassociatedCount = 0;
     let ticketCount = 0;
+    let noTicketCount = 0;
 
     for (const row of metricRows) {
       const threadKey = row.googleThreadId?.trim() || `msg:${row.id}`;
@@ -148,6 +154,9 @@ export async function GET(req: NextRequest) {
       if (row.ticketId) {
         ticketCount++;
         ticketThreads.add(threadKey);
+      } else {
+        noTicketCount++;
+        noTicketThreads.add(threadKey);
       }
     }
 
@@ -158,10 +167,12 @@ export async function GET(req: NextRequest) {
         associated: associatedCount,
         unassociated: unassociatedCount,
         tickets: ticketCount,
+        noTickets: noTicketCount,
         totalThreads: totalThreads.size,
         associatedThreads: associatedThreads.size,
         unassociatedThreads: unassociatedThreads.size,
         ticketThreads: ticketThreads.size,
+        noTicketThreads: noTicketThreads.size,
       },
     });
   } catch (error: unknown) {
