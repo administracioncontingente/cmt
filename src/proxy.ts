@@ -12,6 +12,7 @@ const PUBLIC_PATH_PREFIXES = [
   '/api/auth/forgot-password',
   '/api/auth/reset-password',
   '/api/webhooks/fillout',
+  '/api/webhooks/google-forms',
   '/api/public',
   '/pagos',
   '/inscripcion',
