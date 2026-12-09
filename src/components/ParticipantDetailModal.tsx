@@ -2224,7 +2224,11 @@ export function ParticipantDetailModal({
                             href={`/crm?ticketId=${encodeURIComponent(inc.id)}`}
                             onClick={onClose}
                             title={`Abrir ticket ${inc.ticketNumber} en módulo CRM`}
-                            className="inline-flex items-center gap-1 font-mono font-black text-xs text-[#001558] bg-[#FFF8E1] hover:bg-[#FFE9B3] border border-[#FEB135] px-2 py-0.5 rounded transition-colors underline decoration-[#FEB135] underline-offset-2"
+                            className={`inline-flex items-center gap-1 font-mono font-black text-xs px-2 py-0.5 rounded transition-colors underline underline-offset-2 border ${
+                              inc.status === 'RESUELTA' || inc.status === 'CERRADA'
+                                ? 'text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border-emerald-400 decoration-emerald-400'
+                                : 'text-[#001558] bg-[#FFF8E1] hover:bg-[#FFE9B3] border-[#FEB135] decoration-[#FEB135]'
+                            }`}
                           >
                             {inc.ticketNumber}
                             <ExternalLink className="w-3 h-3" />

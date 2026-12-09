@@ -1190,6 +1190,20 @@ export function CrmWorkspace({
     return 'bg-slate-100 text-slate-600 border-slate-200';
   };
 
+  const isFinalTicketStatus = (status?: string | null) =>
+    status === 'RESUELTA' || status === 'CERRADA';
+
+  const getTicketCodeBadgeClass = (status?: string | null, interactive = false) => {
+    if (isFinalTicketStatus(status)) {
+      return interactive
+        ? 'bg-emerald-100 hover:bg-emerald-700 text-emerald-900 hover:text-white border border-emerald-400 hover:border-emerald-700'
+        : 'bg-emerald-100 border border-emerald-400 text-emerald-900';
+    }
+    return interactive
+      ? 'bg-[#EEF2FF] hover:bg-[#001558] text-[#001558] hover:text-white border border-[#001558]/20 hover:border-[#001558]'
+      : 'bg-[#FFF8E1] border border-[#FEB135] text-[#001558]';
+  };
+
   const openCasesCount =
     incidentMetrics.ABIERTA +
     incidentMetrics.EN_PROCESO +
@@ -1753,7 +1767,10 @@ export function CrmWorkspace({
                                   type="button"
                                   onClick={() => void handleOpenIncidentByReference(effectiveTicket)}
                                   title={`Ver detalle del ticket ${effectiveTicket.ticketNumber}`}
-                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#EEF2FF] hover:bg-[#001558] text-[#001558] hover:text-white border border-[#001558]/20 hover:border-[#001558] font-bold transition-colors cursor-pointer hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FEB135]"
+                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-bold transition-colors cursor-pointer hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FEB135] ${getTicketCodeBadgeClass(
+                                    effectiveTicket.status,
+                                    true
+                                  )}`}
                                 >
                                   <Ticket className="w-3 h-3 shrink-0" />
                                   {effectiveTicket.ticketNumber}
@@ -1885,7 +1902,11 @@ export function CrmWorkspace({
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                            <span className="font-mono font-bold text-xs text-[#001558] bg-[#FFF8E1] border border-[#FEB135] px-2 py-0.5 rounded">
+                            <span
+                              className={`font-mono font-bold text-xs px-2 py-0.5 rounded ${getTicketCodeBadgeClass(
+                                inc.status
+                              )}`}
+                            >
                               {inc.ticketNumber}
                             </span>
                             <span
@@ -1967,7 +1988,11 @@ export function CrmWorkspace({
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-mono font-black text-xs px-2 py-0.5 rounded bg-[#FFF8E1] border border-[#FEB135] text-[#001558]">
+                            <span
+                              className={`font-mono font-black text-xs px-2 py-0.5 rounded ${getTicketCodeBadgeClass(
+                                selectedIncident.status
+                              )}`}
+                            >
                               {selectedIncident.ticketNumber}
                             </span>
                             <span className="text-xs px-2 py-0.5 rounded bg-[#EEF2FF] text-[#001558] font-bold border border-[#001558]/20">
@@ -2513,7 +2538,10 @@ export function CrmWorkspace({
                       void handleOpenIncidentByReference(selectedMessage.ticket!);
                     }}
                     title={`Ver detalle del ticket ${selectedMessage.ticket.ticketNumber}`}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#EEF2FF] hover:bg-[#001558] border border-[#001558]/20 hover:border-[#001558] text-[#001558] hover:text-white font-bold transition-colors cursor-pointer"
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-bold transition-colors cursor-pointer ${getTicketCodeBadgeClass(
+                      selectedMessage.ticket.status,
+                      true
+                    )}`}
                   >
                     <Ticket className="w-3.5 h-3.5 shrink-0" />
                     <span>{selectedMessage.ticket.ticketNumber}</span>
@@ -3122,7 +3150,11 @@ export function CrmWorkspace({
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono font-bold text-[11px] text-[#001558] bg-[#FFF8E1] border border-[#FEB135] px-1.5 py-0.5 rounded">
+                            <span
+                              className={`font-mono font-bold text-[11px] px-1.5 py-0.5 rounded ${getTicketCodeBadgeClass(
+                                inc.status
+                              )}`}
+                            >
                               {inc.ticketNumber}
                             </span>
                             <span
