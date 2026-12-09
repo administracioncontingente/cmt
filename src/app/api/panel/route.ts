@@ -298,7 +298,7 @@ export async function GET(req: NextRequest) {
         },
       }),
       prisma.emailMessage.count({
-        where: { eventId: activeEventId, participantId: null },
+        where: { eventId: activeEventId, participantId: null, deletedAt: null },
       }),
       prisma.participantMagicLink.findMany({
         where: {

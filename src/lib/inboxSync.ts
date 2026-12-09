@@ -115,6 +115,7 @@ export async function ingestEmailMessage(
       where: {
         eventId,
         googleThreadId: data.googleThreadId,
+        deletedAt: null,
         OR: [{ participantId: { not: null } }, { ticketId: { not: null } }],
       },
       select: { participantId: true, ticketId: true },

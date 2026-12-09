@@ -61,7 +61,10 @@ export async function GET(req: NextRequest) {
     const filter = searchParams.get('filter'); // 'all', 'associated', 'unassociated', 'tickets', 'no-tickets'
     const search = searchParams.get('search')?.trim().toLowerCase() || '';
 
-    const where: Prisma.EmailMessageWhereInput = { eventId: activeEventId };
+    const where: Prisma.EmailMessageWhereInput = {
+      eventId: activeEventId,
+      deletedAt: null,
+    };
 
     if (participantId) {
       where.participantId = participantId;
@@ -122,7 +125,7 @@ export async function GET(req: NextRequest) {
     });
 
     const metricRows = await prisma.emailMessage.findMany({
-      where: { eventId: activeEventId },
+      where: { eventId: activeEventId, deletedAt: null },
       select: {
         id: true,
         googleThreadId: true,

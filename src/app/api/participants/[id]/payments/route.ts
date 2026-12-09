@@ -18,6 +18,7 @@ const fullParticipantInclude = {
     orderBy: { paymentDate: 'desc' as const },
   },
   emailMessages: {
+    where: { deletedAt: null },
     orderBy: { date: 'desc' as const },
   },
   incidents: {

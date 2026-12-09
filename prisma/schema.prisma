@@ -532,11 +532,13 @@ model EmailMessage {
   ticketId        String?
   ticket          Incident?     @relation(fields: [ticketId], references: [id], onDelete: SetNull)
 
+  deletedAt       DateTime?
   createdAt       DateTime      @default(now())
   updatedAt       DateTime      @updatedAt
 
   @@unique([eventId, googleMessageId])
   @@index([eventId])
+  @@index([eventId, deletedAt])
   @@index([googleThreadId])
   @@index([participantId])
   @@index([senderEmail])

@@ -22,6 +22,7 @@ import {
   Bell,
   Unlink,
   ExternalLink,
+  Trash2,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { BulkEmailPanel } from '@/components/BulkEmailPanel';
@@ -169,6 +170,8 @@ export function CrmWorkspace({
   const [liveFromGmail, setLiveFromGmail] = useState(false);
   const [liveThreadError, setLiveThreadError] = useState<string | null>(null);
   const [gmailThreadUrl, setGmailThreadUrl] = useState<string | null>(null);
+  const [threadToDelete, setThreadToDelete] = useState<EmailMessageDTO | null>(null);
+  const [deletingThread, setDeletingThread] = useState(false);
 
   // Incidents state
   const [incidents, setIncidents] = useState<IncidentDTO[]>([]);
@@ -562,6 +565,44 @@ export function CrmWorkspace({
       setLiveThreadError('Error de conexión al consultar el hilo en vivo.');
     } finally {
       setLoadingThread(false);
+    }
+  };
+
+  const handleDeleteThread = async (msg: EmailMessageDTO) => {
+    if (!canManageCrm) return;
+    setDeletingThread(true);
+    setNotification(null);
+    try {
+      const res = await fetch(`/api/inbox/${msg.id}`, {
+        method: 'DELETE',
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        throw new Error(data.error || 'No se pudo eliminar el hilo de correo');
+      }
+
+      setThreadToDelete(null);
+      setShowThreadModal(false);
+      setSelectedMessage(null);
+      setThreadMessages([]);
+      setNotification({
+        type: 'success',
+        text: data.message || 'Hilo de correo eliminado de la base de datos.',
+      });
+      await loadMessages();
+    } catch (err: unknown) {
+      setNotification({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Error al eliminar el hilo de correo',
+      });
+    } finally {
+      setDeletingThread(false);
     }
   };
 
@@ -2587,6 +2628,14 @@ export function CrmWorkspace({
                       Crear Incidencia CRM
                     </button>
                   )}
+                  <button
+                    type="button"
+                    onClick={() => setThreadToDelete(selectedMessage)}
+                    className="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    Eliminar
+                  </button>
                 </div>
               )}
             </div>
@@ -3211,6 +3260,22 @@ export function CrmWorkspace({
             const targetId = accountToDisconnect.id;
             setAccountToDisconnect(null);
             void handleDisconnectGoogle(targetId);
+          }
+        }}
+      />
+
+      <ConfirmDialog
+        isOpen={threadToDelete !== null}
+        title="Eliminar hilo de correo"
+        description={`¿Estás seguro de eliminar el hilo "${threadToDelete?.subject || 'sin asunto'}" de la base de datos de la aplicación? Esta acción realiza un borrado lógico (no elimina los correos en Gmail).`}
+        confirmLabel="Sí, eliminar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        loading={deletingThread}
+        onCancel={() => setThreadToDelete(null)}
+        onConfirm={() => {
+          if (threadToDelete) {
+            void handleDeleteThread(threadToDelete);
           }
         }}
       />

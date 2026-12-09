@@ -31,7 +31,7 @@ export async function GET(
       },
     });
 
-    if (!message) {
+    if (!message || message.deletedAt) {
       return NextResponse.json({ error: 'Mensaje no encontrado' }, { status: 404 });
     }
 
@@ -51,6 +51,7 @@ export async function GET(
           where: {
             eventId: message.eventId,
             googleThreadId: message.googleThreadId,
+            deletedAt: null,
           },
           orderBy: { date: 'asc' },
         })
@@ -383,23 +384,42 @@ export async function DELETE(
   try {
     const existingMessage = await prisma.emailMessage.findUnique({
       where: { id },
-      select: { id: true, eventId: true, googleThreadId: true },
+      select: { id: true, eventId: true, googleThreadId: true, deletedAt: true },
     });
 
-    if (!existingMessage) {
+    if (!existingMessage || existingMessage.deletedAt) {
       return NextResponse.json({ error: 'Mensaje no encontrado' }, { status: 404 });
     }
 
-    if (!getEventPermissions(user, existingMessage.eventId).isEventAdmin) {
+    const perms = getEventPermissions(user, existingMessage.eventId);
+    if (!perms.canManageCrm && !perms.isEventAdmin) {
       return NextResponse.json(
-        { error: 'Solo administradores del evento pueden eliminar mensajes' },
+        { error: 'No tienes permisos para eliminar hilos de correo' },
         { status: 403 }
       );
     }
 
-    await prisma.emailMessage.delete({ where: { id } });
-    return NextResponse.json({ message: 'Mensaje eliminado' });
+    const now = new Date();
+    const result = existingMessage.googleThreadId
+      ? await prisma.emailMessage.updateMany({
+          where: {
+            eventId: existingMessage.eventId,
+            googleThreadId: existingMessage.googleThreadId,
+            deletedAt: null,
+          },
+          data: { deletedAt: now },
+        })
+      : await prisma.emailMessage.updateMany({
+          where: { id, deletedAt: null },
+          data: { deletedAt: now },
+        });
+
+    return NextResponse.json({
+      ok: true,
+      deletedCount: result.count,
+      message: 'Hilo de correo eliminado de la base de datos',
+    });
   } catch (error: unknown) {
-    return apiErrorResponse(error, 'Error al eliminar el mensaje');
+    return apiErrorResponse(error, 'Error al eliminar el hilo de correo');
   }
 }
