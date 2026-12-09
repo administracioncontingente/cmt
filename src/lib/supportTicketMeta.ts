@@ -49,6 +49,11 @@ export const PORTAL_TICKET_CATEGORIES = [
     hint: 'Póliza de asistencia en viaje, coberturas, vouchers o aseguradora.',
   },
   {
+    value: 'TRASPASO_CUPO',
+    label: 'Traspaso cupo',
+    hint: 'Traspaso o cesión de cupo de un participante a otro.',
+  },
+  {
     value: 'CEDULA_LEGAL',
     label: 'Documentos legales',
     hint: 'Cédula, pasaporte, autorizaciones notariales o permisos.',

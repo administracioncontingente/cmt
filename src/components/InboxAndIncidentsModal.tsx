@@ -713,6 +713,8 @@ export function CrmWorkspace({
     const subj = msg.subject.toLowerCase();
     const autoCategory = /rosterfy/.test(subj)
       ? 'ROSTERFY'
+      : /traspaso|cesi[oó]n\s*(de\s*)?cupo|cambio\s*(de\s*)?cupo|cambio\s*(de\s*)?titular/.test(subj)
+      ? 'TRASPASO_CUPO'
       : /reembolso|devoluci[oó]n|cartola|factura/.test(subj)
       ? 'REEMBOLSOS_TESORERIA'
       : /cuota|pago|comprobante|abono|transferencia/.test(subj)
@@ -1780,22 +1782,40 @@ export function CrmWorkspace({
                           <div className="flex items-center justify-between gap-2 text-[10px] flex-wrap">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               {effectiveParticipant ? (
-                                onSelectParticipant && effectiveParticipant.id ? (
-                                  <button
-                                    type="button"
-                                    onClick={() => onSelectParticipant(effectiveParticipant.id)}
-                                    title="Ver ficha del participante"
-                                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 hover:border-emerald-400 font-semibold transition-colors cursor-pointer hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
-                                  >
-                                    <User className="w-3 h-3 text-emerald-600 shrink-0" />
-                                    {effectiveParticipant.firstName} {effectiveParticipant.lastName} ({effectiveParticipant.rut})
-                                  </button>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
-                                    <User className="w-3 h-3 text-emerald-600 shrink-0" />
-                                    {effectiveParticipant.firstName} {effectiveParticipant.lastName} ({effectiveParticipant.rut})
-                                  </span>
-                                )
+                                <div className="inline-flex items-center gap-1 flex-wrap">
+                                  {onSelectParticipant && effectiveParticipant.id ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onSelectParticipant(effectiveParticipant.id)}
+                                      title="Ver ficha del participante"
+                                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 hover:border-emerald-400 font-semibold transition-colors cursor-pointer hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+                                    >
+                                      <User className="w-3 h-3 text-emerald-600 shrink-0" />
+                                      {effectiveParticipant.firstName} {effectiveParticipant.lastName} ({effectiveParticipant.rut})
+                                    </button>
+                                  ) : (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
+                                      <User className="w-3 h-3 text-emerald-600 shrink-0" />
+                                      {effectiveParticipant.firstName} {effectiveParticipant.lastName} ({effectiveParticipant.rut})
+                                    </span>
+                                  )}
+                                  {canManageCrm && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setMessageToAssociate(msg);
+                                        setParticipantCandidates([]);
+                                        setParticipantSearch('');
+                                        setShowAssociateModal(true);
+                                      }}
+                                      title="Cambiar participante asociado a este hilo"
+                                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-white hover:bg-[#EEF2FF] text-[#001558] border border-[#001558]/25 font-semibold transition-colors cursor-pointer"
+                                    >
+                                      <Link2 className="w-2.5 h-2.5" />
+                                      Cambiar
+                                    </button>
+                                  )}
+                                </div>
                               ) : (
                                 <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 font-semibold">
                                   <AlertTriangle className="w-3 h-3 text-amber-600" />
@@ -2592,21 +2612,27 @@ export function CrmWorkspace({
 
               {canManageCrm && (
                 <div className="flex flex-wrap items-center gap-2">
-                  {!selectedMessage.participantId && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMessageToAssociate(selectedMessage);
-                        setParticipantCandidates([]);
-                        setParticipantSearch('');
-                        setShowAssociateModal(true);
-                      }}
-                      className="px-3 py-1.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                    >
-                      <Link2 className="w-3.5 h-3.5 text-[#FEB135]" />
-                      Asociar a Participante
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMessageToAssociate(selectedMessage);
+                      setParticipantCandidates([]);
+                      setParticipantSearch('');
+                      setShowAssociateModal(true);
+                    }}
+                    className={
+                      selectedMessage.participantId
+                        ? 'px-3 py-1.5 rounded-xl bg-white hover:bg-[#EEF2FF] text-[#001558] border border-[#001558]/30 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors'
+                        : 'px-3 py-1.5 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer'
+                    }
+                  >
+                    <Link2
+                      className={`w-3.5 h-3.5 ${
+                        selectedMessage.participantId ? 'text-[#001558]' : 'text-[#FEB135]'
+                      }`}
+                    />
+                    {selectedMessage.participantId ? 'Cambiar Participante' : 'Asociar a Participante'}
+                  </button>
                   <button
                     type="button"
                     onClick={() => handleOpenLinkTicketModal(selectedMessage)}
@@ -2997,7 +3023,9 @@ export function CrmWorkspace({
             <div className="bg-[#001558] px-6 py-4 border-b-4 border-b-[#FEB135] flex items-center justify-between">
               <h3 className="text-sm font-black text-white flex items-center gap-2">
                 <Link2 className="w-4 h-4 text-[#FEB135]" />
-                Asociar Correo a un Participante
+                {messageToAssociate?.participantId
+                  ? 'Cambiar Participante Asociado al Hilo'
+                  : 'Asociar Correo a un Participante'}
               </h3>
               <button
                 type="button"
@@ -3014,6 +3042,15 @@ export function CrmWorkspace({
                 Correo remitente:{' '}
                 <strong className="text-[#001558]">{messageToAssociate?.senderEmail}</strong>
               </p>
+              {messageToAssociate?.participant && (
+                <p className="text-xs text-slate-600">
+                  Asociado actualmente a:{' '}
+                  <strong className="text-emerald-800">
+                    {messageToAssociate.participant.firstName}{' '}
+                    {messageToAssociate.participant.lastName} ({messageToAssociate.participant.rut})
+                  </strong>
+                </p>
+              )}
 
               <div>
                 <label
