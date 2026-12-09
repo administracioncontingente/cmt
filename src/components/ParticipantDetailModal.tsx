@@ -2171,9 +2171,15 @@ export function ParticipantDetailModal({
                           ✓ Método de match: {msg.matchMethod || 'AUTOMATICO'}
                         </span>
                         {msg.googleThreadId && (
-                          <span className="text-slate-500 font-mono">
+                          <Link
+                            href={`/crm?messageId=${encodeURIComponent(msg.id)}&threadId=${encodeURIComponent(msg.googleThreadId)}`}
+                            onClick={onClose}
+                            title={`Abrir hilo ${msg.googleThreadId} en módulo CRM`}
+                            className="inline-flex items-center gap-1 font-mono font-semibold text-[#001558] bg-[#EEF2FF] hover:bg-[#E0E7FF] border border-[#001558]/20 px-2 py-0.5 rounded transition-colors underline decoration-[#001558]/40 underline-offset-2"
+                          >
                             Hilo Google: {msg.googleThreadId}
-                          </span>
+                            <ExternalLink className="w-3 h-3" />
+                          </Link>
                         )}
                       </div>
                     </div>

@@ -10,6 +10,8 @@ function CrmPageContent() {
   const searchParams = useSearchParams();
   const initialFilter = searchParams.get('filter');
   const initialTicketId = searchParams.get('ticketId');
+  const initialMessageId = searchParams.get('messageId');
+  const initialThreadId = searchParams.get('threadId');
   const { user, activeEvent, permissions, currency, refreshStats } =
     useAppShell();
   const [selectedParticipantId, setSelectedParticipantId] = useState<
@@ -23,6 +25,8 @@ function CrmPageContent() {
         embedded
         initialFilter={initialFilter}
         initialTicketId={initialTicketId}
+        initialMessageId={initialMessageId}
+        initialThreadId={initialThreadId}
         activeEvent={activeEvent}
         currentUser={user}
         permissions={permissions}

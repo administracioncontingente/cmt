@@ -48,6 +48,8 @@ export interface CrmWorkspaceProps {
   embedded?: boolean;
   initialFilter?: string | null;
   initialTicketId?: string | null;
+  initialMessageId?: string | null;
+  initialThreadId?: string | null;
   onClose?: () => void;
 }
 
@@ -141,6 +143,8 @@ export function CrmWorkspace({
   embedded = false,
   initialFilter = null,
   initialTicketId = null,
+  initialMessageId = null,
+  initialThreadId = null,
   onClose,
 }: CrmWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<'inbox' | 'incidents' | 'bulk'>(
@@ -626,6 +630,27 @@ export function CrmWorkspace({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialTicketId]);
+
+  const lastOpenedMessageIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!initialMessageId) {
+      lastOpenedMessageIdRef.current = null;
+      return;
+    }
+    if (lastOpenedMessageIdRef.current === initialMessageId) return;
+    lastOpenedMessageIdRef.current = initialMessageId;
+
+    setActiveTab('inbox');
+    void handleSelectMessage({
+      id: initialMessageId,
+      googleThreadId: initialThreadId,
+      senderEmail: '',
+      subject: 'Cargando hilo...',
+      date: new Date().toISOString(),
+      hasAttachments: false,
+    });
+  }, [initialMessageId, initialThreadId]);
 
   // Convertir correo en Ticket
   const handleOpenTicketFromMessage = (msg: EmailMessageDTO) => {
