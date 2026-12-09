@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useId, useRef } from 'react';
+import Link from 'next/link';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { getTicketCategoryLabel } from '@/lib/supportTicketMeta';
 import {
@@ -2213,9 +2214,15 @@ export function ParticipantDetailModal({
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-black text-xs text-[#001558] bg-[#FFF8E1] border border-[#FEB135] px-2 py-0.5 rounded">
+                          <Link
+                            href={`/crm?ticketId=${encodeURIComponent(inc.id)}`}
+                            onClick={onClose}
+                            title={`Abrir ticket ${inc.ticketNumber} en módulo CRM`}
+                            className="inline-flex items-center gap-1 font-mono font-black text-xs text-[#001558] bg-[#FFF8E1] hover:bg-[#FFE9B3] border border-[#FEB135] px-2 py-0.5 rounded transition-colors underline decoration-[#FEB135] underline-offset-2"
+                          >
                             {inc.ticketNumber}
-                          </span>
+                            <ExternalLink className="w-3 h-3" />
+                          </Link>
                           <span className="text-[10px] px-2 py-0.5 rounded bg-[#EEF2FF] text-[#001558] font-bold border border-[#001558]/20">
                             {getTicketCategoryLabel(inc.category)}
                           </span>

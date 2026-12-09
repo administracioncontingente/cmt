@@ -47,6 +47,7 @@ export interface CrmWorkspaceProps {
   onSelectParticipant?: (participantId: string) => void;
   embedded?: boolean;
   initialFilter?: string | null;
+  initialTicketId?: string | null;
   onClose?: () => void;
 }
 
@@ -139,10 +140,11 @@ export function CrmWorkspace({
   onSelectParticipant,
   embedded = false,
   initialFilter = null,
+  initialTicketId = null,
   onClose,
 }: CrmWorkspaceProps) {
   const [activeTab, setActiveTab] = useState<'inbox' | 'incidents' | 'bulk'>(
-    initialFilter === 'my-pending' ? 'incidents' : 'inbox'
+    initialFilter === 'my-pending' || Boolean(initialTicketId) ? 'incidents' : 'inbox'
   );
   const [loadingInbox, setLoadingInbox] = useState(false);
   const [loadingIncidents, setLoadingIncidents] = useState(false);
@@ -603,6 +605,27 @@ export function CrmWorkspace({
     };
     await handleSelectIncident(initialIncident);
   };
+
+  const lastOpenedTicketIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!initialTicketId) {
+      lastOpenedTicketIdRef.current = null;
+      return;
+    }
+    if (lastOpenedTicketIdRef.current === initialTicketId) return;
+    lastOpenedTicketIdRef.current = initialTicketId;
+
+    void handleOpenIncidentByReference({
+      id: initialTicketId,
+      ticketNumber: '...',
+      title: 'Cargando ticket...',
+      category: 'CONSULTA_GENERAL',
+      priority: 'MEDIA',
+      status: 'ABIERTA',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialTicketId]);
 
   // Convertir correo en Ticket
   const handleOpenTicketFromMessage = (msg: EmailMessageDTO) => {

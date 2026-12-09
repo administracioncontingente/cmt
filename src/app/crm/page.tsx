@@ -9,6 +9,7 @@ import { ParticipantDetailModal } from '@/components/ParticipantDetailModal';
 function CrmPageContent() {
   const searchParams = useSearchParams();
   const initialFilter = searchParams.get('filter');
+  const initialTicketId = searchParams.get('ticketId');
   const { user, activeEvent, permissions, currency, refreshStats } =
     useAppShell();
   const [selectedParticipantId, setSelectedParticipantId] = useState<
@@ -21,6 +22,7 @@ function CrmPageContent() {
         key={initialFilter || 'default'}
         embedded
         initialFilter={initialFilter}
+        initialTicketId={initialTicketId}
         activeEvent={activeEvent}
         currentUser={user}
         permissions={permissions}
