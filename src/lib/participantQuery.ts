@@ -97,13 +97,14 @@ export function buildParticipantBaseWhere(params: {
 
   const search = params.search?.trim() || '';
   if (search) {
-    const cleanS = cleanRut(search);
+    const looksLikeRut = /\d/.test(search) && /^[0-9.\-\skK]+$/.test(search);
+    const rutSearchTerm = looksLikeRut ? cleanRut(search) : search;
     where.OR = [
       { firstName: { contains: search, mode: 'insensitive' } },
       { lastName: { contains: search, mode: 'insensitive' } },
       { secondLastName: { contains: search, mode: 'insensitive' } },
       { rut: { contains: search, mode: 'insensitive' } },
-      { rutClean: { contains: cleanS || search, mode: 'insensitive' } },
+      { rutClean: { contains: rutSearchTerm || search, mode: 'insensitive' } },
       { scoutGroup: { contains: search, mode: 'insensitive' } },
       { scoutZone: { contains: search, mode: 'insensitive' } },
       { scoutDistrict: { contains: search, mode: 'insensitive' } },
