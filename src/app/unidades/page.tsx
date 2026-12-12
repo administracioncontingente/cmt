@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
+  ArrowRightLeft,
   CheckCircle2,
   Flag,
   Loader2,
@@ -125,6 +126,16 @@ function UnidadesContent() {
   const [assignSearch, setAssignSearch] = useState('');
   const [selectedMemberId, setSelectedMemberId] = useState('');
   const [savingAssign, setSavingAssign] = useState(false);
+
+  // Move member modal
+  const [moveModal, setMoveModal] = useState<{
+    member: UnitMemberDTO;
+    currentUnitName: string;
+    currentPatrolName: string;
+  } | null>(null);
+  const [moveTargetUnitName, setMoveTargetUnitName] = useState('');
+  const [moveTargetPatrolName, setMoveTargetPatrolName] = useState('');
+  const [savingMove, setSavingMove] = useState(false);
 
   const [confirmAction, setConfirmAction] = useState<{
     title: string;
@@ -333,6 +344,58 @@ function UnidadesContent() {
       toast.error(err instanceof Error ? err.message : 'Error');
     } finally {
       setSavingAssign(false);
+    }
+  };
+
+  const openMoveModal = (
+    member: UnitMemberDTO,
+    currentUnitName: string,
+    currentPatrolName: string
+  ) => {
+    setMoveModal({ member, currentUnitName, currentPatrolName });
+    setMoveTargetUnitName(currentUnitName);
+    setMoveTargetPatrolName(currentPatrolName);
+  };
+
+  const moveTargetPatrols = useMemo(() => {
+    if (!data || !moveTargetUnitName) return [];
+    const targetUnit = data.units.find((u) => u.unitName === moveTargetUnitName);
+    return targetUnit?.patrols || [];
+  }, [data, moveTargetUnitName]);
+
+  const handleMoveMember = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeEventId || !moveModal || !moveTargetUnitName) return;
+    setSavingMove(true);
+    try {
+      const targetPatrol = moveTargetPatrols.find(
+        (p) => p.patrolName === moveTargetPatrolName
+      );
+      const res = await fetch('/api/units', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'assignMember',
+          eventId: activeEventId,
+          participantId: moveModal.member.id,
+          unitName: moveTargetUnitName,
+          patrolName: moveTargetPatrolName || 'Sin Patrulla',
+          patrolCode: targetPatrol?.patrolCode || null,
+        }),
+      });
+      const d = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(d.error || 'Error moviendo integrante');
+      toast.success(
+        `${moveModal.member.fullName} movido a ${moveTargetUnitName} • ${
+          moveTargetPatrolName || 'Sin Patrulla'
+        }`
+      );
+      setMoveModal(null);
+      await reload();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : 'Error');
+    } finally {
+      setSavingMove(false);
     }
   };
 
@@ -820,6 +883,19 @@ function UnidadesContent() {
                                 ADULTO RESP.
                               </span>
                             )}
+                            {canManage && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openMoveModal(m, unit.unitName, pt.patrolName)
+                                }
+                                title={`Mover a ${m.fullName} a otra unidad/patrulla`}
+                                aria-label={`Mover a ${m.fullName} a otra unidad o patrulla`}
+                                className="p-1 rounded hover:bg-[#EEF2FF] text-slate-500 hover:text-[#001558] cursor-pointer transition-colors"
+                              >
+                                <ArrowRightLeft className="w-3.5 h-3.5" />
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1037,6 +1113,121 @@ function UnidadesContent() {
                 className="px-4 py-2 rounded-xl bg-[#001558] text-white text-xs font-bold cursor-pointer"
               >
                 {savingAssign ? 'Asignando...' : 'Asignar'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Modal: Move Member to another Unit / Patrol */}
+      {moveModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4"
+        >
+          <form
+            onSubmit={handleMoveMember}
+            className="bg-white rounded-2xl max-w-md w-full p-5 space-y-3 shadow-xl"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-[#001558] flex items-center gap-2">
+                <ArrowRightLeft className="w-4 h-4 text-[#FEB135]" />
+                Cambiar de Unidad / Patrulla
+              </h3>
+              <button
+                type="button"
+                aria-label="Cerrar modal"
+                onClick={() => setMoveModal(null)}
+                className="p-1 text-slate-400 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="bg-[#F5F6F8] border border-slate-200 rounded-xl p-3 text-xs space-y-1">
+              <p className="font-bold text-[#001558]">
+                {moveModal.member.fullName}{' '}
+                <span className="font-normal text-slate-500">
+                  ({moveModal.member.rut})
+                </span>
+              </p>
+              <p className="text-slate-600">
+                Rol: <strong>{moveModal.member.contingentRole}</strong>
+              </p>
+              <p className="text-slate-600">
+                Actual: <strong>{moveModal.currentUnitName}</strong> •{' '}
+                <strong>{moveModal.currentPatrolName}</strong>
+              </p>
+            </div>
+
+            {(moveModal.member.isUnitLeader || moveModal.member.isPatrolLeaderAdult) && (
+              <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-semibold">
+                Al moverlo, dejará su cargo de responsable en la unidad/patrulla actual.
+              </div>
+            )}
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Unidad destino
+              </label>
+              <select
+                required
+                value={moveTargetUnitName}
+                onChange={(e) => {
+                  const nextUnit = e.target.value;
+                  setMoveTargetUnitName(nextUnit);
+                  const unitObj = data?.units.find((u) => u.unitName === nextUnit);
+                  const firstPatrol = unitObj?.patrols[0]?.patrolName || 'Sin Patrulla';
+                  setMoveTargetPatrolName(firstPatrol);
+                }}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+              >
+                {data?.units.map((u) => (
+                  <option key={u.unitName} value={u.unitName}>
+                    {u.unitName} ({u.memberCount})
+                  </option>
+                ))}
+                {!data?.units.some((u) => u.unitName === 'Sin Unidad Asignada') && (
+                  <option value="Sin Unidad Asignada">Sin Unidad Asignada</option>
+                )}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 mb-1">
+                Patrulla destino
+              </label>
+              <select
+                value={moveTargetPatrolName}
+                onChange={(e) => setMoveTargetPatrolName(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+              >
+                {moveTargetPatrols.map((p) => (
+                  <option key={p.patrolName} value={p.patrolName}>
+                    {p.patrolName} ({p.memberCount}/{p.maxCapacity})
+                  </option>
+                ))}
+                {!moveTargetPatrols.some((p) => p.patrolName === 'Sin Patrulla') && (
+                  <option value="Sin Patrulla">Sin Patrulla</option>
+                )}
+              </select>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setMoveModal(null)}
+                className="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={savingMove}
+                className="px-4 py-2 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {savingMove ? 'Moviendo...' : 'Mover'}
               </button>
             </div>
           </form>
