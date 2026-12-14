@@ -94,6 +94,7 @@ export async function GET(req: NextRequest) {
       id: string;
       rut: string;
       fullName: string;
+      lastName: string;
       contingentRole: string;
       isAdult: boolean;
       isPatrolLeaderAdult: boolean;
@@ -169,6 +170,7 @@ export async function GET(req: NextRequest) {
         id: p.id,
         rut: p.rut,
         fullName: `${p.firstName} ${p.lastName} ${p.secondLastName || ''}`.trim(),
+        lastName: (p.lastName || '').trim(),
         contingentRole: p.contingentRole,
         isAdult: isAdultMember(p),
         isPatrolLeaderAdult: p.isPatrolLeaderAdult,
@@ -193,6 +195,28 @@ export async function GET(req: NextRequest) {
       ptBucket.members.push(memberObj);
     }
 
+    const compareByLastName = (a: MemberItem, b: MemberItem) => {
+      const lnCmp = a.lastName.localeCompare(b.lastName, 'es', {
+        sensitivity: 'base',
+      });
+      if (lnCmp !== 0) return lnCmp;
+      return a.fullName.localeCompare(b.fullName, 'es', {
+        sensitivity: 'base',
+      });
+    };
+
+    const getPatrolSortTier = (m: MemberItem) => {
+      if (m.isPatrolLeaderAdult) return 0;
+      if (m.isAdult) return 1;
+      return 2;
+    };
+
+    const comparePatrolMembers = (a: MemberItem, b: MemberItem) => {
+      const tierDiff = getPatrolSortTier(a) - getPatrolSortTier(b);
+      if (tierDiff !== 0) return tierDiff;
+      return compareByLastName(a, b);
+    };
+
     let unitsWithoutLeader = 0;
     let totalPatrols = 0;
     let patrolsMultiAdultPending = 0;
@@ -201,14 +225,16 @@ export async function GET(req: NextRequest) {
     const units = [...unitMap.values()].map((u) => {
       const isAssignedUnit = u.unitName !== 'Sin Unidad Asignada';
       const unitLeader = u.members.find((m) => m.isUnitLeader) || null;
-      const unitAdults = u.members.filter((m) => m.isAdult);
+      const unitAdults = u.members.filter((m) => m.isAdult).sort(compareByLastName);
       if (isAssignedUnit && !unitLeader) unitsWithoutLeader++;
 
       const patrols = [...u.patrols.values()].map((pt) => {
         const isAssignedPatrol = pt.patrolName !== 'Sin Patrulla';
         if (isAssignedPatrol) totalPatrols++;
-        const adults = pt.members.filter((m) => m.isAdult);
-        const patrolLeaderAdult = pt.members.find((m) => m.isPatrolLeaderAdult) || null;
+        const sortedMembers = [...pt.members].sort(comparePatrolMembers);
+        const adults = sortedMembers.filter((m) => m.isAdult);
+        const patrolLeaderAdult =
+          sortedMembers.find((m) => m.isPatrolLeaderAdult) || null;
         const hasMultipleAdults = isAssignedPatrol && adults.length > 1;
         const needsPatrolLeaderSelection = hasMultipleAdults && !patrolLeaderAdult;
         if (hasMultipleAdults) patrolsWithMultiAdults++;
@@ -221,13 +247,13 @@ export async function GET(req: NextRequest) {
           maxCapacity: pt.maxCapacity,
           notes: pt.notes,
           isAssignedPatrol,
-          memberCount: pt.members.length,
+          memberCount: sortedMembers.length,
           adultCount: adults.length,
           hasMultipleAdults,
           needsPatrolLeaderSelection,
           patrolLeaderAdult,
           adults,
-          members: pt.members,
+          members: sortedMembers,
         };
       });
 
