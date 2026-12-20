@@ -190,7 +190,7 @@ export async function GET(req: NextRequest) {
       }
 
       // Financial status from sheet / database
-      if (fStatus.includes('TOTAL') || fStatus.includes('COMPLETO')) {
+      if (fStatus.includes('TOTAL') || fStatus.includes('COMPLETO') || fStatus.includes('SOBREPAGO')) {
         countCompletado++;
       } else if (fStatus.includes('DÍA') || fStatus.includes('DIA')) {
         countAlDia++;

@@ -246,7 +246,7 @@ model Participant {
   debtFinalUSD         Float?        // DEUDA FINAL en USD
   debtToDateUSD        Float?        // DEUDA A FECHA en USD
   overpaymentUSD       Float?        // SOBREPAGO CUOTA en USD
-  financialStatusSheet String?       // CUOTA AL DIA del Sheet ("Total Pagado", "Al Día", "Adeuda", "BAJA")
+  financialStatusSheet String?       // CUOTA AL DIA del Sheet ("Total Pagado", "Sobrepago", "Al Día", "Adeuda", "BAJA")
 
   // Plan Financiero y Pagos Relacionados
   planId               String?

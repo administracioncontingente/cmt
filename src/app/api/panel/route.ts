@@ -423,7 +423,7 @@ export async function GET(req: NextRequest) {
       roleCounts[roleKey] = (roleCounts[roleKey] || 0) + 1;
 
       // Finance on non-baja
-      if (fStatus.includes('TOTAL') || fStatus.includes('COMPLETO')) {
+      if (fStatus.includes('TOTAL') || fStatus.includes('COMPLETO') || fStatus.includes('SOBREPAGO')) {
         countCompletado += 1;
       } else if (fStatus.includes('DÍA') || fStatus.includes('DIA')) {
         countAlDia += 1;

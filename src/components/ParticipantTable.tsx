@@ -22,7 +22,7 @@ import {
   RotateCcw,
   MapPin,
 } from 'lucide-react';
-import { formatCurrency } from '@/lib/finance';
+import { computeSignedBalance, formatCurrency } from '@/lib/finance';
 import { getRoleBadgeInfo } from '@/lib/roles';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
@@ -80,6 +80,7 @@ const HEALTH_LABELS: Record<string, string> = {
   AL_DIA: 'Al Día',
   EN_MORA: 'En Mora',
   PAGADO_TOTAL: 'Total Pagado',
+  SOBREPAGO: 'Sobrepago',
   BAJA: 'Baja',
 };
 
@@ -325,15 +326,6 @@ export function ParticipantTable({
     const sheetStatus = p.financialStatusSheet;
     const fin = p.financial;
 
-    if (sheetStatus === 'Total Pagado' || fin?.isFullyPaid) {
-      return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF8E1] text-[#001558] border border-[#FEB135]">
-          <CheckCircle2 className="w-3 h-3 text-[#001558]" />
-          Total Pagado
-        </span>
-      );
-    }
-
     if (sheetStatus === 'BAJA' || p.status === 'RETIRADO') {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">
@@ -341,6 +333,24 @@ export function ParticipantTable({
           {p.withdrawnAt
             ? ` (${new Date(p.withdrawnAt).toLocaleDateString('es-CL', { timeZone: 'UTC' })})`
             : ''}
+        </span>
+      );
+    }
+
+    if (sheetStatus === 'Sobrepago' || (p.overpaymentUSD ?? 0) > 0) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-800 border border-sky-300">
+          <CheckCircle2 className="w-3 h-3 text-sky-700" />
+          Sobrepago
+        </span>
+      );
+    }
+
+    if (sheetStatus === 'Total Pagado' || fin?.isFullyPaid) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF8E1] text-[#001558] border border-[#FEB135]">
+          <CheckCircle2 className="w-3 h-3 text-[#001558]" />
+          Total Pagado
         </span>
       );
     }
@@ -384,7 +394,9 @@ export function ParticipantTable({
           ? 0
           : 100;
 
-    const remaining = Math.max(0, totalTarget - totalPaid);
+    const debtFinal = p.debtFinalUSD ?? Math.max(0, totalTarget - totalPaid);
+    const overpayment = p.overpaymentUSD ?? Math.max(0, totalPaid - totalTarget);
+    const remaining = computeSignedBalance(debtFinal, overpayment);
     const isMedCompleted =
       p.medicalRecord?.completionStatus === 'COMPLETED' ||
       p.medicalRecord?.completionStatus === 'VERIFIED';
@@ -545,6 +557,7 @@ export function ParticipantTable({
                 <option value="AL_DIA">Al Día</option>
                 <option value="EN_MORA">Adeuda / En Mora</option>
                 <option value="PAGADO_TOTAL">Total Pagado</option>
+                <option value="SOBREPAGO">Sobrepago</option>
                 <option value="BAJA">Baja</option>
               </select>
             </div>
@@ -734,7 +747,11 @@ export function ParticipantTable({
                           / {formatCurrency(totalTarget, currency)}
                         </span>
                       </span>
-                      <span className="font-mono text-[11px] font-bold text-slate-700">
+                      <span
+                        className={`font-mono text-[11px] font-bold ${
+                          remaining < 0 ? 'text-sky-700' : 'text-slate-700'
+                        }`}
+                      >
                         Saldo: {formatCurrency(remaining, currency)}
                       </span>
                     </div>
@@ -1056,7 +1073,11 @@ export function ParticipantTable({
                       </td>
 
                       {/* Pending Balance */}
-                      <td className="py-3.5 px-3 font-mono font-bold text-slate-800">
+                      <td
+                        className={`py-3.5 px-3 font-mono font-bold ${
+                          remaining < 0 ? 'text-sky-700' : 'text-slate-800'
+                        }`}
+                      >
                         {formatCurrency(remaining, currency)}
                       </td>
 

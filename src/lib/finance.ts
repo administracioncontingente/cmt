@@ -159,6 +159,7 @@ export function matchesHealthFilter(
   participant: {
     status: string;
     financialStatusSheet?: string | null;
+    overpaymentUSD?: number | null;
     financial: FinancialSummary;
   },
   health: string
@@ -179,13 +180,31 @@ export function matchesHealthFilter(
   if (health === 'PAGADO_TOTAL') {
     return (
       participant.financialStatusSheet === 'Total Pagado' ||
+      participant.financialStatusSheet === 'Sobrepago' ||
       participant.financial.health === 'PAGADO_TOTAL'
+    );
+  }
+  if (health === 'SOBREPAGO') {
+    return (
+      participant.financialStatusSheet === 'Sobrepago' ||
+      (participant.status !== 'RETIRADO' && (participant.overpaymentUSD ?? 0) > 0)
     );
   }
   if (health === 'BAJA') {
     return participant.financialStatusSheet === 'BAJA' || participant.status === 'RETIRADO';
   }
   return true;
+}
+
+/**
+ * Returns the signed remaining balance for /nomina:
+ * uses the smaller of debtFinalUSD and -overpaymentUSD when overpaymentUSD > 0.
+ */
+export function computeSignedBalance(
+  debtFinalUSD: number,
+  overpaymentUSD: number
+): number {
+  return overpaymentUSD > 0 ? Math.min(debtFinalUSD, -overpaymentUSD) : debtFinalUSD;
 }
 
 /**
@@ -200,10 +219,13 @@ export function computeSheetSyncFields(params: {
 }) {
   const target = resolveParticipantTargetAmount(params.targetFeeUSD, params.planTotalAmount);
   const financial = calculateFinancialSummary(params.installments, params.payments, target);
+  const overpaymentUSD = round2(Math.max(0, financial.totalPaid - target));
 
   let financialStatusSheet = 'Al Día';
   if (params.currentStatus === 'RETIRADO') {
     financialStatusSheet = 'BAJA';
+  } else if (overpaymentUSD > 0) {
+    financialStatusSheet = 'Sobrepago';
   } else if (financial.isFullyPaid) {
     financialStatusSheet = 'Total Pagado';
   } else if (financial.isOverdue) {
@@ -214,7 +236,7 @@ export function computeSheetSyncFields(params: {
     totalPaidSheet: financial.totalPaid,
     debtFinalUSD: financial.balanceRemaining,
     debtToDateUSD: financial.overdueAmount,
-    overpaymentUSD: round2(Math.max(0, financial.totalPaid - target)),
+    overpaymentUSD,
     financialStatusSheet,
     financial,
   };

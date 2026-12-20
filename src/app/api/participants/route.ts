@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser, resolveAuthorizedEventId, getEventPermissions } from '@/lib/auth';
 import {
   calculateFinancialSummary,
+  computeSignedBalance,
   resolveParticipantTargetAmount,
   matchesHealthFilter,
 } from '@/lib/finance';
@@ -167,7 +168,10 @@ export async function GET(req: NextRequest) {
 
     const getRemaining = (p: (typeof enriched)[number]): number => {
       const totalAmount = resolveParticipantTargetAmount(p.targetFeeUSD, p.plan?.totalAmount);
-      return Math.max(0, totalAmount - getPaid(p));
+      const paid = getPaid(p);
+      const debtFinal = p.debtFinalUSD ?? Math.max(0, totalAmount - paid);
+      const overpayment = p.overpaymentUSD ?? Math.max(0, paid - totalAmount);
+      return computeSignedBalance(debtFinal, overpayment);
     };
 
     const compareByName = (a: (typeof enriched)[number], b: (typeof enriched)[number]): number => {

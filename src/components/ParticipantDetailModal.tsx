@@ -413,6 +413,9 @@ export function ParticipantDetailModal({
   const remainingFee = Math.max(0, targetFee - fin.totalPaid);
 
   const getFinancialBadgeClass = (status?: string | null) => {
+    if (status === 'Sobrepago') {
+      return 'bg-sky-50 text-sky-800 border-sky-300';
+    }
     if (status === 'Total Pagado') {
       return 'bg-[#FFF8E1] text-[#001558] border-[#FEB135]';
     }
