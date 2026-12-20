@@ -168,7 +168,7 @@ export function BulkEmailPanel({
   const previewSample = useMemo(() => {
     const first = recipients[0];
     const origin =
-      typeof window !== 'undefined' ? window.location.origin : 'https://cmt-daqj.vercel.app';
+      typeof window !== 'undefined' ? window.location.origin : 'https://cmt-agsch.vercel.app';
     const ctx = {
       firstName: first?.firstName || 'Camila',
       fullName: first?.fullName || 'Camila Sepúlveda',

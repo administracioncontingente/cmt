@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 
-const DEFAULT_PORTAL_URL = 'https://cmt-daqj.vercel.app';
+const DEFAULT_PORTAL_URL = 'https://cmt-agsch.vercel.app';
 
 const rawEnvUrl = process.env.EXPO_PUBLIC_PORTAL_URL;
 const rawExtraUrl = (Constants.expoConfig?.extra as { portalUrl?: string } | undefined)

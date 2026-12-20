@@ -11,7 +11,7 @@
  *    - Tipo de evento: Al enviarse el formulario
  */
 
-const WEBHOOK_URL = 'https://cmt-daqj.vercel.app/api/webhooks/google-forms';
+const WEBHOOK_URL = 'https://cmt-agsch.vercel.app/api/webhooks/google-forms';
 const EVENT_CODE = 'WSJ-2027';
 const FORM_TYPE = 'DEVOLUCION'; // Cambiar a 'INSCRIPCION' en la planilla de inscripción
 const WEBHOOK_SECRET = 'REEMPLAZAR_POR_GOOGLE_FORMS_WEBHOOK_SECRET';

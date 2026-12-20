@@ -16,7 +16,7 @@ Copia `.env.example` a `.env`:
 cp .env.example .env
 ```
 
-- `EXPO_PUBLIC_PORTAL_URL`: URL pública del portal Next.js (por defecto `https://cmt-daqj.vercel.app`).
+- `EXPO_PUBLIC_PORTAL_URL`: URL pública del portal Next.js (por defecto `https://cmt-agsch.vercel.app`).
 
 ## Desarrollo Local
 ```bash
