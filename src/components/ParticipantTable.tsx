@@ -78,7 +78,9 @@ const STATUS_LABELS: Record<string, string> = {
 
 const HEALTH_LABELS: Record<string, string> = {
   AL_DIA: 'Al Día',
-  EN_MORA: 'En Mora',
+  ADEUDA: 'Adeuda',
+  EN_MORA: 'Moroso',
+  MOROSO: 'Moroso',
   PAGADO_TOTAL: 'Total Pagado',
   SOBREPAGO: 'Sobrepago',
   BAJA: 'Baja',
@@ -346,7 +348,7 @@ export function ParticipantTable({
       );
     }
 
-    if (sheetStatus === 'Total Pagado' || fin?.isFullyPaid) {
+    if (sheetStatus === 'Total Pagado' || (fin?.isFullyPaid && (p.debtFinalUSD ?? 0) === 0)) {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFF8E1] text-[#001558] border border-[#FEB135]">
           <CheckCircle2 className="w-3 h-3 text-[#001558]" />
@@ -356,15 +358,25 @@ export function ParticipantTable({
     }
 
     if (
-      sheetStatus === 'Adeuda' ||
-      fin?.isOverdue ||
-      (p.debtToDateUSD && p.debtToDateUSD > 0)
+      sheetStatus === 'Moroso' ||
+      (p.debtToDateUSD && p.debtToDateUSD > 0) ||
+      fin?.isOverdue
     ) {
       const overdue = p.debtToDateUSD || fin?.overdueAmount || 0;
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-50 text-red-700 border border-red-200">
           <AlertCircle className="w-3 h-3 text-red-600" />
-          Adeuda {overdue > 0 ? `(${formatCurrency(overdue, currency)})` : ''}
+          Moroso {overdue > 0 ? `(${formatCurrency(overdue, currency)})` : ''}
+        </span>
+      );
+    }
+
+    if (sheetStatus === 'Adeuda' || (p.debtFinalUSD && p.debtFinalUSD > 0)) {
+      const debtFinal = p.debtFinalUSD || fin?.balanceRemaining || 0;
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-300">
+          <AlertCircle className="w-3 h-3 text-amber-600" />
+          Adeuda {debtFinal > 0 ? `(${formatCurrency(debtFinal, currency)})` : ''}
         </span>
       );
     }
@@ -555,7 +567,8 @@ export function ParticipantTable({
               >
                 <option value="ALL">Situación de Pago</option>
                 <option value="AL_DIA">Al Día</option>
-                <option value="EN_MORA">Adeuda / En Mora</option>
+                <option value="ADEUDA">Adeuda</option>
+                <option value="EN_MORA">Moroso</option>
                 <option value="PAGADO_TOTAL">Total Pagado</option>
                 <option value="SOBREPAGO">Sobrepago</option>
                 <option value="BAJA">Baja</option>

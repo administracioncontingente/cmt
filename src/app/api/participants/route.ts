@@ -3,7 +3,9 @@ import { prisma } from '@/lib/prisma';
 import { getCurrentUser, resolveAuthorizedEventId, getEventPermissions } from '@/lib/auth';
 import {
   calculateFinancialSummary,
+  computeSheetSyncFields,
   computeSignedBalance,
+  derivePlanMetadata,
   resolveParticipantTargetAmount,
   matchesHealthFilter,
 } from '@/lib/finance';
@@ -294,12 +296,38 @@ export async function POST(req: NextRequest) {
       : 'Participante';
     const roleKey = normalizeRoleKey(rawRole);
 
-    const plan = await prisma.paymentPlan.findFirst({
-      where: {
-        roleKey,
-        eventId: activeEventId,
+    const planInclude = {
+      installments: {
+        orderBy: { installmentNumber: 'asc' as const },
       },
-    });
+    };
+
+    let plan = null;
+    if (typeof body.planId === 'string' && body.planId.trim()) {
+      plan = await prisma.paymentPlan.findFirst({
+        where: {
+          id: body.planId.trim(),
+          eventId: activeEventId,
+        },
+        include: planInclude,
+      });
+      if (!plan) {
+        return NextResponse.json(
+          { error: 'El plan de pagos seleccionado no pertenece a este evento' },
+          { status: 400 }
+        );
+      }
+    } else if (body.planId === null || body.planId === '') {
+      plan = null;
+    } else {
+      plan = await prisma.paymentPlan.findFirst({
+        where: {
+          roleKey,
+          eventId: activeEventId,
+        },
+        include: planInclude,
+      });
+    }
 
     const optStr = (val: unknown): string | null =>
       typeof val === 'string' && val.trim() ? val.trim() : null;
@@ -318,6 +346,21 @@ export async function POST(req: NextRequest) {
         }
       }
     }
+
+    const parsedTargetFee =
+      body.targetFeeUSD !== undefined
+        ? parseOptionalFloat(body.targetFeeUSD)
+        : plan
+          ? plan.totalAmount
+          : null;
+    const planMeta = derivePlanMetadata(plan);
+    const sync = computeSheetSyncFields({
+      installments: plan?.installments || [],
+      payments: [],
+      targetFeeUSD: parsedTargetFee,
+      planTotalAmount: plan?.totalAmount,
+      currentStatus: statusValue,
+    });
 
     const newParticipant = await prisma.participant.create({
       data: {
@@ -354,8 +397,17 @@ export async function POST(req: NextRequest) {
         patrol: optStr(body.patrol),
         patrolName: optStr(body.patrolName),
         uniformSize: optStr(body.uniformSize),
-        targetFeeUSD: parseOptionalFloat(body.targetFeeUSD),
+        targetFeeUSD: parsedTargetFee,
         planId: plan ? plan.id : null,
+        feeType: planMeta.feeType,
+        feeEnrollmentType: planMeta.feeEnrollmentType,
+        calendarUrl: planMeta.calendarUrl,
+        totalPaidSheet: sync.totalPaidSheet,
+        dueToDateUSD: sync.dueToDateUSD,
+        debtFinalUSD: sync.debtFinalUSD,
+        debtToDateUSD: sync.debtToDateUSD,
+        overpaymentUSD: sync.overpaymentUSD,
+        financialStatusSheet: sync.financialStatusSheet,
         notes: optStr(body.notes),
       },
       include: {
@@ -368,24 +420,14 @@ export async function POST(req: NextRequest) {
           },
         },
         plan: {
-          include: { installments: true },
+          include: { installments: { orderBy: { installmentNumber: 'asc' } } },
         },
         payments: true,
       },
     });
 
-    const targetAmount = resolveParticipantTargetAmount(
-      newParticipant.targetFeeUSD,
-      newParticipant.plan?.totalAmount
-    );
-    const financial = calculateFinancialSummary(
-      newParticipant.plan?.installments || [],
-      newParticipant.payments || [],
-      targetAmount
-    );
-
     return NextResponse.json(
-      { participant: { ...newParticipant, financial } },
+      { participant: { ...newParticipant, financial: sync.financial } },
       { status: 201 }
     );
   } catch (error: unknown) {

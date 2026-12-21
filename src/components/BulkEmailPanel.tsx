@@ -488,8 +488,9 @@ export function BulkEmailPanel({
               className={INPUT_CLASS}
             >
               <option value="ALL">Todos</option>
-              <option value="EN_MORA">Con deuda / En mora</option>
-              <option value="AL_DIA">Al día</option>
+              <option value="EN_MORA">Moroso (cuota vencida)</option>
+              <option value="ADEUDA">Adeuda (cuota futura)</option>
+              <option value="AL_DIA">Al día / Adeuda</option>
               <option value="PAGADO_TOTAL">Pagado 100%</option>
             </select>
           </div>

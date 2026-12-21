@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useId, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { X, UserPlus, Save, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { formatRut, cleanRut, validateRut } from '@/lib/rut';
+import { formatCurrency } from '@/lib/finance';
+import { normalizeRoleKey } from '@/lib/roles';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
-import type { EventSummary, ParticipantDTO } from '@/types/domain';
+import type { EventSummary, ParticipantDTO, PaymentPlanDTO } from '@/types/domain';
 
 export interface ParticipantFormModalProps {
   initialData?: ParticipantDTO | null;
@@ -65,6 +67,9 @@ export function ParticipantFormModal({
       ? new Date(initialData.withdrawnAt).toISOString().split('T')[0]
       : ''
   );
+  const [planId, setPlanId] = useState(initialData?.planId || '');
+  const [plans, setPlans] = useState<PaymentPlanDTO[]>([]);
+  const [loadedEventId, setLoadedEventId] = useState<string | null>(null);
   const [targetFeeUSD, setTargetFeeUSD] = useState(
     initialData?.targetFeeUSD !== null && initialData?.targetFeeUSD !== undefined
       ? String(initialData.targetFeeUSD)
@@ -108,6 +113,69 @@ export function ParticipantFormModal({
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const resolvedEventId = initialData?.eventId || activeEvent?.id || '';
+  const loadingPlans =
+    Boolean(resolvedEventId) && loadedEventId !== resolvedEventId;
+
+  useEffect(() => {
+    if (!resolvedEventId) return;
+    const controller = new AbortController();
+    fetch(`/api/plans?eventId=${encodeURIComponent(resolvedEventId)}`, {
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const data = (await res.json()) as { plans?: PaymentPlanDTO[] };
+        if (Array.isArray(data.plans)) {
+          setPlans(data.plans);
+        }
+      })
+      .catch((err: unknown) => {
+        if ((err as { name?: string })?.name !== 'AbortError') {
+          setPlans([]);
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setLoadedEventId(resolvedEventId);
+        }
+      });
+    return () => controller.abort();
+  }, [resolvedEventId]);
+
+  const groupedPlans = useMemo(() => {
+    const targetRoleKey = normalizeRoleKey(contingentRole || 'Participante');
+    const recommended: PaymentPlanDTO[] = [];
+    const others: PaymentPlanDTO[] = [];
+    for (const plan of plans) {
+      if (plan.roleKey.toUpperCase() === targetRoleKey) {
+        recommended.push(plan);
+      } else {
+        others.push(plan);
+      }
+    }
+    recommended.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    others.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    return { recommended, others };
+  }, [plans, contingentRole]);
+
+  const handlePlanChange = (nextPlanId: string) => {
+    const prevPlan = plans.find((p) => p.id === planId) || null;
+    const nextPlan = plans.find((p) => p.id === nextPlanId) || null;
+    setPlanId(nextPlanId);
+    if (nextPlan) {
+      const trimmedFee = targetFeeUSD.trim();
+      const currentNum = trimmedFee === '' ? null : Number(trimmedFee);
+      const matchesPrevPlan =
+        prevPlan !== null &&
+        currentNum !== null &&
+        currentNum === prevPlan.totalAmount;
+      if (trimmedFee === '' || matchesPrevPlan) {
+        setTargetFeeUSD(String(nextPlan.totalAmount));
+      }
+    }
+  };
 
   useDialogA11y({
     isOpen: true,
@@ -196,6 +264,12 @@ export function ParticipantFormModal({
         guardianPhone,
         guardianEmail,
       };
+
+      if (isEditing) {
+        payload.planId = planId || null;
+      } else if (planId) {
+        payload.planId = planId;
+      }
 
       if (!isEditing && activeEvent?.id) {
         payload.eventId = activeEvent.id;
@@ -531,6 +605,63 @@ export function ParticipantFormModal({
                   </p>
                 </div>
               )}
+
+              <div>
+                <label
+                  htmlFor="pf-payment-plan"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Plan de Pagos
+                </label>
+                <select
+                  id="pf-payment-plan"
+                  value={planId}
+                  onChange={(e) => handlePlanChange(e.target.value)}
+                  disabled={loadingPlans || !resolvedEventId}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">
+                    {loadingPlans
+                      ? 'Cargando planes...'
+                      : isEditing
+                        ? '— Sin plan asignado —'
+                        : '— Sin plan / automático por rol —'}
+                  </option>
+                  {groupedPlans.recommended.length > 0 && (
+                    <optgroup label="Planes recomendados para este rol">
+                      {groupedPlans.recommended.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.name} (
+                          {formatCurrency(
+                            p.totalAmount,
+                            p.currency || activeEvent?.currency || 'USD'
+                          )}{' '}
+                          · {p.installments?.length || 0} cuotas)
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                  {groupedPlans.others.length > 0 && (
+                    <optgroup label="Otros planes del evento">
+                      {groupedPlans.others.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          [{p.roleKey}] {p.name} (
+                          {formatCurrency(
+                            p.totalAmount,
+                            p.currency || activeEvent?.currency || 'USD'
+                          )}{' '}
+                          · {p.installments?.length || 0} cuotas)
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+                <p className="mt-1 text-[10px] text-slate-500">
+                  {isEditing
+                    ? 'Al cambiar de plan, se actualizan cuotas, calendario y estado financiero.'
+                    : 'Si lo dejas vacío, se asigna el plan por defecto del rol.'}
+                </p>
+              </div>
 
               <div>
                 <label

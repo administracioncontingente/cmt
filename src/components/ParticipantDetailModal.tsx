@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, useId, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useId, useRef } from 'react';
 import Link from 'next/link';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { getTicketCategoryLabel } from '@/lib/supportTicketMeta';
@@ -45,12 +45,14 @@ import {
   parseActivityComfortJson,
   parseFoodAllergiesJson,
 } from '@/lib/medicalCatalog';
+import { normalizeRoleKey } from '@/lib/roles';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 import type {
   DetailTab,
   ParticipantDTO,
   PaymentDTO,
+  PaymentPlanDTO,
   EmailMessageDTO,
   IncidentDTO,
   EventPermissions,
@@ -163,11 +165,29 @@ export function ParticipantDetailModal({
   const [rejectingPaymentId, setRejectingPaymentId] = useState<string | null>(null);
   const [rejectionReasonInput, setRejectionReasonInput] = useState('');
 
+  // Inline payment plan editor state
+  const [editingPlan, setEditingPlan] = useState(false);
+  const [availablePlans, setAvailablePlans] = useState<PaymentPlanDTO[]>([]);
+  const [loadingPlans, setLoadingPlans] = useState(false);
+  const [selectedPlanId, setSelectedPlanId] = useState('');
+  const [planTargetFeeInput, setPlanTargetFeeInput] = useState('');
+  const [syncTargetFeeToPlan, setSyncTargetFeeToPlan] = useState(true);
+  const [savingPlan, setSavingPlan] = useState(false);
+  const [planError, setPlanError] = useState<string | null>(null);
+
   const canManageFinance = Boolean(
     permissions?.canManageFinance || permissions?.isEventAdmin
   );
+  const canAssignPlan = Boolean(
+    permissions?.canManageFinance ||
+      permissions?.canEditParticipants ||
+      permissions?.isEventAdmin
+  );
   const isBusy =
-    submittingPayment || deletingPaymentId !== null || verifyingPaymentId !== null;
+    submittingPayment ||
+    deletingPaymentId !== null ||
+    verifyingPaymentId !== null ||
+    savingPlan;
   const isConfirmOpen = paymentToDeleteId !== null || rejectingPaymentId !== null;
 
   useDialogA11y({
@@ -339,6 +359,124 @@ export function ParticipantDetailModal({
     }
   };
 
+  const groupedPlans = useMemo(() => {
+    const targetRoleKey = normalizeRoleKey(data?.contingentRole || 'Participante');
+    const recommended: PaymentPlanDTO[] = [];
+    const others: PaymentPlanDTO[] = [];
+    for (const plan of availablePlans) {
+      if (plan.roleKey.toUpperCase() === targetRoleKey) {
+        recommended.push(plan);
+      } else {
+        others.push(plan);
+      }
+    }
+    recommended.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    others.sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    return { recommended, others };
+  }, [availablePlans, data?.contingentRole]);
+
+  const selectedPlanOption = useMemo(
+    () => availablePlans.find((p) => p.id === selectedPlanId) || null,
+    [availablePlans, selectedPlanId]
+  );
+
+  const handleOpenPlanEditor = async () => {
+    if (!data) return;
+    setSelectedPlanId(data.planId || '');
+    setPlanTargetFeeInput(
+      data.targetFeeUSD !== null && data.targetFeeUSD !== undefined
+        ? String(data.targetFeeUSD)
+        : ''
+    );
+    setSyncTargetFeeToPlan(true);
+    setPlanError(null);
+    setEditingPlan(true);
+
+    if (availablePlans.length === 0 && data.eventId) {
+      setLoadingPlans(true);
+      try {
+        const res = await fetch(
+          `/api/plans?eventId=${encodeURIComponent(data.eventId)}`
+        );
+        const json = (await res.json()) as {
+          plans?: PaymentPlanDTO[];
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(json.error || 'No se pudieron cargar los planes de pago');
+        }
+        setAvailablePlans(json.plans || []);
+      } catch (err: unknown) {
+        const msg =
+          err instanceof Error
+            ? err.message
+            : 'Error al cargar los planes de pago';
+        setPlanError(msg);
+      } finally {
+        setLoadingPlans(false);
+      }
+    }
+  };
+
+  const handleSavePlan = async () => {
+    if (!data) return;
+    setPlanError(null);
+
+    const shouldUseCustomFee = !selectedPlanId || !syncTargetFeeToPlan;
+    const trimmedCustom = planTargetFeeInput.trim();
+    let parsedCustomFee: number | null | undefined = undefined;
+    if (shouldUseCustomFee) {
+      if (trimmedCustom === '') {
+        parsedCustomFee = null;
+      } else {
+        const num = Number(trimmedCustom);
+        if (!Number.isFinite(num) || num < 0) {
+          setPlanError(
+            `La cuota objetivo (${currency}) debe ser un monto válido mayor o igual a 0`
+          );
+          return;
+        }
+        parsedCustomFee = num;
+      }
+    }
+
+    setSavingPlan(true);
+    try {
+      const payload: Record<string, unknown> = {
+        planId: selectedPlanId || null,
+        syncTargetFeeToPlan: Boolean(selectedPlanId && syncTargetFeeToPlan),
+      };
+      if (shouldUseCustomFee) {
+        payload.targetFeeUSD = parsedCustomFee;
+      }
+
+      const res = await fetch(`/api/participants/${data.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const json = (await res.json()) as {
+        participant?: ParticipantDTO;
+        error?: string;
+      };
+      if (!res.ok || !json.participant) {
+        throw new Error(json.error || 'No se pudo actualizar el plan de pagos');
+      }
+
+      setData(json.participant);
+      setEditingPlan(false);
+      toast.success('Plan de pagos actualizado y saldos recalculados');
+      onParticipantUpdated();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Error al actualizar el plan de pagos';
+      setPlanError(msg);
+      toast.error(msg);
+    } finally {
+      setSavingPlan(false);
+    }
+  };
+
   if (loading) {
     return (
       <div
@@ -419,8 +557,11 @@ export function ParticipantDetailModal({
     if (status === 'Total Pagado') {
       return 'bg-[#FFF8E1] text-[#001558] border-[#FEB135]';
     }
-    if (status === 'Adeuda') {
+    if (status === 'Moroso') {
       return 'bg-red-50 text-red-700 border-red-200';
+    }
+    if (status === 'Adeuda') {
+      return 'bg-amber-50 text-amber-800 border-amber-300';
     }
     if (status === 'BAJA') {
       return 'bg-slate-100 text-slate-600 border-slate-200';
@@ -671,9 +812,11 @@ export function ParticipantDetailModal({
 
                 <div
                   className={`p-3.5 rounded-xl border shadow-xs ${
-                    data.financialStatusSheet === 'Adeuda' || fin.isOverdue
+                    data.financialStatusSheet === 'Moroso'
                       ? 'bg-red-50 border-red-200 border-l-4 border-l-red-500'
-                      : 'bg-white border-slate-200'
+                      : data.financialStatusSheet === 'Adeuda'
+                        ? 'bg-amber-50 border-amber-200 border-l-4 border-l-amber-500'
+                        : 'bg-white border-slate-200'
                   }`}
                 >
                   <span className="text-[11px] font-bold uppercase text-slate-500 tracking-wider">
@@ -682,9 +825,11 @@ export function ParticipantDetailModal({
                   <div className="flex items-center gap-1.5 mt-1">
                     <span
                       className={`text-base font-black ${
-                        data.financialStatusSheet === 'Adeuda' || fin.isOverdue
+                        data.financialStatusSheet === 'Moroso'
                           ? 'text-red-700'
-                          : 'text-[#001558]'
+                          : data.financialStatusSheet === 'Adeuda'
+                            ? 'text-amber-800'
+                            : 'text-[#001558]'
                       }`}
                     >
                       {data.financialStatusSheet || (fin.isFullyPaid ? 'Total Pagado' : 'Al Día')}
@@ -698,84 +843,264 @@ export function ParticipantDetailModal({
                 </div>
               </div>
 
-              {/* Fee Information & Calendar */}
-              {(data.feeType || data.calendarUrl || (data.overpaymentUSD ?? 0) > 0) && (
-                <div className="space-y-3">
-                  <div className="bg-white border border-slate-200 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-                    <div>
+              {/* Payment Plan, Fee Information & Calendar */}
+              <div className="space-y-3">
+                <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div className="min-w-0">
                       <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
-                        Modalidad de Inscripción
+                        Plan de Pagos y Modalidad de Inscripción
                       </span>
-                      <p className="text-[#001558] font-bold text-sm">
-                        {data.feeEnrollmentType || data.feeType || 'Estándar'}
+                      <p className="text-[#001558] font-bold text-sm truncate">
+                        {data.plan?.name ||
+                          data.feeEnrollmentType ||
+                          data.feeType ||
+                          'Sin plan de pagos asignado'}
                       </p>
-                      {(data.overpaymentUSD ?? 0) > 0 && (
-                        <p className="mt-1 inline-block px-2.5 py-0.5 rounded bg-[#FFFBF0] border border-[#FEB135]/40 text-[#001558] text-xs font-bold">
-                          Sobrepago registrado: {formatCurrency(data.overpaymentUSD || 0, currency)}
-                        </p>
-                      )}
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                        {data.plan ? (
+                          <>
+                            <span className="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 font-semibold text-slate-700">
+                              {data.plan.installments?.length || 0} cuota
+                              {(data.plan.installments?.length || 0) === 1 ? '' : 's'}
+                            </span>
+                            <span className="font-mono font-semibold text-slate-700">
+                              Total estándar: {formatCurrency(data.plan.totalAmount, currency)}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-amber-700 font-medium">
+                            No vinculado a un plan del evento
+                          </span>
+                        )}
+                        {(data.overpaymentUSD ?? 0) > 0 && (
+                          <span className="px-2.5 py-0.5 rounded bg-[#FFFBF0] border border-[#FEB135]/40 text-[#001558] text-xs font-bold">
+                            Sobrepago registrado: {formatCurrency(data.overpaymentUSD || 0, currency)}
+                          </span>
+                        )}
+                      </div>
                     </div>
-                    {data.calendarUrl && (
-                      <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {canAssignPlan && !editingPlan && (
                         <button
                           type="button"
-                          onClick={() => setShowCalendarPreview(!showCalendarPreview)}
-                          className="px-3.5 py-1.5 bg-[#FEB135] hover:bg-[#e59c22] text-[#001558] rounded-lg text-xs font-black flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+                          onClick={() => void handleOpenPlanEditor()}
+                          className="px-3 py-1.5 bg-[#001558] hover:bg-[#002080] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
                         >
-                          <Calendar className="w-3.5 h-3.5" />
-                          {showCalendarPreview ? 'Ocultar Calendario' : 'Ver Calendario Oficial'}
+                          <Pencil className="w-3.5 h-3.5" />
+                          {data.planId ? 'Cambiar Plan' : 'Asignar Plan'}
                         </button>
-                        <a
-                          href={data.calendarUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="p-1.5 bg-white hover:bg-slate-100 text-[#001558] rounded-lg border border-slate-200 transition-colors"
-                          title="Abrir imagen local en pestaña nueva"
-                        >
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      </div>
-                    )}
-                  </div>
-
-                  {showCalendarPreview && data.calendarUrl && (
-                    <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs animate-in fade-in zoom-in-95 duration-150">
-                      <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-200">
-                        <span className="text-xs font-bold text-[#001558] flex items-center gap-1.5">
-                          <Calendar className="w-4 h-4 text-[#FEB135]" />
-                          Calendario Oficial de Cuotas ({data.feeEnrollmentType || data.feeType || 'Participante'})
-                        </span>
-                        <div className="flex items-center gap-2">
+                      )}
+                      {data.calendarUrl && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setShowCalendarPreview(!showCalendarPreview)}
+                            className="px-3.5 py-1.5 bg-[#FEB135] hover:bg-[#e59c22] text-[#001558] rounded-lg text-xs font-black flex items-center gap-1.5 shadow-xs cursor-pointer transition-colors"
+                          >
+                            <Calendar className="w-3.5 h-3.5" />
+                            {showCalendarPreview ? 'Ocultar Calendario' : 'Ver Calendario Oficial'}
+                          </button>
                           <a
                             href={data.calendarUrl}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-[11px] text-[#001558] font-bold hover:underline flex items-center gap-1 mr-2"
+                            className="p-1.5 bg-white hover:bg-slate-100 text-[#001558] rounded-lg border border-slate-200 transition-colors"
+                            title="Abrir imagen local en pestaña nueva"
                           >
-                            <ExternalLink className="w-3 h-3" />
-                            Pantalla completa
+                            <ExternalLink className="w-3.5 h-3.5" />
                           </a>
-                          <button
-                            type="button"
-                            onClick={() => setShowCalendarPreview(false)}
-                            className="text-slate-600 hover:text-[#001558] text-xs px-2 py-0.5 rounded bg-slate-100 cursor-pointer font-semibold"
+                        </>
+                      )}
+                    </div>
+                  </div>
+
+                  {editingPlan && (
+                    <div className="pt-3 border-t border-slate-200 space-y-3 bg-[#F8FAFC] -mx-4 -mb-4 px-4 pb-4 rounded-b-xl">
+                      <div>
+                        <label
+                          htmlFor="detail-plan-select"
+                          className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1"
+                        >
+                          Seleccionar Plan de Pagos
+                        </label>
+                        {loadingPlans ? (
+                          <div className="flex items-center gap-2 text-xs text-slate-500 py-2">
+                            <Loader2 className="w-4 h-4 animate-spin text-[#001558]" />
+                            Cargando planes del evento...
+                          </div>
+                        ) : (
+                          <select
+                            id="detail-plan-select"
+                            value={selectedPlanId}
+                            onChange={(e) => setSelectedPlanId(e.target.value)}
+                            disabled={savingPlan}
+                            className="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
                           >
-                            Cerrar ✕
-                          </button>
-                        </div>
+                            <option value="">— Sin plan de pagos asignado —</option>
+                            {groupedPlans.recommended.length > 0 && (
+                              <optgroup label="Planes recomendados para este rol">
+                                {groupedPlans.recommended.map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    {p.name} ({formatCurrency(p.totalAmount, p.currency || currency)} ·{' '}
+                                    {p.installments?.length || 0} cuotas)
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                            {groupedPlans.others.length > 0 && (
+                              <optgroup label="Otros planes del evento">
+                                {groupedPlans.others.map((p) => (
+                                  <option key={p.id} value={p.id}>
+                                    [{p.roleKey}] {p.name} (
+                                    {formatCurrency(p.totalAmount, p.currency || currency)} ·{' '}
+                                    {p.installments?.length || 0} cuotas)
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                          </select>
+                        )}
                       </div>
-                      <div className="flex justify-center p-2 bg-[#F5F6F8] rounded-lg border border-slate-200">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={data.calendarUrl}
-                          alt="Calendario de Cuotas Oficial"
-                          className="max-h-96 w-auto rounded object-contain shadow-sm"
-                        />
+
+                      {selectedPlanOption && (
+                        <div className="px-3 py-2 bg-white border border-slate-200 rounded-lg text-xs flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-semibold text-[#001558]">
+                            {selectedPlanOption.name}
+                          </span>
+                          <span className="text-slate-600 font-mono">
+                            Total:{' '}
+                            {formatCurrency(
+                              selectedPlanOption.totalAmount,
+                              selectedPlanOption.currency || currency
+                            )}{' '}
+                            · {selectedPlanOption.installments?.length || 0} cuotas
+                          </span>
+                        </div>
+                      )}
+
+                      {selectedPlanId && (
+                        <label className="flex items-start gap-2 text-xs text-slate-700 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={syncTargetFeeToPlan}
+                            onChange={(e) => setSyncTargetFeeToPlan(e.target.checked)}
+                            disabled={savingPlan}
+                            className="mt-0.5 rounded border-slate-300 text-[#001558] focus:ring-[#FEB135]"
+                          />
+                          <span>
+                            Actualizar cuota objetivo al monto del plan
+                            {selectedPlanOption
+                              ? ` (${formatCurrency(
+                                  selectedPlanOption.totalAmount,
+                                  selectedPlanOption.currency || currency
+                                )})`
+                              : ''}
+                          </span>
+                        </label>
+                      )}
+
+                      {(!selectedPlanId || !syncTargetFeeToPlan) && (
+                        <div>
+                          <label
+                            htmlFor="detail-plan-target-fee"
+                            className="block text-[11px] font-bold text-slate-700 mb-1"
+                          >
+                            Cuota Objetivo Personalizada ({currency})
+                          </label>
+                          <input
+                            id="detail-plan-target-fee"
+                            type="number"
+                            min="0"
+                            step={currency === 'CLP' ? '1' : '0.01'}
+                            value={planTargetFeeInput}
+                            onChange={(e) => setPlanTargetFeeInput(e.target.value)}
+                            disabled={savingPlan}
+                            placeholder={
+                              selectedPlanOption
+                                ? `Vacío = ${selectedPlanOption.totalAmount}`
+                                : 'Ej: 1800'
+                            }
+                            className="w-full sm:w-56 px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs font-mono text-slate-800 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none"
+                          />
+                        </div>
+                      )}
+
+                      {planError && (
+                        <div className="p-2.5 bg-red-50 border border-red-200 rounded-lg text-red-700 text-xs flex items-center gap-1.5">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                          <span>{planError}</span>
+                        </div>
+                      )}
+
+                      <p className="text-[11px] text-slate-500">
+                        Al guardar, los saldos, la deuda vencida y el estado financiero se
+                        recalcularán automáticamente.
+                      </p>
+
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingPlan(false);
+                            setPlanError(null);
+                          }}
+                          disabled={savingPlan}
+                          className="px-3 py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg text-xs font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleSavePlan()}
+                          disabled={savingPlan || loadingPlans}
+                          className="px-3.5 py-1.5 bg-[#001558] hover:bg-[#002080] text-white rounded-lg text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                        >
+                          {savingPlan && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                          Guardar Plan
+                        </button>
                       </div>
                     </div>
                   )}
                 </div>
-              )}
+
+                {showCalendarPreview && data.calendarUrl && (
+                  <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs animate-in fade-in zoom-in-95 duration-150">
+                    <div className="flex justify-between items-center mb-3 pb-2 border-b border-slate-200">
+                      <span className="text-xs font-bold text-[#001558] flex items-center gap-1.5">
+                        <Calendar className="w-4 h-4 text-[#FEB135]" />
+                        Calendario Oficial de Cuotas ({data.feeEnrollmentType || data.feeType || 'Participante'})
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={data.calendarUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-[11px] text-[#001558] font-bold hover:underline flex items-center gap-1 mr-2"
+                        >
+                          <ExternalLink className="w-3 h-3" />
+                          Pantalla completa
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setShowCalendarPreview(false)}
+                          className="text-slate-600 hover:text-[#001558] text-xs px-2 py-0.5 rounded bg-slate-100 cursor-pointer font-semibold"
+                        >
+                          Cerrar ✕
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex justify-center p-2 bg-[#F5F6F8] rounded-lg border border-slate-200">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={data.calendarUrl}
+                        alt="Calendario de Cuotas Oficial"
+                        className="max-h-96 w-auto rounded object-contain shadow-sm"
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {/* Plan de Cuotas e Imputación */}
               {fin.breakdown.length > 0 && (

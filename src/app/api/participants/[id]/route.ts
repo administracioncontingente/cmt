@@ -1,7 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
-import { calculateFinancialSummary, resolveParticipantTargetAmount } from '@/lib/finance';
+import {
+  calculateFinancialSummary,
+  computeSheetSyncFields,
+  derivePlanMetadata,
+  resolveParticipantTargetAmount,
+} from '@/lib/finance';
 import { formatRut, cleanRut } from '@/lib/rut';
 import {
   apiErrorResponse,
@@ -208,69 +213,288 @@ export async function PUT(
       withdrawnAtUpdate = todaySantiagoDateUtc();
     }
 
-    const updated = await prisma.participant.update({
-      where: { id },
-      data: {
-        rut: formattedRut,
-        rutClean: cleanR,
-        firstName: typeof body.firstName === 'string' && body.firstName.trim() ? body.firstName.trim() : existing.firstName,
-        lastName: typeof body.lastName === 'string' && body.lastName.trim() ? body.lastName.trim() : existing.lastName,
-        secondLastName: optUpdate(body.secondLastName, existing.secondLastName),
-        email: typeof body.email === 'string' && body.email.trim() ? body.email.trim().toLowerCase() : existing.email,
-        phone: optUpdate(body.phone, existing.phone),
-        birthDate: birthDateUpdate,
-        gender: optUpdate(body.gender, existing.gender),
-        address: optUpdate(body.address, existing.address),
-        commune: optUpdate(body.commune, existing.commune),
-        city: optUpdate(body.city, existing.city),
-        nationality: optUpdate(body.nationality, existing.nationality),
-        dietaryRestrictions: optUpdate(body.dietaryRestrictions, existing.dietaryRestrictions),
-        medicalNotes: optUpdate(body.medicalNotes, existing.medicalNotes),
-        guardianName: optUpdate(body.guardianName, existing.guardianName),
-        guardianPhone: optUpdate(body.guardianPhone, existing.guardianPhone),
-        guardianEmail: optUpdate(body.guardianEmail, existing.guardianEmail),
-        scoutZone: optUpdate(body.scoutZone, existing.scoutZone),
-        scoutDistrict: optUpdate(body.scoutDistrict, existing.scoutDistrict),
-        scoutGroup: optUpdate(body.scoutGroup, existing.scoutGroup),
-        contingentRole: typeof body.contingentRole === 'string' && body.contingentRole.trim() ? body.contingentRole.trim() : existing.contingentRole,
-        status: nextStatus,
-        withdrawnAt: withdrawnAtUpdate,
-        unitOrPatrol: optUpdate(body.unitOrPatrol, existing.unitOrPatrol),
-        cupoCode: optUpdate(body.cupoCode, existing.cupoCode),
-        unit: optUpdate(body.unit, existing.unit),
-        unitName: optUpdate(body.unitName, existing.unitName),
-        patrol: optUpdate(body.patrol, existing.patrol),
-        patrolName: optUpdate(body.patrolName, existing.patrolName),
-        isPatrolLeaderAdult:
-          typeof body.isPatrolLeaderAdult === 'boolean'
-            ? body.isPatrolLeaderAdult
-            : existing.isPatrolLeaderAdult,
-        isUnitLeader:
-          typeof body.isUnitLeader === 'boolean'
-            ? body.isUnitLeader
-            : existing.isUnitLeader,
-        uniformSize: optUpdate(body.uniformSize, existing.uniformSize),
-        polandRegistered: optUpdate(body.polandRegistered, existing.polandRegistered),
-        targetFeeUSD: body.targetFeeUSD !== undefined ? parseOptionalFloat(body.targetFeeUSD) : existing.targetFeeUSD,
-        notes: optUpdate(body.notes, existing.notes),
-      },
-      include: participantDetailInclude,
+    let planUpdateData: {
+      planId?: string | null;
+      feeType?: string | null;
+      feeEnrollmentType?: string | null;
+      calendarUrl?: string | null;
+    } = {};
+
+    if (body.planId !== undefined) {
+      let resolvedPlan = null;
+      if (body.planId === null || body.planId === '') {
+        resolvedPlan = null;
+      } else if (typeof body.planId === 'string' && body.planId.trim()) {
+        resolvedPlan = await prisma.paymentPlan.findFirst({
+          where: {
+            id: body.planId.trim(),
+            ...(existing.eventId ? { eventId: existing.eventId } : {}),
+          },
+          include: {
+            installments: { orderBy: { installmentNumber: 'asc' } },
+          },
+        });
+        if (!resolvedPlan) {
+          return NextResponse.json(
+            { error: 'Plan de pagos no encontrado para este evento' },
+            { status: 400 }
+          );
+        }
+      } else {
+        return NextResponse.json(
+          { error: 'Identificador de plan de pagos inválido' },
+          { status: 400 }
+        );
+      }
+
+      const nextPlanId = resolvedPlan ? resolvedPlan.id : null;
+      if (nextPlanId !== existing.planId) {
+        const planMeta = derivePlanMetadata(resolvedPlan);
+        planUpdateData = {
+          planId: nextPlanId,
+          feeType: planMeta.feeType,
+          feeEnrollmentType: planMeta.feeEnrollmentType,
+          calendarUrl: planMeta.calendarUrl,
+        };
+      }
+    }
+
+    const nextTargetFee =
+      body.targetFeeUSD !== undefined
+        ? parseOptionalFloat(body.targetFeeUSD)
+        : existing.targetFeeUSD;
+
+    const { finalParticipant, sync } = await prisma.$transaction(async (tx) => {
+      const updated = await tx.participant.update({
+        where: { id },
+        data: {
+          rut: formattedRut,
+          rutClean: cleanR,
+          firstName: typeof body.firstName === 'string' && body.firstName.trim() ? body.firstName.trim() : existing.firstName,
+          lastName: typeof body.lastName === 'string' && body.lastName.trim() ? body.lastName.trim() : existing.lastName,
+          secondLastName: optUpdate(body.secondLastName, existing.secondLastName),
+          email: typeof body.email === 'string' && body.email.trim() ? body.email.trim().toLowerCase() : existing.email,
+          phone: optUpdate(body.phone, existing.phone),
+          birthDate: birthDateUpdate,
+          gender: optUpdate(body.gender, existing.gender),
+          address: optUpdate(body.address, existing.address),
+          commune: optUpdate(body.commune, existing.commune),
+          city: optUpdate(body.city, existing.city),
+          nationality: optUpdate(body.nationality, existing.nationality),
+          dietaryRestrictions: optUpdate(body.dietaryRestrictions, existing.dietaryRestrictions),
+          medicalNotes: optUpdate(body.medicalNotes, existing.medicalNotes),
+          guardianName: optUpdate(body.guardianName, existing.guardianName),
+          guardianPhone: optUpdate(body.guardianPhone, existing.guardianPhone),
+          guardianEmail: optUpdate(body.guardianEmail, existing.guardianEmail),
+          scoutZone: optUpdate(body.scoutZone, existing.scoutZone),
+          scoutDistrict: optUpdate(body.scoutDistrict, existing.scoutDistrict),
+          scoutGroup: optUpdate(body.scoutGroup, existing.scoutGroup),
+          contingentRole: typeof body.contingentRole === 'string' && body.contingentRole.trim() ? body.contingentRole.trim() : existing.contingentRole,
+          status: nextStatus,
+          withdrawnAt: withdrawnAtUpdate,
+          unitOrPatrol: optUpdate(body.unitOrPatrol, existing.unitOrPatrol),
+          cupoCode: optUpdate(body.cupoCode, existing.cupoCode),
+          unit: optUpdate(body.unit, existing.unit),
+          unitName: optUpdate(body.unitName, existing.unitName),
+          patrol: optUpdate(body.patrol, existing.patrol),
+          patrolName: optUpdate(body.patrolName, existing.patrolName),
+          isPatrolLeaderAdult:
+            typeof body.isPatrolLeaderAdult === 'boolean'
+              ? body.isPatrolLeaderAdult
+              : existing.isPatrolLeaderAdult,
+          isUnitLeader:
+            typeof body.isUnitLeader === 'boolean'
+              ? body.isUnitLeader
+              : existing.isUnitLeader,
+          uniformSize: optUpdate(body.uniformSize, existing.uniformSize),
+          polandRegistered: optUpdate(body.polandRegistered, existing.polandRegistered),
+          targetFeeUSD: nextTargetFee,
+          ...planUpdateData,
+          notes: optUpdate(body.notes, existing.notes),
+        },
+        include: participantDetailInclude,
+      });
+
+      const computed = computeSheetSyncFields({
+        installments: updated.plan?.installments || [],
+        payments: updated.payments || [],
+        targetFeeUSD: updated.targetFeeUSD,
+        planTotalAmount: updated.plan?.totalAmount,
+        currentStatus: updated.status,
+      });
+
+      const synced = await tx.participant.update({
+        where: { id },
+        data: {
+          totalPaidSheet: computed.totalPaidSheet,
+          dueToDateUSD: computed.dueToDateUSD,
+          debtFinalUSD: computed.debtFinalUSD,
+          debtToDateUSD: computed.debtToDateUSD,
+          overpaymentUSD: computed.overpaymentUSD,
+          financialStatusSheet: computed.financialStatusSheet,
+        },
+        include: participantDetailInclude,
+      });
+
+      return { finalParticipant: synced, sync: computed };
     });
 
-    const totalAmount = resolveParticipantTargetAmount(
-      updated.targetFeeUSD,
-      updated.plan?.totalAmount
-    );
-
-    const financial = calculateFinancialSummary(
-      updated.plan?.installments || [],
-      updated.payments || [],
-      totalAmount
-    );
-
-    return NextResponse.json({ participant: { ...updated, financial } });
+    return NextResponse.json({
+      participant: { ...finalParticipant, financial: sync.financial },
+    });
   } catch (error: unknown) {
     return apiErrorResponse(error, 'Error al actualizar participante', 500);
+  }
+}
+
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const user = await getCurrentUser();
+  if (!user) {
+    return NextResponse.json({ error: 'No autorizado' }, { status: 401 });
+  }
+
+  const { id } = await params;
+
+  try {
+    const existing = await prisma.participant.findUnique({ where: { id } });
+    if (!existing) {
+      return NextResponse.json(
+        { error: 'Participante no encontrado' },
+        { status: 404 }
+      );
+    }
+
+    if (existing.eventId) {
+      const perms = getEventPermissions(user, existing.eventId);
+      if (
+        !perms.canManageFinance &&
+        !perms.canEditParticipants &&
+        !perms.isEventAdmin
+      ) {
+        return NextResponse.json(
+          { error: 'No tienes permisos para modificar el plan de pagos en este evento' },
+          { status: 403 }
+        );
+      }
+    } else if (user.role !== 'SUPER_ADMIN') {
+      return NextResponse.json(
+        { error: 'No tienes acceso a este participante' },
+        { status: 403 }
+      );
+    }
+
+    const body = (await req.json()) as Record<string, unknown>;
+    const updateData: {
+      planId?: string | null;
+      feeType?: string | null;
+      feeEnrollmentType?: string | null;
+      calendarUrl?: string | null;
+      targetFeeUSD?: number | null;
+    } = {};
+
+    let selectedPlan: {
+      id: string;
+      name: string;
+      description: string | null;
+      roleKey: string;
+      totalAmount: number;
+    } | null = null;
+
+    if (body.planId !== undefined) {
+      if (body.planId === null || body.planId === '') {
+        selectedPlan = null;
+      } else if (typeof body.planId === 'string' && body.planId.trim()) {
+        const foundPlan = await prisma.paymentPlan.findFirst({
+          where: {
+            id: body.planId.trim(),
+            ...(existing.eventId ? { eventId: existing.eventId } : {}),
+          },
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            roleKey: true,
+            totalAmount: true,
+          },
+        });
+        if (!foundPlan) {
+          return NextResponse.json(
+            { error: 'Plan de pagos no encontrado para este evento' },
+            { status: 400 }
+          );
+        }
+        selectedPlan = foundPlan;
+      } else {
+        return NextResponse.json(
+          { error: 'Identificador de plan de pagos inválido' },
+          { status: 400 }
+        );
+      }
+
+      const planMeta = derivePlanMetadata(selectedPlan);
+      updateData.planId = selectedPlan ? selectedPlan.id : null;
+      updateData.feeType = planMeta.feeType;
+      updateData.feeEnrollmentType = planMeta.feeEnrollmentType;
+      updateData.calendarUrl = planMeta.calendarUrl;
+    }
+
+    const syncTargetFeeToPlan = Boolean(body.syncTargetFeeToPlan);
+    if (syncTargetFeeToPlan && selectedPlan) {
+      updateData.targetFeeUSD = selectedPlan.totalAmount;
+    } else if (body.targetFeeUSD !== undefined) {
+      if (body.targetFeeUSD === null || body.targetFeeUSD === '') {
+        updateData.targetFeeUSD = null;
+      } else {
+        const parsed = parseOptionalFloat(body.targetFeeUSD);
+        if (parsed === null || Number.isNaN(parsed) || parsed < 0) {
+          return NextResponse.json(
+            { error: 'La cuota objetivo debe ser un número válido mayor o igual a 0' },
+            { status: 400 }
+          );
+        }
+        updateData.targetFeeUSD = parsed;
+      }
+    }
+
+    const { finalParticipant, sync } = await prisma.$transaction(async (tx) => {
+      const updated = await tx.participant.update({
+        where: { id },
+        data: updateData,
+        include: participantDetailInclude,
+      });
+
+      const computed = computeSheetSyncFields({
+        installments: updated.plan?.installments || [],
+        payments: updated.payments || [],
+        targetFeeUSD: updated.targetFeeUSD,
+        planTotalAmount: updated.plan?.totalAmount,
+        currentStatus: updated.status,
+      });
+
+      const synced = await tx.participant.update({
+        where: { id },
+        data: {
+          totalPaidSheet: computed.totalPaidSheet,
+          dueToDateUSD: computed.dueToDateUSD,
+          debtFinalUSD: computed.debtFinalUSD,
+          debtToDateUSD: computed.debtToDateUSD,
+          overpaymentUSD: computed.overpaymentUSD,
+          financialStatusSheet: computed.financialStatusSheet,
+        },
+        include: participantDetailInclude,
+      });
+
+      return { finalParticipant: synced, sync: computed };
+    });
+
+    return NextResponse.json({
+      participant: { ...finalParticipant, financial: sync.financial },
+    });
+  } catch (error: unknown) {
+    return apiErrorResponse(error, 'Error al actualizar el plan de pagos', 500);
   }
 }
 

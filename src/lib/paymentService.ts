@@ -220,6 +220,7 @@ export async function recalculateParticipantSync(
     where: { id: participantId },
     data: {
       totalPaidSheet: sync.totalPaidSheet,
+      dueToDateUSD: sync.dueToDateUSD,
       debtFinalUSD: sync.debtFinalUSD,
       debtToDateUSD: sync.debtToDateUSD,
       overpaymentUSD: sync.overpaymentUSD,

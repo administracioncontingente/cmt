@@ -124,7 +124,7 @@ export function calculateFinancialSummary(
     };
   });
 
-  dueToDate = totalRequired === 0 ? 0 : round2(dueToDate);
+  dueToDate = totalRequired === 0 ? 0 : round2(Math.min(totalRequired, dueToDate));
   const overdueAmount = totalRequired === 0 ? 0 : round2(Math.max(0, dueToDate - totalPaid));
   const isOverdue = overdueAmount > 0;
   if (totalRequired === 0) {
@@ -159,6 +159,7 @@ export function matchesHealthFilter(
   participant: {
     status: string;
     financialStatusSheet?: string | null;
+    debtFinalUSD?: number | null;
     overpaymentUSD?: number | null;
     financial: FinancialSummary;
   },
@@ -168,20 +169,37 @@ export function matchesHealthFilter(
   if (health === 'AL_DIA') {
     return (
       participant.financialStatusSheet === 'Al Día' ||
-      participant.financial.health === 'AL_DIA'
+      participant.financialStatusSheet === 'Adeuda' ||
+      (participant.financialStatusSheet !== 'Moroso' &&
+        participant.financialStatusSheet !== 'BAJA' &&
+        participant.financial.health === 'AL_DIA')
     );
   }
-  if (health === 'EN_MORA') {
+  if (health === 'ADEUDA') {
     return (
       participant.financialStatusSheet === 'Adeuda' ||
-      participant.financial.health === 'EN_MORA'
+      (participant.status !== 'RETIRADO' &&
+        participant.financialStatusSheet !== 'Moroso' &&
+        (participant.debtFinalUSD ?? participant.financial.balanceRemaining) > 0 &&
+        !participant.financial.isOverdue)
+    );
+  }
+  if (health === 'EN_MORA' || health === 'MOROSO') {
+    return (
+      participant.financialStatusSheet === 'Moroso' ||
+      (participant.financialStatusSheet !== 'Total Pagado' &&
+        participant.financialStatusSheet !== 'Sobrepago' &&
+        participant.financialStatusSheet !== 'BAJA' &&
+        participant.financialStatusSheet !== 'Adeuda' &&
+        participant.financial.health === 'EN_MORA')
     );
   }
   if (health === 'PAGADO_TOTAL') {
     return (
       participant.financialStatusSheet === 'Total Pagado' ||
       participant.financialStatusSheet === 'Sobrepago' ||
-      participant.financial.health === 'PAGADO_TOTAL'
+      (participant.financialStatusSheet !== 'BAJA' &&
+        participant.financial.health === 'PAGADO_TOTAL')
     );
   }
   if (health === 'SOBREPAGO') {
@@ -221,24 +239,77 @@ export function computeSheetSyncFields(params: {
   const financial = calculateFinancialSummary(params.installments, params.payments, target);
   const overpaymentUSD = round2(Math.max(0, financial.totalPaid - target));
 
-  let financialStatusSheet = 'Al Día';
+  let financialStatusSheet = 'Total Pagado';
   if (params.currentStatus === 'RETIRADO') {
     financialStatusSheet = 'BAJA';
   } else if (overpaymentUSD > 0) {
     financialStatusSheet = 'Sobrepago';
-  } else if (financial.isFullyPaid) {
+  } else if (financial.balanceRemaining <= 0) {
     financialStatusSheet = 'Total Pagado';
-  } else if (financial.isOverdue) {
+  } else if (financial.overdueAmount > 0) {
+    financialStatusSheet = 'Moroso';
+  } else if (financial.balanceRemaining > 0) {
     financialStatusSheet = 'Adeuda';
   }
 
   return {
     totalPaidSheet: financial.totalPaid,
+    dueToDateUSD: financial.dueToDate,
     debtFinalUSD: financial.balanceRemaining,
     debtToDateUSD: financial.overdueAmount,
     overpaymentUSD,
     financialStatusSheet,
     financial,
+  };
+}
+
+const VALID_CALENDAR_CODES = new Set([
+  'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'n', 'o',
+]);
+
+const ROLE_KEY_CALENDAR_SLUGS: Record<string, string> = {
+  JOVEN: 'participante',
+  DIRIGENTE: 'responsable',
+  IST: 'ist',
+  CMT: 'cmt',
+};
+
+/**
+ * Derives feeType, feeEnrollmentType, and official calendar image path from a PaymentPlan.
+ */
+export function derivePlanMetadata(
+  plan: { name: string; description?: string | null; roleKey: string } | null
+): {
+  feeType: string | null;
+  feeEnrollmentType: string | null;
+  calendarUrl: string | null;
+} {
+  if (!plan) {
+    return {
+      feeType: null,
+      feeEnrollmentType: null,
+      calendarUrl: null,
+    };
+  }
+
+  const feeType =
+    plan.description?.trim() ||
+    plan.name.split('—')[0]?.trim() ||
+    plan.name.trim();
+  const feeEnrollmentType = plan.name.replace(/\s*—\s*/g, ' ').trim();
+
+  const prefixMatch = feeType.trim().match(/^([A-Za-z])\s*:/);
+  const code = prefixMatch ? prefixMatch[1].toLowerCase() : '';
+  const roleSlug = ROLE_KEY_CALENDAR_SLUGS[plan.roleKey.toUpperCase()];
+  const calendarUrl =
+    VALID_CALENDAR_CODES.has(code) && roleSlug
+      ? `/calendarios/${code}_${roleSlug}.jpg`
+      : null;
+
+  return {
+    feeType,
+    feeEnrollmentType,
+    calendarUrl,
   };
 }
 

@@ -3217,9 +3217,15 @@ function PortalParticipanteContent() {
 
               <div
                 className={`p-4 rounded-2xl border shadow-xs ${
-                  fin.isOverdue || participant.financialStatusSheet === 'Adeuda'
+                  participant.financialStatusSheet === 'Moroso' ||
+                  (participant.financialStatusSheet !== 'Total Pagado' &&
+                    participant.financialStatusSheet !== 'Sobrepago' &&
+                    participant.financialStatusSheet !== 'Adeuda' &&
+                    fin.isOverdue)
                     ? 'bg-red-50 border-red-200 border-l-4 border-l-red-500'
-                    : 'bg-white border-slate-200'
+                    : participant.financialStatusSheet === 'Adeuda'
+                      ? 'bg-amber-50 border-amber-200 border-l-4 border-l-amber-500'
+                      : 'bg-white border-slate-200'
                 }`}
               >
                 <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">
@@ -3227,18 +3233,23 @@ function PortalParticipanteContent() {
                 </span>
                 <p
                   className={`text-lg font-black mt-1 ${
-                    fin.isOverdue ||
-                    participant.financialStatusSheet === 'Adeuda'
+                    participant.financialStatusSheet === 'Moroso' ||
+                    (participant.financialStatusSheet !== 'Total Pagado' &&
+                      participant.financialStatusSheet !== 'Sobrepago' &&
+                      participant.financialStatusSheet !== 'Adeuda' &&
+                      fin.isOverdue)
                       ? 'text-red-700'
-                      : 'text-[#001558]'
+                      : participant.financialStatusSheet === 'Adeuda'
+                        ? 'text-amber-800'
+                        : 'text-[#001558]'
                   }`}
                 >
                   {participant.financialStatusSheet ||
                     (fin.isFullyPaid
                       ? 'Total Pagado'
                       : fin.isOverdue
-                        ? 'Adeuda'
-                        : 'Al Día')}
+                        ? 'Moroso'
+                        : 'Adeuda')}
                 </p>
                 <p className="text-[11px] text-slate-600 mt-0.5">
                   {fin.overdueAmount > 0

@@ -574,7 +574,7 @@ export function ExecutiveDashboard() {
                   />
                   <div
                     className="bg-red-500 h-full"
-                    title={`En Mora / Adeuda: ${data.finance.counts.enMora}`}
+                    title={`Moroso: ${data.finance.counts.enMora}`}
                     style={{
                       width: `${(data.finance.counts.enMora / financeTotalClassified) * 100}%`,
                     }}
@@ -589,11 +589,11 @@ export function ExecutiveDashboard() {
               </span>
               <span className="inline-flex items-center gap-1.5 text-[#001558]">
                 <span className="w-2.5 h-2.5 rounded-full bg-[#001558]" />
-                Al Día: {data.finance.counts.alDia}
+                Al Día / Adeuda: {data.finance.counts.alDia}
               </span>
               <span className="inline-flex items-center gap-1.5 text-red-700">
                 <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-                Adeuda: {data.finance.counts.enMora}
+                Moroso: {data.finance.counts.enMora}
               </span>
             </div>
           </div>
