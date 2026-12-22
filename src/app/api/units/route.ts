@@ -86,6 +86,8 @@ export async function GET(req: NextRequest) {
           patrolCode: true,
           isPatrolLeaderAdult: true,
           isUnitLeader: true,
+          scoutGroup: true,
+          scoutDistrict: true,
         },
       }),
     ]);
@@ -101,6 +103,8 @@ export async function GET(req: NextRequest) {
       isUnitLeader: boolean;
       email: string | null;
       phone: string | null;
+      scoutGroup: string | null;
+      scoutDistrict: string | null;
     }
 
     interface PatrolBucket {
@@ -177,6 +181,8 @@ export async function GET(req: NextRequest) {
         isUnitLeader: p.isUnitLeader,
         email: p.email,
         phone: p.phone,
+        scoutGroup: p.scoutGroup?.trim() || null,
+        scoutDistrict: p.scoutDistrict?.trim() || null,
       };
       uBucket.members.push(memberObj);
 
@@ -596,7 +602,36 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
-    // 9. Assign / Move Member to Unit & Patrol
+    // 9. Assign / Move Member(s) to Unit & Patrol
+    const buildMoveData = (
+      unitName: string,
+      patrolName: string,
+      patrolCode: string | null
+    ) => {
+      const resolvedUnitName =
+        unitName === 'Sin Unidad Asignada' ? null : unitName;
+      const resolvedPatrolName =
+        !resolvedUnitName || !patrolName || patrolName === 'Sin Patrulla'
+          ? null
+          : patrolName;
+      const resolvedPatrolCode = resolvedPatrolName ? patrolCode : null;
+      const resolvedUnitOrPatrol =
+        resolvedUnitName && resolvedPatrolName
+          ? `${resolvedUnitName} - ${resolvedPatrolName}`
+          : resolvedUnitName;
+
+      return {
+        unitName: resolvedUnitName,
+        ...(resolvedUnitName === null ? { unit: null } : {}),
+        patrolName: resolvedPatrolName,
+        ...(resolvedPatrolName === null ? { patrol: null } : {}),
+        patrolCode: resolvedPatrolCode,
+        unitOrPatrol: resolvedUnitOrPatrol,
+        isUnitLeader: false,
+        isPatrolLeaderAdult: false,
+      };
+    };
+
     if (action === 'assignMember') {
       const participantId =
         typeof body.participantId === 'string' ? body.participantId.trim() : '';
@@ -614,17 +649,41 @@ export async function POST(req: NextRequest) {
 
       await prisma.participant.updateMany({
         where: { id: participantId, eventId },
-        data: {
-          unitName: unitName === 'Sin Unidad Asignada' ? null : unitName,
-          patrolName:
-            !patrolName || patrolName === 'Sin Patrulla' ? null : patrolName,
-          patrolCode,
-          isUnitLeader: false,
-          isPatrolLeaderAdult: false,
-        },
+        data: buildMoveData(unitName, patrolName, patrolCode),
       });
 
       return NextResponse.json({ ok: true });
+    }
+
+    if (action === 'assignMembers') {
+      const rawIds = Array.isArray(body.participantIds) ? body.participantIds : [];
+      const participantIds = Array.from(
+        new Set(
+          rawIds
+            .filter((v): v is string => typeof v === 'string')
+            .map((v) => v.trim())
+            .filter(Boolean)
+        )
+      );
+      const unitName = typeof body.unitName === 'string' ? body.unitName.trim() : '';
+      const patrolName =
+        typeof body.patrolName === 'string' ? body.patrolName.trim() : '';
+      const patrolCode =
+        typeof body.patrolCode === 'string' ? body.patrolCode.trim() || null : null;
+
+      if (participantIds.length === 0 || !unitName) {
+        return NextResponse.json(
+          { error: 'Participantes y unidad son obligatorios' },
+          { status: 400 }
+        );
+      }
+
+      const result = await prisma.participant.updateMany({
+        where: { id: { in: participantIds }, eventId },
+        data: buildMoveData(unitName, patrolName, patrolCode),
+      });
+
+      return NextResponse.json({ ok: true, movedCount: result.count });
     }
 
     return NextResponse.json({ error: 'Acción no soportada' }, { status: 400 });
