@@ -149,7 +149,14 @@ function UnidadesContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [data, setData] = useState<UnitsResponse | null>(null);
   const [search, setSearch] = useState('');
-  const [filterMode, setFilterMode] = useState<'ALL' | 'PENDING' | 'MULTI_ADULT'>('ALL');
+  const [filterMode, setFilterMode] = useState<
+    | 'ALL'
+    | 'PENDING'
+    | 'MULTI_ADULT'
+    | 'PATROL_OVER_10'
+    | 'PATROL_UNDER_10'
+    | 'PATROL_NOT_10'
+  >('ALL');
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
   // Unit modal
@@ -513,6 +520,15 @@ function UnidadesContent() {
         if (!hasPending) return false;
       } else if (filterMode === 'MULTI_ADULT') {
         if (!u.patrols.some((p) => p.hasMultipleAdults)) return false;
+      } else if (filterMode === 'PATROL_OVER_10') {
+        if (!u.patrols.some((p) => p.isAssignedPatrol && p.memberCount > 10))
+          return false;
+      } else if (filterMode === 'PATROL_UNDER_10') {
+        if (!u.patrols.some((p) => p.isAssignedPatrol && p.memberCount < 10))
+          return false;
+      } else if (filterMode === 'PATROL_NOT_10') {
+        if (!u.patrols.some((p) => p.isAssignedPatrol && p.memberCount !== 10))
+          return false;
       }
       if (!q) return true;
       return (
@@ -691,13 +707,24 @@ function UnidadesContent() {
           <select
             value={filterMode}
             onChange={(e) =>
-              setFilterMode(e.target.value as 'ALL' | 'PENDING' | 'MULTI_ADULT')
+              setFilterMode(
+                e.target.value as
+                  | 'ALL'
+                  | 'PENDING'
+                  | 'MULTI_ADULT'
+                  | 'PATROL_OVER_10'
+                  | 'PATROL_UNDER_10'
+                  | 'PATROL_NOT_10'
+              )
             }
             className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
           >
             <option value="ALL">Todas las Unidades</option>
             <option value="PENDING">Con Responsables Pendientes</option>
             <option value="MULTI_ADULT">Con Patrullas de +1 Adulto</option>
+            <option value="PATROL_OVER_10">Con Patrullas de +10 Integrantes</option>
+            <option value="PATROL_UNDER_10">Con Patrullas de -10 Integrantes</option>
+            <option value="PATROL_NOT_10">Con Patrullas ≠ 10 Integrantes</option>
           </select>
         </div>
 
