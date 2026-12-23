@@ -21,6 +21,7 @@ import {
   parseOptionalFloat,
   todaySantiagoDateUtc,
 } from '@/lib/apiUtils';
+import { resolveTerritorialSelection } from '@/lib/territorial';
 
 type ParticipantSortField = 'name' | 'paid' | 'remaining' | 'role';
 type SortDirection = 'asc' | 'desc';
@@ -362,6 +363,8 @@ export async function POST(req: NextRequest) {
       currentStatus: statusValue,
     });
 
+    const territorial = await resolveTerritorialSelection(body);
+
     const newParticipant = await prisma.participant.create({
       data: {
         id: `p_${cleanedRut.toLowerCase()}_${Date.now()}`,
@@ -384,9 +387,12 @@ export async function POST(req: NextRequest) {
         guardianName: optStr(body.guardianName),
         guardianPhone: optStr(body.guardianPhone),
         guardianEmail: optStr(body.guardianEmail),
-        scoutZone: optStr(body.scoutZone),
-        scoutDistrict: optStr(body.scoutDistrict),
-        scoutGroup: optStr(body.scoutGroup),
+        scoutZone: territorial.scoutZone,
+        scoutZoneId: territorial.scoutZoneId,
+        scoutDistrict: territorial.scoutDistrict,
+        scoutDistrictId: territorial.scoutDistrictId,
+        scoutGroup: territorial.scoutGroup,
+        scoutGroupId: territorial.scoutGroupId,
         contingentRole: rawRole,
         status: statusValue,
         withdrawnAt: parsedWithdrawnAt,

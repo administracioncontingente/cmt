@@ -1,0 +1,4364 @@
+{
+  "zones": [
+    "Aconcagua",
+    "Nacional",
+    "Antofagasta",
+    "Arica",
+    "Atacama",
+    "Aysen",
+    "De La Frontera",
+    "De Los Lagos",
+    "De Los Rios",
+    "Del Bio Bio",
+    "Del Libertador",
+    "Equipo Nacional",
+    "Iquique",
+    "Magallanes",
+    "Maule",
+    "Norte Verde",
+    "Ñuble",
+    "Reloncavi",
+    "Santiago Cajón Del Maipo",
+    "Santiago Centro",
+    "Santiago Cordillera",
+    "Santiago La Florida",
+    "Santiago Maipo",
+    "Santiago Norte",
+    "Santiago Oeste",
+    "Santiago Oriente",
+    "Santiago Sur",
+    "Valparaíso"
+  ],
+  "districts": [
+    {
+      "zone": "Aconcagua",
+      "name": "Llay Llay"
+    },
+    {
+      "zone": "Aconcagua",
+      "name": "San Felipe"
+    },
+    {
+      "zone": "Nacional",
+      "name": "Registro Individual Nacional"
+    },
+    {
+      "zone": "Antofagasta",
+      "name": "Antofagasta Coloso"
+    },
+    {
+      "zone": "Antofagasta",
+      "name": "Antofagasta La Portada"
+    },
+    {
+      "zone": "Antofagasta",
+      "name": "Dirección"
+    },
+    {
+      "zone": "Antofagasta",
+      "name": "El Loa"
+    },
+    {
+      "zone": "Antofagasta",
+      "name": "Equipo Zona Antofagasta"
+    },
+    {
+      "zone": "Arica",
+      "name": "Arica"
+    },
+    {
+      "zone": "Atacama",
+      "name": "Copayapu"
+    },
+    {
+      "zone": "Atacama",
+      "name": "Incaripe"
+    },
+    {
+      "zone": "Atacama",
+      "name": "Valle Del Huasco"
+    },
+    {
+      "zone": "Aysen",
+      "name": "Coyhaique"
+    },
+    {
+      "zone": "De La Frontera",
+      "name": "Cautin"
+    },
+    {
+      "zone": "De La Frontera",
+      "name": "Comisiones Religiosas"
+    },
+    {
+      "zone": "De La Frontera",
+      "name": "De La Frontera"
+    },
+    {
+      "zone": "De Los Lagos",
+      "name": "Osorno"
+    },
+    {
+      "zone": "De Los Rios",
+      "name": "Equipo Zona De Los Rios"
+    },
+    {
+      "zone": "De Los Rios",
+      "name": "Valdivia"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "name": "Bio Bio"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "name": "Concepción"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "name": "Equipo Zona Del Bio Bio"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "name": "Nahuelbuta"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "name": "Rio Andalien"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "name": "Talcahuano"
+    },
+    {
+      "zone": "Del Libertador",
+      "name": "Cachapoal"
+    },
+    {
+      "zone": "Del Libertador",
+      "name": "Cipreses"
+    },
+    {
+      "zone": "Del Libertador",
+      "name": "Colchagua"
+    },
+    {
+      "zone": "Del Libertador",
+      "name": "Equipo Zona Del Libertador"
+    },
+    {
+      "zone": "Del Libertador",
+      "name": "O´Higgins"
+    },
+    {
+      "zone": "Equipo Nacional",
+      "name": "Registro Individual"
+    },
+    {
+      "zone": "Equipo Nacional",
+      "name": "Registros Individuales"
+    },
+    {
+      "zone": "Iquique",
+      "name": "Alto Hospicio"
+    },
+    {
+      "zone": "Iquique",
+      "name": "Cavancha Iquique"
+    },
+    {
+      "zone": "Iquique",
+      "name": "Cerro Tarapaca"
+    },
+    {
+      "zone": "Iquique",
+      "name": "Equipo Zona Iquique"
+    },
+    {
+      "zone": "Magallanes",
+      "name": "Punta Arenas"
+    },
+    {
+      "zone": "Maule",
+      "name": "Constitucion"
+    },
+    {
+      "zone": "Maule",
+      "name": "Curico"
+    },
+    {
+      "zone": "Maule",
+      "name": "Equipo Zona Maule"
+    },
+    {
+      "zone": "Maule",
+      "name": "Linares"
+    },
+    {
+      "zone": "Maule",
+      "name": "Talca"
+    },
+    {
+      "zone": "Norte Verde",
+      "name": "Choapa"
+    },
+    {
+      "zone": "Norte Verde",
+      "name": "Coquimbo"
+    },
+    {
+      "zone": "Norte Verde",
+      "name": "Diaguitas"
+    },
+    {
+      "zone": "Norte Verde",
+      "name": "Valle Del Limari"
+    },
+    {
+      "zone": "Ñuble",
+      "name": "Ñuble"
+    },
+    {
+      "zone": "Reloncavi",
+      "name": "Chiloe"
+    },
+    {
+      "zone": "Reloncavi",
+      "name": "Lago Llanquihue"
+    },
+    {
+      "zone": "Reloncavi",
+      "name": "Puerto Montt"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "name": "Camilo Henriquez"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "name": "Equipo Zona Santiago Cajon Del Maipo"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "name": "Las Vizcachas"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "name": "Puente Alto Poniente"
+    },
+    {
+      "zone": "Santiago Centro",
+      "name": "Cerro Huelén"
+    },
+    {
+      "zone": "Santiago Centro",
+      "name": "Equipo Zona Santiago Centro"
+    },
+    {
+      "zone": "Santiago Centro",
+      "name": "Providencia"
+    },
+    {
+      "zone": "Santiago Centro",
+      "name": "Santiago Centro"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "name": "Apoquindo"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "name": "Equipo Zona Santiago Cordillera"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "name": "Los Leones"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "name": "Manquehue"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "name": "Vitacura"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "name": "Bellavista"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "name": "Mapurayen"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "name": "Peñimahuida"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "name": "El Bosque"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "name": "San Bernardo"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "name": "Valle Del Maipo"
+    },
+    {
+      "zone": "Santiago Norte",
+      "name": "Cerro Blanco"
+    },
+    {
+      "zone": "Santiago Norte",
+      "name": "Chacabuco"
+    },
+    {
+      "zone": "Santiago Norte",
+      "name": "Chicureo"
+    },
+    {
+      "zone": "Santiago Norte",
+      "name": "Conchalí"
+    },
+    {
+      "zone": "Santiago Norte",
+      "name": "Equipo Zona Santiago Norte"
+    },
+    {
+      "zone": "Santiago Norte",
+      "name": "Huechuraba"
+    },
+    {
+      "zone": "Santiago Norte",
+      "name": "La Cañadilla"
+    },
+    {
+      "zone": "Santiago Norte",
+      "name": "Quilicura"
+    },
+    {
+      "zone": "Santiago Norte",
+      "name": "Renca"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "name": "Cerrillos"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "name": "Equipo Zona Santiago Oeste"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "name": "Maipú Nuevo Extremo"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "name": "Melipilla"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "name": "Pila Del Ganso"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "name": "Quilamapu"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "name": "Quinta Normal - Cerro Navia"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "name": "Talakanta"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "name": "Equipo Zona Oriente"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "name": "La Reina"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "name": "Macul"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "name": "Ñuñoa"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "name": "Pedro De Valdivia"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "name": "Peñalolén"
+    },
+    {
+      "zone": "Santiago Sur",
+      "name": "La Cisterna"
+    },
+    {
+      "zone": "Santiago Sur",
+      "name": "La Granja"
+    },
+    {
+      "zone": "Santiago Sur",
+      "name": "Pedro Aguirre Cerda"
+    },
+    {
+      "zone": "Santiago Sur",
+      "name": "San Joaquín"
+    },
+    {
+      "zone": "Santiago Sur",
+      "name": "San Miguel"
+    },
+    {
+      "zone": "Santiago Sur",
+      "name": "Santa Rosa"
+    },
+    {
+      "zone": "Valparaíso",
+      "name": "Equipo Zona Valparaíso"
+    },
+    {
+      "zone": "Valparaíso",
+      "name": "Jose Francisco Vergara"
+    },
+    {
+      "zone": "Valparaíso",
+      "name": "Marga Marga"
+    },
+    {
+      "zone": "Valparaíso",
+      "name": "Michimalonco"
+    },
+    {
+      "zone": "Valparaíso",
+      "name": "Registro Individual Nacional"
+    },
+    {
+      "zone": "Valparaíso",
+      "name": "San Antonio"
+    },
+    {
+      "zone": "Valparaíso",
+      "name": "Valparaiso"
+    },
+    {
+      "zone": "Valparaíso",
+      "name": "Villa Alemana"
+    },
+    {
+      "zone": "Valparaíso",
+      "name": "Viña Del Mar"
+    }
+  ],
+  "groups": [
+    {
+      "zone": "Aconcagua",
+      "district": "Llay Llay",
+      "name": "Apache",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Aconcagua",
+      "district": "Llay Llay",
+      "name": "Llaillacan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Aconcagua",
+      "district": "Llay Llay",
+      "name": "Santo Domingo De Guzmán",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Aconcagua",
+      "district": "San Felipe",
+      "name": "Equipo Distrito San Felipe",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Aconcagua",
+      "district": "San Felipe",
+      "name": "Sagrada Familia De Nazaret",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Aconcagua",
+      "district": "San Felipe",
+      "name": "San Pedro Nolasco",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Nacional",
+      "district": "Registro Individual Nacional",
+      "name": "Embajadores",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "Ajayu Qantu",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "Antonio Rendic",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "Equipo Distrito Antofagasta Coloso",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "Guaranyan Antumapu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "Jack Adams",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "Nuestra Señora De Lourdes",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "Paul Swanne",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "Raud Inti Changa",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "San Francisco Javier",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "San Jose",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "San Luis",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "San Vicente De Paul",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta Coloso",
+      "name": "Santa Maria",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta La Portada",
+      "name": "Dragones Del Desierto",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta La Portada",
+      "name": "Gedeones Del Norte",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta La Portada",
+      "name": "Guaranyan Antumapu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta La Portada",
+      "name": "Haiti Ckaary",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta La Portada",
+      "name": "Intichigen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta La Portada",
+      "name": "Intiraymi",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta La Portada",
+      "name": "Tamarugal",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta La Portada",
+      "name": "William Wallace",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Antofagasta La Portada",
+      "name": "Gilwell",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Dirección",
+      "name": "Dirección De Programa",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "El Loa",
+      "name": "Chuquicamata",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "El Loa",
+      "name": "Nuestra Señora De La Merced",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "El Loa",
+      "name": "Sagrado Corazón De Jesus",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "El Loa",
+      "name": "San Alberto Hurtado",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "El Loa",
+      "name": "San Esteban",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "El Loa",
+      "name": "San Pedro Nolasco",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Antofagasta",
+      "district": "Equipo Zona Antofagasta",
+      "name": "Equipo Zona Antofagasta",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Arica",
+      "district": "Arica",
+      "name": "Bicentenario Jovina Naranjo Fernandez",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Arica",
+      "district": "Arica",
+      "name": "Ignacio Serrano Montaner",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Arica",
+      "district": "Arica",
+      "name": "Kori Majta Saucache",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Arica",
+      "district": "Arica",
+      "name": "Llama De La Esperanza",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Arica",
+      "district": "Arica",
+      "name": "Muchachos De San Jorge",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Arica",
+      "district": "Arica",
+      "name": "Nina Mallku",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Arica",
+      "district": "Arica",
+      "name": "San Marcos",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Arica",
+      "district": "Arica",
+      "name": "Universidad De Tarapaca",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Copayapu",
+      "name": "Leones De Don Bosco",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Copayapu",
+      "name": "Likarantay",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Copayapu",
+      "name": "Mañque Culfa",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Copayapu",
+      "name": "Megalodon De Caldera",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Copayapu",
+      "name": "Munay",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Copayapu",
+      "name": "Padre Negro",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Copayapu",
+      "name": "San Agustin De Atacama",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Copayapu",
+      "name": "San Lorenzo",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Incaripe",
+      "name": "Intisuyo",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Valle Del Huasco",
+      "name": "Aguiluchos Del Chehueque",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Valle Del Huasco",
+      "name": "Chapaq Likan Antai",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Valle Del Huasco",
+      "name": "Edmundo Quezada Araya",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Atacama",
+      "district": "Valle Del Huasco",
+      "name": "Likarantay Kusikawsay",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Aysen",
+      "district": "Coyhaique",
+      "name": "Rio Baker",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Aysen",
+      "district": "Coyhaique",
+      "name": "San Felipe Benicio",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Aysen",
+      "district": "Coyhaique",
+      "name": "Santa Teresa De Los Andes Puerto Aysén",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "Cautin",
+      "name": "Horizonte",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "Cautin",
+      "name": "Jesus Obrero",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "Cautin",
+      "name": "La Hermandad",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "Cautin",
+      "name": "Lolquellen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "Cautin",
+      "name": "Saint George",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "Comisiones Religiosas",
+      "name": "Comisión Pastoral Scout",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Aliwen Kimün",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Amereida",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Antu Küyen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Equipo Distrito La Frontera",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Horizonte",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Jesus Obrero",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "La Hermandad",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Lemunantu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Lolquellen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Newen Tremu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Nº7 Tucapel",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Repudauken",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Saint George",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "San Francisco",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Wechelu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De La Frontera",
+      "district": "De La Frontera",
+      "name": "Wenün Peumayen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De Los Lagos",
+      "district": "Osorno",
+      "name": "Blas Pascal",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De Los Lagos",
+      "district": "Osorno",
+      "name": "Green Park",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De Los Lagos",
+      "district": "Osorno",
+      "name": "Huillifotem",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De Los Lagos",
+      "district": "Osorno",
+      "name": "Jerome Bruner",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De Los Lagos",
+      "district": "Osorno",
+      "name": "Monseñor Francisco Valdés Subercaseaux",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De Los Lagos",
+      "district": "Osorno",
+      "name": "San Jorge",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De Los Lagos",
+      "district": "Osorno",
+      "name": "San Mateo",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "De Los Lagos",
+      "district": "Osorno",
+      "name": "Verbo Divino",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Equipo Zona De Los Rios",
+      "name": "Equipo Zona De Los Rios",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Valdivia",
+      "name": "Doctor Clemente Holzapfel",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Valdivia",
+      "name": "Equipo Zona De Los Rios",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Valdivia",
+      "name": "Junger Wind",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Valdivia",
+      "name": "La Merced",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Valdivia",
+      "name": "Los Conquistadores",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Valdivia",
+      "name": "Mariquina",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Valdivia",
+      "name": "Salesiano Padre Ismael Cruz",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Valdivia",
+      "name": "Santa Ines",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Valdivia",
+      "name": "Universidad Austral De Chile",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "De Los Rios",
+      "district": "Valdivia",
+      "name": "We Lemu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "Buen Pastor",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "Buena Aventura",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "Equipo Distrito Bio Bio",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "Liceo Aleman Del Verbo Divino",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "Mahuidanche",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "Rosa De Los Vientos",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "Sagrada Familia",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "San Pablo",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "San Rafael",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "San Sebastian",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Bio Bio",
+      "name": "Santa Maria",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Concepción",
+      "name": "Madres Dominicas",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Concepción",
+      "name": "Monte Kenya",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Concepción",
+      "name": "Rañileufu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Concepción",
+      "name": "Rucapeñihue",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Concepción",
+      "name": "Sagrados Corazones",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Concepción",
+      "name": "San Ignacio De Loyola",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Equipo Zona Del Bio Bio",
+      "name": "Equipo Zona Del Bio Bio",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Nahuelbuta",
+      "name": "Catiray",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Nahuelbuta",
+      "name": "Fresia Graciela Müller Ruiz",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Nahuelbuta",
+      "name": "Huilliche",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Nahuelbuta",
+      "name": "Lemu Inalaf",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Nahuelbuta",
+      "name": "Monte Kenya",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Nahuelbuta",
+      "name": "Namuncura",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Nahuelbuta",
+      "name": "Pehuen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Nahuelbuta",
+      "name": "Pellü Welang",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Nahuelbuta",
+      "name": "Tricolor Chileno",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Rio Andalien",
+      "name": "Alfa Cruz",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Rio Andalien",
+      "name": "Andalien",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Rio Andalien",
+      "name": "Baden Powell",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Rio Andalien",
+      "name": "La Ascensión",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Rio Andalien",
+      "name": "Peulla",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Rio Andalien",
+      "name": "Salesianos Concepcion",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Rio Andalien",
+      "name": "Santa Barbara",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Talcahuano",
+      "name": "Helen Keller Adams",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Talcahuano",
+      "name": "Alcatipay",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Talcahuano",
+      "name": "Enrique Valdebenito",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Talcahuano",
+      "name": "Espiritu Santo",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Talcahuano",
+      "name": "Halcones Negros",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Talcahuano",
+      "name": "Inmaculada Concepción Talcahuano",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Talcahuano",
+      "name": "La Asuncion",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Talcahuano",
+      "name": "Manutara",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Bio Bio",
+      "district": "Talcahuano",
+      "name": "Santa Cecilia",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cachapoal",
+      "name": "Aliwen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cachapoal",
+      "name": "Lautaro",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cachapoal",
+      "name": "Mawenko Kuyen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cachapoal",
+      "name": "Newen Kuyen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cachapoal",
+      "name": "Rukalwe",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cachapoal",
+      "name": "San Jorge",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cachapoal",
+      "name": "San Jose Y Murialdo",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cachapoal",
+      "name": "Santa Catalina",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cipreses",
+      "name": "Antuhuara",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cipreses",
+      "name": "Chiquillan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cipreses",
+      "name": "Millalemu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cipreses",
+      "name": "N°3 Caletones",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cipreses",
+      "name": "Nahuelmilla",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cipreses",
+      "name": "San Juan Leonardi",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Cipreses",
+      "name": "Tricahue Codegua",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Colchagua",
+      "name": "Águilas Negras De San Agustín",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Colchagua",
+      "name": "Guallipen",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Colchagua",
+      "name": "Kümelkan",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Colchagua",
+      "name": "Lobos De Pichilemu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Colchagua",
+      "name": "Trabun De Santa Cruz",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Colchagua",
+      "name": "Wente Tromu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "Equipo Zona Del Libertador",
+      "name": "Equipo Zona Del Libertador",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "O´Higgins",
+      "name": "Champagnat",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "O´Higgins",
+      "name": "Kallfú Mahuida",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "O´Higgins",
+      "name": "Kutralwe Peñi",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "O´Higgins",
+      "name": "Mapulamngen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "O´Higgins",
+      "name": "Moisés Mussa",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "O´Higgins",
+      "name": "Nahuelmilla",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "O´Higgins",
+      "name": "Rucamanqui",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Del Libertador",
+      "district": "O´Higgins",
+      "name": "Vairua",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Equipo Nacional",
+      "district": "Registro Individual",
+      "name": "Registro Individual Nacional",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Equipo Nacional",
+      "district": "Registros Individuales",
+      "name": "Equipo De Salud",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Iquique",
+      "district": "Alto Hospicio",
+      "name": "Kenia",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Iquique",
+      "district": "Alto Hospicio",
+      "name": "Maristas De La Fuente",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Iquique",
+      "district": "Alto Hospicio",
+      "name": "Pacay",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Iquique",
+      "district": "Alto Hospicio",
+      "name": "Simón Bolívar",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Iquique",
+      "district": "Cavancha Iquique",
+      "name": "Academia Mafeking",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Iquique",
+      "district": "Cavancha Iquique",
+      "name": "Don Bosco",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Iquique",
+      "district": "Cavancha Iquique",
+      "name": "Empresa Portuaria Iquique",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Iquique",
+      "district": "Cavancha Iquique",
+      "name": "Manutara",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Iquique",
+      "district": "Cerro Tarapaca",
+      "name": "Quetzalcoatl",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Iquique",
+      "district": "Equipo Zona Iquique",
+      "name": "Equipo Zona Iquique",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Magallanes",
+      "district": "Punta Arenas",
+      "name": "Baden Powell",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Magallanes",
+      "district": "Punta Arenas",
+      "name": "Cruz Del Sur",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Magallanes",
+      "district": "Punta Arenas",
+      "name": "Don Bosco",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Magallanes",
+      "district": "Punta Arenas",
+      "name": "Jesus Nazareno",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Magallanes",
+      "district": "Punta Arenas",
+      "name": "Lautaro",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Magallanes",
+      "district": "Punta Arenas",
+      "name": "Natalis",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Magallanes",
+      "district": "Punta Arenas",
+      "name": "Patagonia",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Magallanes",
+      "district": "Punta Arenas",
+      "name": "San Jose",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Magallanes",
+      "district": "Punta Arenas",
+      "name": "San Miguel",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Maule",
+      "district": "Constitucion",
+      "name": "Viento Sur",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "Bucalemu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "Equipo Distrito Curico",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "Hanga Roa",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "Hermano Luis Ibáñez De La Rosa",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "Kme Leily",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "Mawida",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "Nuestra Señora Del Pilar",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "Nukura",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "Parque Ingles",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "San Francisco",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Curico",
+      "name": "Valle Naciente",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Equipo Zona Maule",
+      "name": "Equipo Zona Maule",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Maule",
+      "district": "Linares",
+      "name": "Don Bosco",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Linares",
+      "name": "Lautaro",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Maule",
+      "district": "Linares",
+      "name": "Pilocoyan",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Alcibiades Vicencio De Talca",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Anakena",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Antonio Claret",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Ayiana",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Cruz Del Sur",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "De La Salle \" Hermano Juan Michelis\"",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Don Bosco De Talca",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Jacinto Verdaguer",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Kox Kashpen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Millantu Bucalemu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Monseñor Manuel Larrain",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Nuestra Señora De La Paz",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Salesianos Santa Ana",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "San Agustín De Talca",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Maule",
+      "district": "Talca",
+      "name": "Viento Sur",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Nacional",
+      "district": "Registro Individual Nacional",
+      "name": "Consejo Nacional",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Nacional",
+      "district": "Registro Individual Nacional",
+      "name": "Círculo Nacional Guias y Scouts por Siempre",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Nacional",
+      "district": "Registro Individual Nacional",
+      "name": "Corte De Honor Nacional",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Choapa",
+      "name": "Millapel",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Choapa",
+      "name": "Tekun",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Coquimbo",
+      "name": "Aguilas Del Amanecer",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Coquimbo",
+      "name": "Cullquitampu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Coquimbo",
+      "name": "Galvarino",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Coquimbo",
+      "name": "Juventud",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Coquimbo",
+      "name": "Koa Nukura",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Coquimbo",
+      "name": "Lautaro N°5",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Coquimbo",
+      "name": "Olave Saint Clair",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Coquimbo",
+      "name": "San Ramon",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Coquimbo",
+      "name": "Terranova",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Coquimbo",
+      "name": "Wallpa Kütral",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Diaguitas",
+      "name": "Águilas Blancas",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Diaguitas",
+      "name": "Conquistadores Del Amanecer",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Diaguitas",
+      "name": "Cumbres Del Valle",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Diaguitas",
+      "name": "Drakkar",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Diaguitas",
+      "name": "Equipo Distrito Diaguitas",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Diaguitas",
+      "name": "Guayacan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Diaguitas",
+      "name": "Lemu Don Bosco",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Diaguitas",
+      "name": "Pleyades",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Diaguitas",
+      "name": "Quillahue",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Diaguitas",
+      "name": "San Marcelino",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Valle Del Limari",
+      "name": "San Juan Bautista",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Norte Verde",
+      "district": "Valle Del Limari",
+      "name": "Santa María",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Ñuble",
+      "district": "Ñuble",
+      "name": "Equipo Zona Ñuble",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Ñuble",
+      "district": "Ñuble",
+      "name": "La Montaña",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Ñuble",
+      "district": "Ñuble",
+      "name": "Padre Hurtado",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Ñuble",
+      "district": "Ñuble",
+      "name": "Quilquen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Ñuble",
+      "district": "Ñuble",
+      "name": "San Bartolome",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Ñuble",
+      "district": "Ñuble",
+      "name": "San Bernardo",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Ñuble",
+      "district": "Ñuble",
+      "name": "San Francisco",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Ñuble",
+      "district": "Ñuble",
+      "name": "San Vicente",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Ñuble",
+      "district": "Ñuble",
+      "name": "Terranova",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Ñuble",
+      "district": "Ñuble",
+      "name": "Weñi Mapu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "Aquelarre",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "Atlante",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "Ayekantun",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "Cahuala",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "Equipo Distrito Chiloé",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "Flamencos De Quinchao",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "Hueihuén",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "Lafken Mapu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "Paicavi",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "Pillan Antu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "San Francisco De Asis",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Chiloe",
+      "name": "We Trafuwn",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Lago Llanquihue",
+      "name": "Equipo Distrito Lago Llanquihue",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Lago Llanquihue",
+      "name": "Germania",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Lago Llanquihue",
+      "name": "Hermana Carmen Angela",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Lago Llanquihue",
+      "name": "Siete Colores",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Lago Llanquihue",
+      "name": "Vientos Del Sur",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "Alto Palena",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "Aukan Mawen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "Hardy Vargas",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "Huapilafkenche",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "Huilli-Wekeche",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "Lafkenmapu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "Mallinckrodt",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "Peñihue",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "San Cristóbal",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "San Francisco De Asis",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Reloncavi",
+      "district": "Puerto Montt",
+      "name": "San Javier",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Camilo Henriquez",
+      "name": "Antumahuida",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Camilo Henriquez",
+      "name": "Aringa Ora",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Camilo Henriquez",
+      "name": "Gilberto Mendez Castro",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Camilo Henriquez",
+      "name": "Ka Ite Maunga",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Camilo Henriquez",
+      "name": "Ohana",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Camilo Henriquez",
+      "name": "Peumayen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Equipo Zona Santiago Cajon Del Maipo",
+      "name": "Equipo Zona Santiago Cajon Del Maipo",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Las Vizcachas",
+      "name": "Almenar",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Las Vizcachas",
+      "name": "Impeesa",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Las Vizcachas",
+      "name": "Ma´Hai Yoppen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Las Vizcachas",
+      "name": "Nguen Mapu De Pirque",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Puente Alto Poniente",
+      "name": "Barnabitas",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Puente Alto Poniente",
+      "name": "Fernando De Aragon",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Puente Alto Poniente",
+      "name": "Gilberto Mendez Castro",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Puente Alto Poniente",
+      "name": "Jose Chaminade",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Puente Alto Poniente",
+      "name": "Kui-Peñi",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Puente Alto Poniente",
+      "name": "Luis Vera Larenas",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Puente Alto Poniente",
+      "name": "Pietro Bonilli",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cajón Del Maipo",
+      "district": "Puente Alto Poniente",
+      "name": "Pillan Auca",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Cerro Huelén",
+      "name": "Alonso De Ercilla",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Cerro Huelén",
+      "name": "Gente De La Tierra",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Cerro Huelén",
+      "name": "Liceo De Aplicacion",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Cerro Huelén",
+      "name": "Miguel De Cervantes",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Cerro Huelén",
+      "name": "Pedro De Valdivia",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Cerro Huelén",
+      "name": "Rucapillan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Cerro Huelén",
+      "name": "Salesianos Alameda",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Equipo Zona Santiago Centro",
+      "name": "Equipo Zona Santiago Centro",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Providencia",
+      "name": "Equipo Distrito Providencia",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Providencia",
+      "name": "Irlanda",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Providencia",
+      "name": "Jose Victorino Lastarria",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Providencia",
+      "name": "Nowü Mapu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Providencia",
+      "name": "Nuestra Señora De La Divina Providencia",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Providencia",
+      "name": "Nutrancarehue",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Providencia",
+      "name": "Pompeya",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Providencia",
+      "name": "Quilhuenco P.S.J.",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Santiago Centro",
+      "name": "Alcibiades Vicencio N°1 Del Instituto Nacional",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Santiago Centro",
+      "name": "Equipo Distrito Santiago Centro",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Santiago Centro",
+      "name": "Excelsior",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Santiago Centro",
+      "name": "Hispano Americano",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Santiago Centro",
+      "name": "Ñimolfun",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Santiago Centro",
+      "name": "Olimpo",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Santiago Centro",
+      "name": "R.P. Dionisio Le Manchec Ss.Cc. Alameda",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Santiago Centro",
+      "name": "Raúl Silva Henriquez",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Centro",
+      "district": "Santiago Centro",
+      "name": "Salvador Sanfuentes",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Apoquindo",
+      "name": "Alemanque",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Apoquindo",
+      "name": "Anturayen",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Apoquindo",
+      "name": "Aucallú",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Apoquindo",
+      "name": "Kuyen Antü",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Apoquindo",
+      "name": "Paicavi",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Apoquindo",
+      "name": "Quitrangülam",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Apoquindo",
+      "name": "Rucamanqui",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Apoquindo",
+      "name": "Ten-Ten-Vilu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Equipo Zona Santiago Cordillera",
+      "name": "Equipo Zona Santiago Cordillera",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Los Leones",
+      "name": "Antupeñi",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Los Leones",
+      "name": "Carmen Mc Phee",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Los Leones",
+      "name": "Epullay",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Los Leones",
+      "name": "Equipo Distrito Los Leones",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Los Leones",
+      "name": "San Gabriel",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Los Leones",
+      "name": "Thomas Morus",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Manquehue",
+      "name": "Alcazar De Las Condes",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Manquehue",
+      "name": "Colegio Aleman De Santiago",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Manquehue",
+      "name": "Equipo Distrito Manquehue",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Manquehue",
+      "name": "Huenu Lavquen",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Manquehue",
+      "name": "Manqueman",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Manquehue",
+      "name": "Meli Witran Mapu",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Manquehue",
+      "name": "Pillanlikan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Manquehue",
+      "name": "San Francesco Dassisi",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Manquehue",
+      "name": "Verbo Divino",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Manquehue",
+      "name": "Villa Maria Academy",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Vitacura",
+      "name": "Ailinpuhuen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Vitacura",
+      "name": "Millapangue",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Vitacura",
+      "name": "Repumahuida",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Vitacura",
+      "name": "Sagrados Corazones De Manquehue",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Vitacura",
+      "name": "San Pedro Nolasco",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Cordillera",
+      "district": "Vitacura",
+      "name": "Wanalen Kerus Waiwen",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Bellavista",
+      "name": "Boston College Alto Macul",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Bellavista",
+      "name": "La Araucana",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Bellavista",
+      "name": "San Francisco Solano",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Bellavista",
+      "name": "We Liwen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Mapurayen",
+      "name": "Bernadette College",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Mapurayen",
+      "name": "Chillan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Mapurayen",
+      "name": "Ilayen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Mapurayen",
+      "name": "Kaipillan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Mapurayen",
+      "name": "Kenia",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Mapurayen",
+      "name": "Paihuen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Mapurayen",
+      "name": "Ray Tray",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Mapurayen",
+      "name": "Ygdrassil",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Peñimahuida",
+      "name": "Arcadian",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Peñimahuida",
+      "name": "Equipo Distrito Peñimahuida",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Peñimahuida",
+      "name": "Instituto La Salle",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Peñimahuida",
+      "name": "Montul Chefe",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Peñimahuida",
+      "name": "Peñi-Carahuen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago La Florida",
+      "district": "Peñimahuida",
+      "name": "Tripan Wenumapu",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Águilas Blancas",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Alhue Vule",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Alianza Marcial Martinez",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Equipo Distrito El Bosque",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Keantuhuenti",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Liahona",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Maria Escalante",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Mata Kite Rangi",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Mikto Aima",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Pillan Kutral",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Tokerau",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "El Bosque",
+      "name": "Willka Inti Hiwi",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Ali Quilen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Aliwen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Calera De Tango",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Centauros De San Jorge",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Denham",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Equipo Distrito San Bernardo",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Expedición",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Fatima",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Kümelkan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Manuel Guzman Maturana",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Newen Kamapu Maestranza",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Pillan Neltume",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Sagrado Corazon",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "San Bernardo",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "San Clemente",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "San Jose",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "San Bernardo",
+      "name": "Santa Ana",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "Valle Del Maipo",
+      "name": "Cardenal Caro",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "Valle Del Maipo",
+      "name": "Millacura",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "Valle Del Maipo",
+      "name": "Rukapaihuen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "Valle Del Maipo",
+      "name": "Santa Maria Virgen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Maipo",
+      "district": "Valle Del Maipo",
+      "name": "Valle De Robles (Ex Cardenal Caro)",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Cerro Blanco",
+      "name": "Willquimvoe",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chacabuco",
+      "name": "Ataraxia",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chacabuco",
+      "name": "Cacique Lampa",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chacabuco",
+      "name": "Esmeralda",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chacabuco",
+      "name": "Henua Roa",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chacabuco",
+      "name": "Kudaw Carelmapu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chacabuco",
+      "name": "Peñihue",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chacabuco",
+      "name": "Reino De Midgard",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chacabuco",
+      "name": "San Jorge",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chacabuco",
+      "name": "Santa Cruz De Chicureo",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chacabuco",
+      "name": "Tremen Piuke",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chicureo",
+      "name": "San Jorge",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Chicureo",
+      "name": "Santa Cruz De Chicureo",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Conchalí",
+      "name": "Huemul De Las Altas Montañas",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Conchalí",
+      "name": "Lamorak De Gales",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Conchalí",
+      "name": "Pehuén",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Conchalí",
+      "name": "San Francisco Javier",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Equipo Zona Santiago Norte",
+      "name": "Equipo Zona Santiago Norte",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Huechuraba",
+      "name": "San Francisco Javier",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "La Cañadilla",
+      "name": "Ianinquiare Leya",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "La Cañadilla",
+      "name": "Pewen Mapu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "La Cañadilla",
+      "name": "Quetrupillan",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "La Cañadilla",
+      "name": "Robinson Crusoe",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "La Cañadilla",
+      "name": "San Jorge",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "La Cañadilla",
+      "name": "Willquimvoe",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Quilicura",
+      "name": "Antu Pelongeln Quilicura",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Quilicura",
+      "name": "Licancabur",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Quilicura",
+      "name": "Los Templarios",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Quilicura",
+      "name": "Manquecura",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Quilicura",
+      "name": "Quetrupillan",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Quilicura",
+      "name": "San Pedro",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Quilicura",
+      "name": "Shalom",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Renca",
+      "name": "Alcanabal",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Renca",
+      "name": "Antü",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Renca",
+      "name": "Cumbre De Cóndores",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Renca",
+      "name": "Fëanor",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Norte",
+      "district": "Renca",
+      "name": "Mañke Kutral (Ex San Vicente De Paul)",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Cerrillos",
+      "name": "Anglo Celtas",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Cerrillos",
+      "name": "Don Orione",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Cerrillos",
+      "name": "Kme Feleal",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Equipo Zona Santiago Oeste",
+      "name": "Equipo Zona Santiago Oeste",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Maipú Nuevo Extremo",
+      "name": "Ave De Fuego",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Maipú Nuevo Extremo",
+      "name": "Coñuemanque",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Maipú Nuevo Extremo",
+      "name": "Kilimanyaro",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Maipú Nuevo Extremo",
+      "name": "Mapu Rayen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Maipú Nuevo Extremo",
+      "name": "Peulla Quechereguas",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Maipú Nuevo Extremo",
+      "name": "Pukara Weche",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Maipú Nuevo Extremo",
+      "name": "San Francisco De Asis",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Maipú Nuevo Extremo",
+      "name": "San Ignacio",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Maipú Nuevo Extremo",
+      "name": "Wengan",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Melipilla",
+      "name": "Choyün Mapu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Melipilla",
+      "name": "Meli Witran Mapu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Melipilla",
+      "name": "San Francisco De Asis",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Melipilla",
+      "name": "Traykén",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Pila Del Ganso",
+      "name": "Carabineros De Chile",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Pila Del Ganso",
+      "name": "Equipo Distrito Pila Del Ganso",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Pila Del Ganso",
+      "name": "Gran Manitú",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Pila Del Ganso",
+      "name": "Jesus Obrero",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Pila Del Ganso",
+      "name": "Kilimanyaro",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Pila Del Ganso",
+      "name": "Santa Cruz",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Pila Del Ganso",
+      "name": "Santa Isabel De Hungria",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Pila Del Ganso",
+      "name": "Santa Rosa De Lima",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Pila Del Ganso",
+      "name": "Villa Cardijn",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quilamapu",
+      "name": "Antukuyen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quilamapu",
+      "name": "Canelo Santa Maria Del Sur",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quilamapu",
+      "name": "Corpus Christi",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quilamapu",
+      "name": "Newen Mapu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quilamapu",
+      "name": "Rapahango",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quilamapu",
+      "name": "Rucapillán",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quilamapu",
+      "name": "San Luis Beltran",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quilamapu",
+      "name": "Santisima Trinidad",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quilamapu",
+      "name": "Takera Hanau Taina",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quinta Normal - Cerro Navia",
+      "name": "Aconcagua",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quinta Normal - Cerro Navia",
+      "name": "Nido De Condores",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quinta Normal - Cerro Navia",
+      "name": "Penonchoique",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quinta Normal - Cerro Navia",
+      "name": "Saint Orland",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quinta Normal - Cerro Navia",
+      "name": "Senda De Guerra",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quinta Normal - Cerro Navia",
+      "name": "Sol Naciente",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quinta Normal - Cerro Navia",
+      "name": "Trabun",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Quinta Normal - Cerro Navia",
+      "name": "Walla - Mapu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Talakanta",
+      "name": "Cayu-Huara",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Talakanta",
+      "name": "Choyün Mapu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Talakanta",
+      "name": "Elulafken Mapu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Talakanta",
+      "name": "Padre Hurtado",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Talakanta",
+      "name": "Rucalquin",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oeste",
+      "district": "Talakanta",
+      "name": "Tren Tren Vilú",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Equipo Zona Oriente",
+      "name": "Equipo Zona Oriente",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "Aldebarán",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "Andree Wolf",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "Carileufú",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "De La Salle",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "Kaike Koru",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "Kitshi-Manetou",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "Kutralwe Peñi",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "San Andres",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "Santa Rita",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "Teotihuacan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "The Grange",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "La Reina",
+      "name": "Villa La Reina",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Macul",
+      "name": "Antiquina",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Macul",
+      "name": "Antu Repü",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Macul",
+      "name": "Cristian Contreras",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Macul",
+      "name": "Equipo Distrito Macul",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Macul",
+      "name": "Estrella Del Sur",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Macul",
+      "name": "Miguel Vandervelden",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Macul",
+      "name": "Puelmapu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Macul",
+      "name": "Quillahue-Pukalan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Macul",
+      "name": "Sagrada Familia",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Macul",
+      "name": "San Norberto",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Alborada",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Alhuepeñi",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Altamira",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Calasanz",
+      "socioeconomicType": "B"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Enzo Massaccesi",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Equipo Distrito Ñuñoa",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Historiador Jaime Eyzaguirre",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Manuel De Salas",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Maria Ward",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "San Agustín",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "San Pablo",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Santa Marta",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Santa Teresita Del Niño Jesus",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Ñuñoa",
+      "name": "Santo Tomas Moro",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Pedro De Valdivia",
+      "name": "Heinrich",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Pedro De Valdivia",
+      "name": "San Bruno",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Pedro De Valdivia",
+      "name": "San Gaspar",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Pedro De Valdivia",
+      "name": "San Marcos",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Pedro De Valdivia",
+      "name": "Swiss Scout Chile",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Peñalolén",
+      "name": "Antupaihue",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Peñalolén",
+      "name": "Intipehuenche",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Peñalolén",
+      "name": "Pangue Mahuida",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Peñalolén",
+      "name": "San Jorge",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Peñalolén",
+      "name": "San Roque",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Peñalolén",
+      "name": "Santo Tomas Moro",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Oriente",
+      "district": "Peñalolén",
+      "name": "Trafuya Nutram",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Cisterna",
+      "name": "Crann Bethadh",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Cisterna",
+      "name": "Don Bosco",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Cisterna",
+      "name": "Inchiñ Mapu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Cisterna",
+      "name": "Neyenmapu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Cisterna",
+      "name": "Puelmapu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Cisterna",
+      "name": "Santa Clara",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Cisterna",
+      "name": "Santo Domingo Savio",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Granja",
+      "name": "Los Pensamientos",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Granja",
+      "name": "Millantu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Granja",
+      "name": "Nua Mana",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Granja",
+      "name": "Palestina",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "La Granja",
+      "name": "Quetzacoatl",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Pedro Aguirre Cerda",
+      "name": "Altas Cumbres",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Pedro Aguirre Cerda",
+      "name": "Amberes",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Pedro Aguirre Cerda",
+      "name": "Arturo Lobato Barrera",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Pedro Aguirre Cerda",
+      "name": "Equipo Distrito Pedro Aguirre Cerda",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Pedro Aguirre Cerda",
+      "name": "Nuestra Señora Del Monte Carmelo",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Pedro Aguirre Cerda",
+      "name": "Peulla",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Pedro Aguirre Cerda",
+      "name": "San Lucas",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Pedro Aguirre Cerda",
+      "name": "Weche Auka",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Joaquín",
+      "name": "Amistad",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Joaquín",
+      "name": "La Castrina",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Joaquín",
+      "name": "Mundo Ideal",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Joaquín",
+      "name": "Pupuya De San Joaquín",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Joaquín",
+      "name": "Raices",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Miguel",
+      "name": "Inchim Nehuen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Miguel",
+      "name": "Kila Antu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Miguel",
+      "name": "Mata Ki Te Rangi",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Miguel",
+      "name": "Miguel Arcangel",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Miguel",
+      "name": "Miguel Leon Prado",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Miguel",
+      "name": "Monseñor Berrios",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Miguel",
+      "name": "Ngempi Ñi Pewma",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "San Miguel",
+      "name": "Tacora",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Santa Rosa",
+      "name": "Alhue Vule",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Santa Rosa",
+      "name": "Anturepu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Santa Rosa",
+      "name": "Camino Y Luz",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Santa Rosa",
+      "name": "Lhermitage",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Santiago Sur",
+      "district": "Santa Rosa",
+      "name": "Pillan Neltume",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Equipo Zona Valparaíso",
+      "name": "Equipo Zona Valparaíso",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Jose Francisco Vergara",
+      "name": "Arturo Prat Chacon",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Jose Francisco Vergara",
+      "name": "Gomez Carreño",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Jose Francisco Vergara",
+      "name": "Karukinka",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Jose Francisco Vergara",
+      "name": "Les Gaulois",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Jose Francisco Vergara",
+      "name": "Naguilan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Jose Francisco Vergara",
+      "name": "Popayan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Jose Francisco Vergara",
+      "name": "Sagrados Corazones",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Jose Francisco Vergara",
+      "name": "San Juan Berchmans",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Jose Francisco Vergara",
+      "name": "Equipo Distrital José Francisco Vergara",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Jose Francisco Vergara",
+      "name": "Trabun Paicavi",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Marga Marga",
+      "name": "Aucan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Marga Marga",
+      "name": "Equipo Distrito Marga Marga",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Marga Marga",
+      "name": "Juan Pablo Ii Colegio Pasionista",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Marga Marga",
+      "name": "Lan Küyen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Marga Marga",
+      "name": "Liahona",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Marga Marga",
+      "name": "San Alberto Hurtado Cruchaga",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Marga Marga",
+      "name": "San Vicente Ferrer",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Marga Marga",
+      "name": "Santa Maria El Sol",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Michimalonco",
+      "name": "Diego Echeverria Castro",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Michimalonco",
+      "name": "Equipo Distrito Michimalonco",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Michimalonco",
+      "name": "Manquecura",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Michimalonco",
+      "name": "Nguenechen",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Michimalonco",
+      "name": "Promaucaes",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Michimalonco",
+      "name": "Rafael Ariztia",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Michimalonco",
+      "name": "Santa Maria",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Michimalonco",
+      "name": "Valle Del Aconcagua",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Registro Individual Nacional",
+      "name": "Miembros Cooperadores",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "San Antonio",
+      "name": "Alborada",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "San Antonio",
+      "name": "Antillanca",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "San Antonio",
+      "name": "Konantu",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Almirante Luis Gomez Carreño",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Antillanca",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Anturukawe",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Boers",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Equipo Distrito Valparaiso",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Giuseppe Garibaldi",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Huelquen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Koyamkura",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Liceo Eduardo De La Barra",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Mapulafquen",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Mollfunpeñi",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "Salesiano Bosco Lemu",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "San Francisco Javier",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "San Juan Bautista",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Valparaiso",
+      "name": "San Rafael",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Villa Alemana",
+      "name": "Batos Del Aconcagua",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Villa Alemana",
+      "name": "Eduardo Llanos",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Villa Alemana",
+      "name": "Equipo Distrito Villa Alemana",
+      "socioeconomicType": "A"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Villa Alemana",
+      "name": "Marcelino Champagnat",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Villa Alemana",
+      "name": "N'Guillatun",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Villa Alemana",
+      "name": "Peuman Tripan",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Villa Alemana",
+      "name": "Scuola Italiana",
+      "socioeconomicType": "E"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Viña Del Mar",
+      "name": "Baden Powell",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Viña Del Mar",
+      "name": "Cruz Andina",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Viña Del Mar",
+      "name": "Liceo Guillermo Rivera Cotapos",
+      "socioeconomicType": "D"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Viña Del Mar",
+      "name": "Pfadfinder Los Nibelungos",
+      "socioeconomicType": "C"
+    },
+    {
+      "zone": "Valparaíso",
+      "district": "Viña Del Mar",
+      "name": "San Pablo De La Cruz",
+      "socioeconomicType": "D"
+    }
+  ]
+}

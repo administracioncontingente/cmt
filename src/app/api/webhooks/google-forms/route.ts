@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
 import { cleanRut, formatRut } from '@/lib/rut';
 import { createIncidentWithUniqueTicket } from '@/lib/incidents';
+import { resolveTerritorialSelection } from '@/lib/territorial';
 
 function verifyWebhookSecret(req: NextRequest): boolean {
   const expected =
@@ -332,6 +333,11 @@ export async function POST(req: NextRequest) {
     const guardianName = pickField(data, ['guardianName', 'Nombre Apoderado']);
     const guardianPhone = pickField(data, ['guardianPhone', 'Teléfono Apoderado']);
     const guardianEmail = pickField(data, ['guardianEmail', 'Email Apoderado']);
+    const territorial = await resolveTerritorialSelection({
+      scoutZone,
+      scoutDistrict,
+      scoutGroup,
+    });
 
     const existing = await prisma.participant.findFirst({
       where: { eventId: event.id, rutClean: rc },
@@ -349,9 +355,24 @@ export async function POST(req: NextRequest) {
           ...(phone ? { phone } : {}),
           ...(birthDate ? { birthDate } : {}),
           ...(gender ? { gender } : {}),
-          ...(scoutZone ? { scoutZone } : {}),
-          ...(scoutDistrict ? { scoutDistrict } : {}),
-          ...(scoutGroup ? { scoutGroup } : {}),
+          ...(scoutZone
+            ? {
+                scoutZone: territorial.scoutZone,
+                scoutZoneId: territorial.scoutZoneId,
+              }
+            : {}),
+          ...(scoutDistrict
+            ? {
+                scoutDistrict: territorial.scoutDistrict,
+                scoutDistrictId: territorial.scoutDistrictId,
+              }
+            : {}),
+          ...(scoutGroup
+            ? {
+                scoutGroup: territorial.scoutGroup,
+                scoutGroupId: territorial.scoutGroupId,
+              }
+            : {}),
           ...(guardianName ? { guardianName } : {}),
           ...(guardianPhone ? { guardianPhone } : {}),
           ...(guardianEmail ? { guardianEmail } : {}),
@@ -379,9 +400,12 @@ export async function POST(req: NextRequest) {
         phone: phone || null,
         birthDate,
         gender: gender || null,
-        scoutZone: scoutZone || null,
-        scoutDistrict: scoutDistrict || null,
-        scoutGroup: scoutGroup || null,
+        scoutZone: territorial.scoutZone,
+        scoutZoneId: territorial.scoutZoneId,
+        scoutDistrict: territorial.scoutDistrict,
+        scoutDistrictId: territorial.scoutDistrictId,
+        scoutGroup: territorial.scoutGroup,
+        scoutGroupId: territorial.scoutGroupId,
         contingentRole,
         status: 'PRE_INSCRITO',
         guardianName: guardianName || null,

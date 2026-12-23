@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { getRoleBadgeInfo } from '@/lib/roles';
+import { TerritorialCascadeFields } from '@/components/TerritorialCascadeFields';
 import type { ParticipantDTO } from '@/types/domain';
 
 export interface ParticipantProfileFormProps {
@@ -34,9 +35,12 @@ interface ProfileFormState {
   guardianRelationship: string;
   guardianPhone: string;
   guardianEmail: string;
-  scoutGroup: string;
   scoutZone: string;
+  scoutZoneId: string;
   scoutDistrict: string;
+  scoutDistrictId: string;
+  scoutGroup: string;
+  scoutGroupId: string;
   groupLeaderName: string;
   groupLeaderEmail: string;
   groupLeaderPhone: string;
@@ -79,9 +83,12 @@ function buildFormState(p: ParticipantDTO): ProfileFormState {
     guardianRelationship: p.guardianRelationship || '',
     guardianPhone: p.guardianPhone || '',
     guardianEmail: p.guardianEmail || '',
-    scoutGroup: p.scoutGroup || '',
     scoutZone: p.scoutZone || '',
+    scoutZoneId: p.scoutZoneId || '',
     scoutDistrict: p.scoutDistrict || '',
+    scoutDistrictId: p.scoutDistrictId || '',
+    scoutGroup: p.scoutGroup || '',
+    scoutGroupId: p.scoutGroupId || '',
     groupLeaderName: p.groupLeaderName || '',
     groupLeaderEmail: p.groupLeaderEmail || '',
     groupLeaderPhone: p.groupLeaderPhone || '',
@@ -173,9 +180,12 @@ export function ParticipantProfileForm({
           guardianRelationship: form.guardianRelationship.trim() || null,
           guardianPhone: form.guardianPhone.trim() || null,
           guardianEmail: form.guardianEmail.trim() || null,
-          scoutGroup: form.scoutGroup.trim() || null,
           scoutZone: form.scoutZone.trim() || null,
+          scoutZoneId: form.scoutZoneId.trim() || null,
           scoutDistrict: form.scoutDistrict.trim() || null,
+          scoutDistrictId: form.scoutDistrictId.trim() || null,
+          scoutGroup: form.scoutGroup.trim() || null,
+          scoutGroupId: form.scoutGroupId.trim() || null,
           groupLeaderName: form.groupLeaderName.trim() || null,
           groupLeaderEmail: form.groupLeaderEmail.trim() || null,
           groupLeaderPhone: form.groupLeaderPhone.trim() || null,
@@ -565,56 +575,24 @@ export function ParticipantProfileForm({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-            <div>
-              <label
-                htmlFor="profile-scout-group"
-                className="block font-bold text-slate-700 mb-1"
-              >
-                Grupo Guía y Scout
-              </label>
-              <input
-                id="profile-scout-group"
-                type="text"
-                value={form.scoutGroup}
-                onChange={(e) => updateField('scoutGroup', e.target.value)}
-                placeholder="Ej: Grupo San Jorge"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="profile-scout-zone"
-                className="block font-bold text-slate-700 mb-1"
-              >
-                Zona Scout
-              </label>
-              <input
-                id="profile-scout-zone"
-                type="text"
-                value={form.scoutZone}
-                onChange={(e) => updateField('scoutZone', e.target.value)}
-                placeholder="Ej: Santiago Oriente"
-                className={INPUT_CLASS}
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="profile-scout-district"
-                className="block font-bold text-slate-700 mb-1"
-              >
-                Distrito Scout
-              </label>
-              <input
-                id="profile-scout-district"
-                type="text"
-                value={form.scoutDistrict}
-                onChange={(e) => updateField('scoutDistrict', e.target.value)}
-                placeholder="Ej: Providencia"
-                className={INPUT_CLASS}
-              />
-            </div>
+            <TerritorialCascadeFields
+              idPrefix="profile"
+              value={{
+                scoutZoneId: form.scoutZoneId,
+                scoutZone: form.scoutZone,
+                scoutDistrictId: form.scoutDistrictId,
+                scoutDistrict: form.scoutDistrict,
+                scoutGroupId: form.scoutGroupId,
+                scoutGroup: form.scoutGroup,
+              }}
+              onChange={(next) => {
+                setForm((prev) => ({ ...prev, ...next }));
+                setSavedBanner(false);
+                setError(null);
+              }}
+              inputClassName={INPUT_CLASS}
+              labelClassName="block font-bold text-slate-700 mb-1"
+            />
 
             <div>
               <label

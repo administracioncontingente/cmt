@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
 import { cleanRut, formatRut, validateRut } from '@/lib/rut';
 import { normalizeRoleKey } from '@/lib/roles';
+import { resolveTerritorialSelection } from '@/lib/territorial';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ALLOWED_ROLES = new Set([
@@ -138,6 +139,7 @@ export async function POST(req: NextRequest) {
     });
 
     const targetAmount = plan ? plan.totalAmount : null;
+    const territorial = await resolveTerritorialSelection(body);
 
     const created = await prisma.participant.create({
       data: {
@@ -162,9 +164,12 @@ export async function POST(req: NextRequest) {
         guardianRelationship: optStr(body.guardianRelationship),
         guardianPhone: optStr(body.guardianPhone),
         guardianEmail: optStr(body.guardianEmail)?.toLowerCase() || null,
-        scoutZone: optStr(body.scoutZone),
-        scoutDistrict: optStr(body.scoutDistrict),
-        scoutGroup: optStr(body.scoutGroup),
+        scoutZone: territorial.scoutZone,
+        scoutZoneId: territorial.scoutZoneId,
+        scoutDistrict: territorial.scoutDistrict,
+        scoutDistrictId: territorial.scoutDistrictId,
+        scoutGroup: territorial.scoutGroup,
+        scoutGroupId: territorial.scoutGroupId,
         scoutCurrentRole: optStr(body.scoutCurrentRole),
         scoutMemberNumber: optStr(body.scoutMemberNumber),
         contingentRole,

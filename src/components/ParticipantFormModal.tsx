@@ -7,6 +7,10 @@ import { formatCurrency } from '@/lib/finance';
 import { normalizeRoleKey } from '@/lib/roles';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import {
+  TerritorialCascadeFields,
+  type TerritorialValue,
+} from '@/components/TerritorialCascadeFields';
 import type { EventSummary, ParticipantDTO, PaymentPlanDTO } from '@/types/domain';
 
 export interface ParticipantFormModalProps {
@@ -75,11 +79,14 @@ export function ParticipantFormModal({
       ? String(initialData.targetFeeUSD)
       : ''
   );
-  const [scoutZone, setScoutZone] = useState(initialData?.scoutZone || '');
-  const [scoutDistrict, setScoutDistrict] = useState(
-    initialData?.scoutDistrict || ''
-  );
-  const [scoutGroup, setScoutGroup] = useState(initialData?.scoutGroup || '');
+  const [territorial, setTerritorial] = useState<TerritorialValue>({
+    scoutZoneId: initialData?.scoutZoneId || '',
+    scoutZone: initialData?.scoutZone || '',
+    scoutDistrictId: initialData?.scoutDistrictId || '',
+    scoutDistrict: initialData?.scoutDistrict || '',
+    scoutGroupId: initialData?.scoutGroupId || '',
+    scoutGroup: initialData?.scoutGroup || '',
+  });
   const [unitName, setUnitName] = useState(
     initialData?.unitName || initialData?.unit || ''
   );
@@ -251,9 +258,12 @@ export function ParticipantFormModal({
         status,
         withdrawnAt: status === 'RETIRADO' ? withdrawnAt || null : null,
         targetFeeUSD: parsedTargetFee,
-        scoutZone,
-        scoutDistrict,
-        scoutGroup,
+        scoutZone: territorial.scoutZone || null,
+        scoutZoneId: territorial.scoutZoneId || null,
+        scoutDistrict: territorial.scoutDistrict || null,
+        scoutDistrictId: territorial.scoutDistrictId || null,
+        scoutGroup: territorial.scoutGroup || null,
+        scoutGroupId: territorial.scoutGroupId || null,
         unitName,
         patrolName,
         isUnitLeader,
@@ -774,54 +784,14 @@ export function ParticipantFormModal({
               2. Afiliación Scout y Asignación
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              <div>
-                <label
-                  htmlFor="pf-scout-zone"
-                  className="block text-slate-700 mb-1 font-semibold"
-                >
-                  Zona Scout
-                </label>
-                <input
-                  id="pf-scout-zone"
-                  type="text"
-                  value={scoutZone}
-                  onChange={(e) => setScoutZone(e.target.value)}
-                  placeholder="Ej: Santiago Oriente"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="pf-scout-district"
-                  className="block text-slate-700 mb-1 font-semibold"
-                >
-                  Distrito Scout
-                </label>
-                <input
-                  id="pf-scout-district"
-                  type="text"
-                  value={scoutDistrict}
-                  onChange={(e) => setScoutDistrict(e.target.value)}
-                  placeholder="Ej: Providencia"
-                  className={INPUT_CLASS}
-                />
-              </div>
-              <div>
-                <label
-                  htmlFor="pf-scout-group"
-                  className="block text-slate-700 mb-1 font-semibold"
-                >
-                  Grupo Guía y Scout
-                </label>
-                <input
-                  id="pf-scout-group"
-                  type="text"
-                  value={scoutGroup}
-                  onChange={(e) => setScoutGroup(e.target.value)}
-                  placeholder="Ej: Grupo San Jorge"
-                  className={INPUT_CLASS}
-                />
-              </div>
+              <TerritorialCascadeFields
+                idPrefix="pf"
+                value={territorial}
+                onChange={setTerritorial}
+                inputClassName={INPUT_CLASS}
+                labelClassName="block text-slate-700 mb-1 font-semibold"
+                showSocioeconomicBadge
+              />
               <div>
                 <label
                   htmlFor="pf-unit-name"

@@ -207,8 +207,14 @@ model Participant {
 
   // Información Scout AGSCH
   scoutZone            String?
+  scoutZoneId          String?
+  scoutZoneRef         ScoutZone?     @relation(fields: [scoutZoneId], references: [id], onDelete: SetNull)
   scoutDistrict        String?
+  scoutDistrictId      String?
+  scoutDistrictRef     ScoutDistrict? @relation(fields: [scoutDistrictId], references: [id], onDelete: SetNull)
   scoutGroup           String?
+  scoutGroupId         String?
+  scoutGroupRef        ScoutGroup?    @relation(fields: [scoutGroupId], references: [id], onDelete: SetNull)
   scoutCurrentRole     String?       // Actualmente participando en (Guiadora, Dirigente, etc.)
   scoutTrainingLevel   String?       // Nivel de Formación
   scoutMemberNumber    String?       // N° de miembro activo
@@ -285,6 +291,9 @@ model Participant {
   @@index([rut])
   @@index([rutClean])
   @@index([email])
+  @@index([scoutZoneId])
+  @@index([scoutDistrictId])
+  @@index([scoutGroupId])
 }
 
 // -------------------------------------------------------------
@@ -1178,4 +1187,58 @@ model LocationRequestTarget {
   @@unique([requestId, participantId])
   @@index([participantId, status])
   @@index([requestId, status])
+}
+
+// -------------------------------------------------------------
+// ESTRUCTURA TERRITORIAL AGSCH (ZONAS, DISTRITOS Y GRUPOS)
+// -------------------------------------------------------------
+
+model ScoutZone {
+  id           String          @id @default(cuid())
+  name         String          @unique
+  isActive     Boolean         @default(true)
+  sortOrder    Int             @default(0)
+  createdAt    DateTime        @default(now())
+  updatedAt    DateTime        @updatedAt
+
+  districts    ScoutDistrict[]
+  participants Participant[]
+
+  @@index([isActive, sortOrder])
+}
+
+model ScoutDistrict {
+  id           String        @id @default(cuid())
+  zoneId       String
+  zone         ScoutZone     @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+  name         String
+  isActive     Boolean       @default(true)
+  sortOrder    Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  groups       ScoutGroup[]
+  participants Participant[]
+
+  @@unique([zoneId, name])
+  @@index([zoneId])
+  @@index([zoneId, isActive, sortOrder])
+}
+
+model ScoutGroup {
+  id                String        @id @default(cuid())
+  districtId        String
+  district          ScoutDistrict @relation(fields: [districtId], references: [id], onDelete: Cascade)
+  name              String
+  socioeconomicType String?       // TIPO SOCIOECONOMICO: A, B, C, D, E
+  isActive          Boolean       @default(true)
+  sortOrder         Int           @default(0)
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  participants      Participant[]
+
+  @@unique([districtId, name])
+  @@index([districtId])
+  @@index([districtId, isActive, sortOrder])
 }

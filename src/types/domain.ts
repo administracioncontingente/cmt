@@ -371,8 +371,11 @@ export interface ParticipantDTO {
   guardianPhone?: string | null;
   guardianEmail?: string | null;
   scoutZone?: string | null;
+  scoutZoneId?: string | null;
   scoutDistrict?: string | null;
+  scoutDistrictId?: string | null;
   scoutGroup?: string | null;
+  scoutGroupId?: string | null;
   scoutCurrentRole?: string | null;
   scoutTrainingLevel?: string | null;
   scoutMemberNumber?: string | null;
@@ -1126,4 +1129,22 @@ export interface GeolocationMapResponseDTO {
 export interface CreateLocationRequestResponseDTO {
   success: boolean;
   request: LocationRequestSummaryDTO;
+}
+
+export interface ScoutGroupCatalogDTO {
+  id: string;
+  name: string;
+  socioeconomicType?: string | null;
+}
+
+export interface ScoutDistrictCatalogDTO {
+  id: string;
+  name: string;
+  groups: ScoutGroupCatalogDTO[];
+}
+
+export interface ScoutZoneCatalogDTO {
+  id: string;
+  name: string;
+  districts: ScoutDistrictCatalogDTO[];
 }

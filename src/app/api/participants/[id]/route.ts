@@ -14,6 +14,10 @@ import {
   parseOptionalFloat,
   todaySantiagoDateUtc,
 } from '@/lib/apiUtils';
+import {
+  hasTerritorialInput,
+  resolveTerritorialSelection,
+} from '@/lib/territorial';
 
 const participantDetailInclude = {
   medicalRecord: true,
@@ -264,6 +268,54 @@ export async function PUT(
         ? parseOptionalFloat(body.targetFeeUSD)
         : existing.targetFeeUSD;
 
+    const territorialUpdate = hasTerritorialInput(body)
+      ? await resolveTerritorialSelection({
+          scoutZoneId:
+            body.scoutZoneId !== undefined
+              ? body.scoutZoneId
+              : body.scoutZone !== undefined
+                ? undefined
+                : existing.scoutZoneId,
+          scoutZone:
+            body.scoutZone !== undefined
+              ? body.scoutZone
+              : body.scoutZoneId !== undefined
+                ? undefined
+                : existing.scoutZone,
+          scoutDistrictId:
+            body.scoutDistrictId !== undefined
+              ? body.scoutDistrictId
+              : body.scoutDistrict !== undefined
+                ? undefined
+                : existing.scoutDistrictId,
+          scoutDistrict:
+            body.scoutDistrict !== undefined
+              ? body.scoutDistrict
+              : body.scoutDistrictId !== undefined
+                ? undefined
+                : existing.scoutDistrict,
+          scoutGroupId:
+            body.scoutGroupId !== undefined
+              ? body.scoutGroupId
+              : body.scoutGroup !== undefined
+                ? undefined
+                : existing.scoutGroupId,
+          scoutGroup:
+            body.scoutGroup !== undefined
+              ? body.scoutGroup
+              : body.scoutGroupId !== undefined
+                ? undefined
+                : existing.scoutGroup,
+        })
+      : {
+          scoutZone: existing.scoutZone,
+          scoutZoneId: existing.scoutZoneId,
+          scoutDistrict: existing.scoutDistrict,
+          scoutDistrictId: existing.scoutDistrictId,
+          scoutGroup: existing.scoutGroup,
+          scoutGroupId: existing.scoutGroupId,
+        };
+
     const { finalParticipant, sync } = await prisma.$transaction(async (tx) => {
       const updated = await tx.participant.update({
         where: { id },
@@ -286,9 +338,12 @@ export async function PUT(
           guardianName: optUpdate(body.guardianName, existing.guardianName),
           guardianPhone: optUpdate(body.guardianPhone, existing.guardianPhone),
           guardianEmail: optUpdate(body.guardianEmail, existing.guardianEmail),
-          scoutZone: optUpdate(body.scoutZone, existing.scoutZone),
-          scoutDistrict: optUpdate(body.scoutDistrict, existing.scoutDistrict),
-          scoutGroup: optUpdate(body.scoutGroup, existing.scoutGroup),
+          scoutZone: territorialUpdate.scoutZone,
+          scoutZoneId: territorialUpdate.scoutZoneId,
+          scoutDistrict: territorialUpdate.scoutDistrict,
+          scoutDistrictId: territorialUpdate.scoutDistrictId,
+          scoutGroup: territorialUpdate.scoutGroup,
+          scoutGroupId: territorialUpdate.scoutGroupId,
           contingentRole: typeof body.contingentRole === 'string' && body.contingentRole.trim() ? body.contingentRole.trim() : existing.contingentRole,
           status: nextStatus,
           withdrawnAt: withdrawnAtUpdate,

@@ -14,6 +14,10 @@ import {
   isEligiblePatrolLeader,
 } from '@/lib/patrolMedical';
 import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
+import {
+  hasTerritorialInput,
+  resolveTerritorialSelection,
+} from '@/lib/territorial';
 import type {
   PortalHouseholdMemberDTO,
   PortalMeResponseDTO,
@@ -34,9 +38,6 @@ const SAFE_STRING_FIELDS = [
   'guardianRelationship',
   'guardianPhone',
   'guardianEmail',
-  'scoutGroup',
-  'scoutZone',
-  'scoutDistrict',
   'groupLeaderName',
   'groupLeaderEmail',
   'groupLeaderPhone',
@@ -277,7 +278,15 @@ export async function PUT(req: NextRequest) {
   try {
     const existing = await prisma.participant.findUnique({
       where: { id: session.participantId },
-      select: { id: true },
+      select: {
+        id: true,
+        scoutZone: true,
+        scoutZoneId: true,
+        scoutDistrict: true,
+        scoutDistrictId: true,
+        scoutGroup: true,
+        scoutGroupId: true,
+      },
     });
 
     if (!existing) {
@@ -288,7 +297,7 @@ export async function PUT(req: NextRequest) {
     }
 
     // Strict allowlist of self-service editable profile fields only.
-    const updateData: Prisma.ParticipantUpdateInput = {};
+    const updateData: Prisma.ParticipantUncheckedUpdateInput = {};
 
     for (const field of SAFE_STRING_FIELDS) {
       const val = body[field];
@@ -311,6 +320,53 @@ export async function PUT(req: NextRequest) {
           ? trimmed.toLowerCase()
           : trimmed;
       }
+    }
+
+    if (hasTerritorialInput(body)) {
+      const territorial = await resolveTerritorialSelection({
+        scoutZoneId:
+          body.scoutZoneId !== undefined
+            ? body.scoutZoneId
+            : body.scoutZone !== undefined
+              ? undefined
+              : existing.scoutZoneId,
+        scoutZone:
+          body.scoutZone !== undefined
+            ? body.scoutZone
+            : body.scoutZoneId !== undefined
+              ? undefined
+              : existing.scoutZone,
+        scoutDistrictId:
+          body.scoutDistrictId !== undefined
+            ? body.scoutDistrictId
+            : body.scoutDistrict !== undefined
+              ? undefined
+              : existing.scoutDistrictId,
+        scoutDistrict:
+          body.scoutDistrict !== undefined
+            ? body.scoutDistrict
+            : body.scoutDistrictId !== undefined
+              ? undefined
+              : existing.scoutDistrict,
+        scoutGroupId:
+          body.scoutGroupId !== undefined
+            ? body.scoutGroupId
+            : body.scoutGroup !== undefined
+              ? undefined
+              : existing.scoutGroupId,
+        scoutGroup:
+          body.scoutGroup !== undefined
+            ? body.scoutGroup
+            : body.scoutGroupId !== undefined
+              ? undefined
+              : existing.scoutGroup,
+      });
+      updateData.scoutZone = territorial.scoutZone;
+      updateData.scoutZoneId = territorial.scoutZoneId;
+      updateData.scoutDistrict = territorial.scoutDistrict;
+      updateData.scoutDistrictId = territorial.scoutDistrictId;
+      updateData.scoutGroup = territorial.scoutGroup;
+      updateData.scoutGroupId = territorial.scoutGroupId;
     }
 
     if (body.birthDate !== undefined) {

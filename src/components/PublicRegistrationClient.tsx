@@ -21,6 +21,10 @@ import {
 import { formatRut, validateRut } from '@/lib/rut';
 import { formatCurrency } from '@/lib/finance';
 import { useToast } from '@/components/ui/ToastProvider';
+import {
+  TerritorialCascadeFields,
+  type TerritorialValue,
+} from '@/components/TerritorialCascadeFields';
 
 interface PublicEventOption {
   id: string;
@@ -92,9 +96,14 @@ export function PublicRegistrationClient() {
 
   // Scout & contingent role
   const [contingentRole, setContingentRole] = useState('JOVEN');
-  const [scoutZone, setScoutZone] = useState('');
-  const [scoutDistrict, setScoutDistrict] = useState('');
-  const [scoutGroup, setScoutGroup] = useState('');
+  const [territorial, setTerritorial] = useState<TerritorialValue>({
+    scoutZoneId: '',
+    scoutZone: '',
+    scoutDistrictId: '',
+    scoutDistrict: '',
+    scoutGroupId: '',
+    scoutGroup: '',
+  });
   const [scoutCurrentRole, setScoutCurrentRole] = useState('');
   const [scoutMemberNumber, setScoutMemberNumber] = useState('');
 
@@ -217,9 +226,12 @@ export function PublicRegistrationClient() {
           commune,
           city,
           contingentRole,
-          scoutZone,
-          scoutDistrict,
-          scoutGroup,
+          scoutZone: territorial.scoutZone || null,
+          scoutZoneId: territorial.scoutZoneId || null,
+          scoutDistrict: territorial.scoutDistrict || null,
+          scoutDistrictId: territorial.scoutDistrictId || null,
+          scoutGroup: territorial.scoutGroup || null,
+          scoutGroupId: territorial.scoutGroupId || null,
           scoutCurrentRole,
           scoutMemberNumber,
           guardianName,
@@ -780,56 +792,13 @@ export function PublicRegistrationClient() {
                   </select>
                 </div>
 
-                <div>
-                  <label
-                    htmlFor="pub-reg-zone"
-                    className="block font-bold text-slate-700 mb-1"
-                  >
-                    Zona Scout
-                  </label>
-                  <input
-                    id="pub-reg-zone"
-                    type="text"
-                    value={scoutZone}
-                    onChange={(e) => setScoutZone(e.target.value)}
-                    placeholder="Ej: Santiago Norte"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="pub-reg-district"
-                    className="block font-bold text-slate-700 mb-1"
-                  >
-                    Distrito
-                  </label>
-                  <input
-                    id="pub-reg-district"
-                    type="text"
-                    value={scoutDistrict}
-                    onChange={(e) => setScoutDistrict(e.target.value)}
-                    placeholder="Ej: Providencia"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="pub-reg-group"
-                    className="block font-bold text-slate-700 mb-1"
-                  >
-                    Grupo Guías y Scouts
-                  </label>
-                  <input
-                    id="pub-reg-group"
-                    type="text"
-                    value={scoutGroup}
-                    onChange={(e) => setScoutGroup(e.target.value)}
-                    placeholder="Nombre del grupo"
-                    className={INPUT_CLASS}
-                  />
-                </div>
+                <TerritorialCascadeFields
+                  idPrefix="pub-reg"
+                  value={territorial}
+                  onChange={setTerritorial}
+                  inputClassName={INPUT_CLASS}
+                  labelClassName="block font-bold text-slate-700 mb-1"
+                />
 
                 <div>
                   <label
