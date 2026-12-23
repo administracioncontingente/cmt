@@ -81,6 +81,15 @@ export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
   if (
+    (pathname === '/inscripcion' || pathname === '/inscripcion/') &&
+    req.method === 'POST'
+  ) {
+    return NextResponse.rewrite(
+      new URL('/api/public/inscripcion-entry', req.url)
+    );
+  }
+
+  if (
     pathname === '/eventos' ||
     pathname.startsWith('/eventos/') ||
     PUBLIC_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))

@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import {
   AlertCircle,
   ArrowLeft,
   Calendar,
   CheckCircle2,
+  ChevronRight,
   CreditCard,
   HeartPulse,
   Loader2,
@@ -17,10 +18,12 @@ import {
   Tent,
   UserCheck,
   UserPlus,
+  X,
 } from 'lucide-react';
 import { formatRut, validateRut } from '@/lib/rut';
 import { formatCurrency } from '@/lib/finance';
 import { useToast } from '@/components/ui/ToastProvider';
+import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
   TerritorialCascadeFields,
   type TerritorialValue,
@@ -68,16 +71,31 @@ const INPUT_CLASS =
 
 export function PublicRegistrationClient() {
   const params = useParams<{ eventCode?: string }>();
-  const urlEventCode = params?.eventCode
+  const searchParams = useSearchParams();
+  const pathEventCode = params?.eventCode
     ? decodeURIComponent(params.eventCode).trim().toUpperCase()
     : '';
+  const queryEventCode = (
+    searchParams.get('eventCode') ||
+    searchParams.get('event_code') ||
+    searchParams.get('evento') ||
+    searchParams.get('event') ||
+    searchParams.get('codigo') ||
+    searchParams.get('code') ||
+    ''
+  )
+    .trim()
+    .toUpperCase();
+  const resolvedEventParam = pathEventCode || queryEventCode;
 
   const { toast } = useToast();
 
   const [events, setEvents] = useState<PublicEventOption[]>([]);
-  const [selectedEventCode, setSelectedEventCode] = useState(urlEventCode);
+  const [selectedEventCode, setSelectedEventCode] = useState(resolvedEventParam);
   const [loadingEvents, setLoadingEvents] = useState(true);
   const [eventError, setEventError] = useState<string | null>(null);
+  const [showEventSelectorModal, setShowEventSelectorModal] = useState(false);
+  const eventModalRef = useRef<HTMLDivElement>(null);
 
   // Personal info
   const [rut, setRut] = useState('');
@@ -138,21 +156,23 @@ export function PublicRegistrationClient() {
         const list = data.events || [];
         setEvents(list);
 
-        if (urlEventCode) {
+        if (resolvedEventParam) {
           const match = list.find(
-            (ev) => ev.code.toUpperCase() === urlEventCode
+            (ev) => ev.code.toUpperCase() === resolvedEventParam
           );
           if (match) {
             setSelectedEventCode(match.code);
+            setShowEventSelectorModal(false);
           } else {
             setEventError(
-              `El evento "${urlEventCode}" no se encuentra activo para inscripciones.`
+              `El evento "${resolvedEventParam}" no se encuentra activo para inscripciones.`
             );
           }
-        } else if (data.defaultEventCode) {
-          setSelectedEventCode(data.defaultEventCode);
         } else if (list.length > 0) {
-          setSelectedEventCode(list[0].code);
+          setSelectedEventCode('');
+          setShowEventSelectorModal(true);
+        } else {
+          setEventError('No hay eventos activos disponibles para inscripción.');
         }
       } catch (err: unknown) {
         if (!cancelled) {
@@ -173,12 +193,23 @@ export function PublicRegistrationClient() {
     return () => {
       cancelled = true;
     };
-  }, [urlEventCode]);
+  }, [resolvedEventParam]);
 
   const activeEvent =
     events.find(
       (ev) => ev.code.toUpperCase() === selectedEventCode.toUpperCase()
     ) || null;
+
+  useDialogA11y({
+    isOpen: showEventSelectorModal,
+    onClose: () => {
+      if (activeEvent) {
+        setShowEventSelectorModal(false);
+      }
+    },
+    containerRef: eventModalRef,
+    disabled: !activeEvent,
+  });
 
   const isRutValid = rut.trim().length > 0 && validateRut(rut);
 
@@ -477,27 +508,26 @@ export function PublicRegistrationClient() {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Event Selector (when accessing /inscripcion without eventCode) */}
-            {!urlEventCode && events.length > 1 && (
-              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-xs space-y-2">
-                <label
-                  htmlFor="pub-reg-event"
-                  className="block text-xs font-extrabold uppercase tracking-wider text-[#001558]"
+            {/* Event Selector Bar (when accessing /inscripcion without locked event param) */}
+            {!resolvedEventParam && events.length > 0 && (
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                    Evento seleccionado para inscripción
+                  </span>
+                  <p className="text-sm font-black text-[#001558]">
+                    {activeEvent
+                      ? `${activeEvent.flagEmoji ? `${activeEvent.flagEmoji} ` : ''}${activeEvent.name} (${activeEvent.code})`
+                      : 'Ningún evento seleccionado'}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowEventSelectorModal(true)}
+                  className="px-4 py-2 rounded-xl bg-[#EEF2FF] hover:bg-[#dfe6ff] border border-[#001558]/20 text-[#001558] text-xs font-extrabold cursor-pointer shrink-0 transition-colors"
                 >
-                  Evento al que postulas *
-                </label>
-                <select
-                  id="pub-reg-event"
-                  value={selectedEventCode}
-                  onChange={(e) => setSelectedEventCode(e.target.value)}
-                  className={INPUT_CLASS}
-                >
-                  {events.map((ev) => (
-                    <option key={ev.id} value={ev.code}>
-                      {ev.name} ({ev.code})
-                    </option>
-                  ))}
-                </select>
+                  {activeEvent ? 'Cambiar evento' : 'Seleccionar evento'}
+                </button>
               </div>
             )}
 
@@ -977,6 +1007,101 @@ export function PublicRegistrationClient() {
           </form>
         )}
       </main>
+
+      {/* Event Selector Modal */}
+      {showEventSelectorModal && events.length > 0 && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#001558]/50 backdrop-blur-xs p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && activeEvent) {
+              setShowEventSelectorModal(false);
+            }
+          }}
+        >
+          <div
+            ref={eventModalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="pub-reg-event-modal-title"
+            className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden"
+          >
+            <div className="px-5 py-4 bg-[#001558] text-white border-b-4 border-b-[#FEB135] flex items-center justify-between gap-3">
+              <div>
+                <h2
+                  id="pub-reg-event-modal-title"
+                  className="text-base font-black text-white"
+                >
+                  Selecciona el evento al que postulas
+                </h2>
+                <p className="text-xs text-slate-200 mt-0.5">
+                  Elige el evento activo para completar tu formulario de inscripción.
+                </p>
+              </div>
+              {activeEvent && (
+                <button
+                  type="button"
+                  onClick={() => setShowEventSelectorModal(false)}
+                  aria-label="Cerrar selector de evento"
+                  className="p-1.5 rounded-lg text-white/80 hover:text-white hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+
+            <div className="p-5 space-y-2.5 max-h-[65vh] overflow-y-auto">
+              {events.map((ev) => {
+                const isSelected =
+                  ev.code.toUpperCase() === selectedEventCode.toUpperCase();
+                return (
+                  <button
+                    key={ev.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedEventCode(ev.code);
+                      setShowEventSelectorModal(false);
+                      setSubmitError(null);
+                    }}
+                    className={`w-full text-left p-4 rounded-xl border transition-all flex items-center justify-between gap-3 cursor-pointer ${
+                      isSelected
+                        ? 'border-[#001558] bg-[#EEF2FF] ring-2 ring-[#FEB135]/60'
+                        : 'border-slate-200 bg-white hover:border-[#001558]/50 hover:bg-slate-50'
+                    }`}
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono text-[11px] font-black px-2 py-0.5 rounded bg-[#001558] text-white">
+                          {ev.code}
+                        </span>
+                        <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                          {ev.currency}
+                        </span>
+                      </div>
+                      <p className="text-sm font-black text-[#001558]">
+                        {ev.flagEmoji ? `${ev.flagEmoji} ` : ''}
+                        {ev.name}
+                      </p>
+                      {(ev.city || ev.country || ev.startDate) && (
+                        <p className="text-xs text-slate-500">
+                          {[ev.city, ev.country].filter(Boolean).join(', ')}
+                          {(ev.city || ev.country) && ev.startDate ? ' • ' : ''}
+                          {ev.startDate
+                            ? new Date(ev.startDate).toLocaleDateString('es-CL')
+                            : ''}
+                          {ev.endDate
+                            ? ` – ${new Date(ev.endDate).toLocaleDateString('es-CL')}`
+                            : ''}
+                        </p>
+                      )}
+                    </div>
+                    <ChevronRight className="w-5 h-5 text-[#001558] shrink-0" />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
