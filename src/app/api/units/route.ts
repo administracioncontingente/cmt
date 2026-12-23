@@ -295,8 +295,12 @@ export async function GET(req: NextRequest) {
         id: p.id,
         rut: p.rut,
         fullName: `${p.firstName} ${p.lastName} ${p.secondLastName || ''}`.trim(),
+        contingentRole: p.contingentRole,
+        scoutGroup: p.scoutGroup?.trim() || null,
         unitName: p.unitName || p.unit || null,
         patrolName: p.patrolName || p.patrol || null,
+        isUnitLeader: p.isUnitLeader,
+        isPatrolLeaderAdult: p.isPatrolLeaderAdult,
       })),
     });
   } catch (error: unknown) {
@@ -684,6 +688,119 @@ export async function POST(req: NextRequest) {
       });
 
       return NextResponse.json({ ok: true, movedCount: result.count });
+    }
+
+    if (action === 'swapMembers') {
+      const participantIdA =
+        typeof body.participantIdA === 'string' ? body.participantIdA.trim() : '';
+      const participantIdB =
+        typeof body.participantIdB === 'string' ? body.participantIdB.trim() : '';
+
+      if (!participantIdA || !participantIdB) {
+        return NextResponse.json(
+          { error: 'Se requieren dos participantes para intercambiar' },
+          { status: 400 }
+        );
+      }
+
+      if (participantIdA === participantIdB) {
+        return NextResponse.json(
+          { error: 'Debes seleccionar dos participantes distintos para intercambiar' },
+          { status: 400 }
+        );
+      }
+
+      const normalizePlacement = (p: {
+        territorium: string | null;
+        unit: string | null;
+        unitName: string | null;
+        patrol: string | null;
+        patrolName: string | null;
+        patrolCode: string | null;
+        unitOrPatrol: string | null;
+      }) => {
+        const resolvedUnitName = p.unitName?.trim() || p.unit?.trim() || null;
+        const resolvedPatrolName = resolvedUnitName
+          ? p.patrolName?.trim() || p.patrol?.trim() || null
+          : null;
+        const resolvedUnitOrPatrol =
+          resolvedUnitName && resolvedPatrolName
+            ? `${resolvedUnitName} - ${resolvedPatrolName}`
+            : resolvedUnitName;
+
+        return {
+          territorium: p.territorium?.trim() || null,
+          unit: resolvedUnitName ? p.unit?.trim() || null : null,
+          unitName: resolvedUnitName,
+          patrol: resolvedPatrolName ? p.patrol?.trim() || null : null,
+          patrolName: resolvedPatrolName,
+          patrolCode: resolvedPatrolName ? p.patrolCode?.trim() || null : null,
+          unitOrPatrol: resolvedUnitOrPatrol,
+          isUnitLeader: false,
+          isPatrolLeaderAdult: false,
+        };
+      };
+
+      const txResult = await prisma.$transaction(async (tx) => {
+        const rows = await tx.participant.findMany({
+          where: { id: { in: [participantIdA, participantIdB] }, eventId },
+          select: {
+            id: true,
+            territorium: true,
+            unit: true,
+            unitName: true,
+            patrol: true,
+            patrolName: true,
+            patrolCode: true,
+            unitOrPatrol: true,
+          },
+        });
+
+        const recordA = rows.find((r) => r.id === participantIdA);
+        const recordB = rows.find((r) => r.id === participantIdB);
+        if (!recordA || !recordB) {
+          return null;
+        }
+
+        const placementOfA = normalizePlacement(recordA);
+        const placementOfB = normalizePlacement(recordB);
+
+        if (
+          placementOfA.unitName === placementOfB.unitName &&
+          placementOfA.patrolName === placementOfB.patrolName
+        ) {
+          return { samePatrol: true as const };
+        }
+
+        await Promise.all([
+          tx.participant.update({
+            where: { id: participantIdA },
+            data: placementOfB,
+          }),
+          tx.participant.update({
+            where: { id: participantIdB },
+            data: placementOfA,
+          }),
+        ]);
+
+        return { samePatrol: false as const };
+      });
+
+      if (!txResult) {
+        return NextResponse.json(
+          { error: 'Uno o ambos participantes no pertenecen a este evento' },
+          { status: 404 }
+        );
+      }
+
+      if (txResult.samePatrol) {
+        return NextResponse.json(
+          { error: 'Ambos participantes ya pertenecen a la misma unidad y patrulla' },
+          { status: 400 }
+        );
+      }
+
+      return NextResponse.json({ ok: true });
     }
 
     return NextResponse.json({ error: 'Acción no soportada' }, { status: 400 });

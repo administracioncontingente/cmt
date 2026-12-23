@@ -135,9 +135,20 @@ interface UnitsResponse {
     id: string;
     rut: string;
     fullName: string;
+    contingentRole: string;
+    scoutGroup: string | null;
     unitName: string | null;
     patrolName: string | null;
+    isUnitLeader: boolean;
+    isPatrolLeaderAdult: boolean;
   }>;
+}
+
+function normalizeSearchText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 }
 
 function UnidadesContent() {
@@ -198,10 +209,13 @@ function UnidadesContent() {
     setExpandedGroups((prev) => ({ ...prev, [key]: !currentlyExpanded }));
   };
 
-  // Move member / group modal
+  // Move member / group / swap modal
   const [moveModal, setMoveModal] = useState<MoveModalState | null>(null);
+  const [moveActionType, setMoveActionType] = useState<'move' | 'swap'>('move');
   const [moveTargetUnitName, setMoveTargetUnitName] = useState('');
   const [moveTargetPatrolName, setMoveTargetPatrolName] = useState('');
+  const [swapSearch, setSwapSearch] = useState('');
+  const [swapTargetMemberId, setSwapTargetMemberId] = useState('');
   const [savingMove, setSavingMove] = useState(false);
 
   const [confirmAction, setConfirmAction] = useState<{
@@ -420,8 +434,11 @@ function UnidadesContent() {
     currentPatrolName: string
   ) => {
     setMoveModal({ mode: 'member', member, currentUnitName, currentPatrolName });
+    setMoveActionType('move');
     setMoveTargetUnitName(currentUnitName);
     setMoveTargetPatrolName(currentPatrolName);
+    setSwapSearch('');
+    setSwapTargetMemberId('');
   };
 
   const openMoveGroupModal = (
@@ -436,8 +453,11 @@ function UnidadesContent() {
       currentUnitName,
       currentPatrolName,
     });
+    setMoveActionType('move');
     setMoveTargetUnitName(currentUnitName);
     setMoveTargetPatrolName(currentPatrolName);
+    setSwapSearch('');
+    setSwapTargetMemberId('');
   };
 
   const moveTargetPatrols = useMemo(() => {
@@ -446,9 +466,76 @@ function UnidadesContent() {
     return targetUnit?.patrols || [];
   }, [data, moveTargetUnitName]);
 
+  const swapCandidates = useMemo(() => {
+    if (!data || moveModal?.mode !== 'member') return [];
+    const q = normalizeSearchText(swapSearch.trim());
+    return data.allMembers
+      .filter((m) => {
+        if (m.id === moveModal.member.id) return false;
+        const mUnit = m.unitName || 'Sin Unidad Asignada';
+        const mPatrol = m.patrolName || 'Sin Patrulla';
+        if (
+          mUnit === moveModal.currentUnitName &&
+          mPatrol === moveModal.currentPatrolName
+        ) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          normalizeSearchText(m.fullName).includes(q) ||
+          normalizeSearchText(m.rut).includes(q) ||
+          normalizeSearchText(m.scoutGroup || '').includes(q) ||
+          normalizeSearchText(m.unitName || '').includes(q) ||
+          normalizeSearchText(m.patrolName || '').includes(q)
+        );
+      })
+      .slice(0, 40);
+  }, [data, moveModal, swapSearch]);
+
+  const selectedSwapMember = useMemo(() => {
+    if (!data || !swapTargetMemberId) return null;
+    return data.allMembers.find((m) => m.id === swapTargetMemberId) || null;
+  }, [data, swapTargetMemberId]);
+
   const handleMoveMember = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!activeEventId || !moveModal || !moveTargetUnitName) return;
+    if (!activeEventId || !moveModal) return;
+
+    if (moveModal.mode === 'member' && moveActionType === 'swap') {
+      if (!selectedSwapMember) return;
+      setSavingMove(true);
+      try {
+        const res = await fetch('/api/units', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'swapMembers',
+            eventId: activeEventId,
+            participantIdA: moveModal.member.id,
+            participantIdB: selectedSwapMember.id,
+          }),
+        });
+        const d = (await res.json()) as { error?: string };
+        if (!res.ok) {
+          throw new Error(d.error || 'Error intercambiando participantes');
+        }
+        toast.success(
+          `Intercambio realizado: ${moveModal.member.fullName} ↔ ${selectedSwapMember.fullName}`
+        );
+        setMoveModal(null);
+        setSwapSearch('');
+        setSwapTargetMemberId('');
+        setMoveActionType('move');
+        await reload();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : 'Error');
+      } finally {
+        setSavingMove(false);
+      }
+      return;
+    }
+
+    if (!moveTargetUnitName) return;
     setSavingMove(true);
     try {
       const targetPatrolName = moveTargetPatrolName || 'Sin Patrulla';
@@ -1332,13 +1419,21 @@ function UnidadesContent() {
         </div>
       )}
 
-      {/* Modal: Move Member or Group to another Unit / Patrol */}
+      {/* Modal: Move Member, Move Group, or Swap Members */}
       {moveModal && (() => {
         const isGroupMove = moveModal.mode === 'group';
+        const isSwapMode = !isGroupMove && moveActionType === 'swap';
         const movingCount = isGroupMove ? moveModal.members.length : 1;
         const hasLeaderMoving = isGroupMove
           ? moveModal.members.some((m) => m.isUnitLeader || m.isPatrolLeaderAdult)
-          : moveModal.member.isUnitLeader || moveModal.member.isPatrolLeaderAdult;
+          : isSwapMode
+            ? Boolean(
+                moveModal.member.isUnitLeader ||
+                  moveModal.member.isPatrolLeaderAdult ||
+                  selectedSwapMember?.isUnitLeader ||
+                  selectedSwapMember?.isPatrolLeaderAdult
+              )
+            : moveModal.member.isUnitLeader || moveModal.member.isPatrolLeaderAdult;
         const normalizedTargetPatrol = moveTargetPatrolName || 'Sin Patrulla';
         const isSameDestination =
           moveTargetUnitName === moveModal.currentUnitName &&
@@ -1347,6 +1442,7 @@ function UnidadesContent() {
           (p) => p.patrolName === moveTargetPatrolName
         );
         const exceedsCapacity =
+          !isSwapMode &&
           !isSameDestination &&
           Boolean(targetPatrol) &&
           (targetPatrol?.memberCount || 0) + movingCount >
@@ -1367,7 +1463,9 @@ function UnidadesContent() {
                   <ArrowRightLeft className="w-4 h-4 text-[#FEB135]" />
                   {isGroupMove
                     ? 'Mover Grupo de Unidad / Patrulla'
-                    : 'Cambiar de Unidad / Patrulla'}
+                    : isSwapMode
+                      ? 'Intercambiar de Patrulla'
+                      : 'Cambiar de Unidad / Patrulla'}
                 </h3>
                 <button
                   type="button"
@@ -1423,67 +1521,180 @@ function UnidadesContent() {
                 )}
               </div>
 
+              {!isGroupMove && (
+                <div className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setMoveActionType('move')}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                      moveActionType === 'move'
+                        ? 'bg-white text-[#001558] shadow-xs'
+                        : 'text-slate-600 hover:text-[#001558]'
+                    }`}
+                  >
+                    Cambiar de patrulla
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMoveActionType('swap')}
+                    className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold transition-colors cursor-pointer ${
+                      moveActionType === 'swap'
+                        ? 'bg-white text-[#001558] shadow-xs'
+                        : 'text-slate-600 hover:text-[#001558]'
+                    }`}
+                  >
+                    Intercambiar con participante
+                  </button>
+                </div>
+              )}
+
               {hasLeaderMoving && (
                 <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-semibold">
                   {isGroupMove
                     ? 'Uno o más integrantes tienen cargo de responsable; al moverlos, dejarán su cargo en la unidad/patrulla actual.'
-                    : 'Al moverlo, dejará su cargo de responsable en la unidad/patrulla actual.'}
+                    : isSwapMode
+                      ? 'Uno o ambos participantes tienen cargo de responsable; al intercambiarlos, dejarán su cargo en su unidad/patrulla actual.'
+                      : 'Al moverlo, dejará su cargo de responsable en la unidad/patrulla actual.'}
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Unidad destino
-                </label>
-                <select
-                  required
-                  value={moveTargetUnitName}
-                  onChange={(e) => {
-                    const nextUnit = e.target.value;
-                    setMoveTargetUnitName(nextUnit);
-                    const unitObj = data?.units.find((u) => u.unitName === nextUnit);
-                    const firstPatrol = unitObj?.patrols[0]?.patrolName || 'Sin Patrulla';
-                    setMoveTargetPatrolName(firstPatrol);
-                  }}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-                >
-                  {data?.units.map((u) => (
-                    <option key={u.unitName} value={u.unitName}>
-                      {u.unitName} ({u.memberCount})
-                    </option>
-                  ))}
-                  {!data?.units.some((u) => u.unitName === 'Sin Unidad Asignada') && (
-                    <option value="Sin Unidad Asignada">Sin Unidad Asignada</option>
-                  )}
-                </select>
-              </div>
+              {isSwapMode && !isGroupMove ? (
+                <div className="space-y-2.5">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Participante para intercambiar
+                    </label>
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={swapSearch}
+                        onChange={(e) => setSwapSearch(e.target.value)}
+                        placeholder="Buscar otro participante por nombre, RUT, grupo o patrulla..."
+                        className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-300 text-xs bg-white"
+                      />
+                    </div>
+                  </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Patrulla destino
-                </label>
-                <select
-                  value={moveTargetPatrolName}
-                  onChange={(e) => setMoveTargetPatrolName(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
-                >
-                  {moveTargetPatrols.map((p) => (
-                    <option key={p.patrolName} value={p.patrolName}>
-                      {p.patrolName} ({p.memberCount}/{p.maxCapacity})
-                    </option>
-                  ))}
-                  {!moveTargetPatrols.some((p) => p.patrolName === 'Sin Patrulla') && (
-                    <option value="Sin Patrulla">Sin Patrulla</option>
-                  )}
-                </select>
-              </div>
+                  <div className="max-h-48 overflow-y-auto rounded-xl border border-slate-200 divide-y divide-slate-100 bg-white">
+                    {swapCandidates.length === 0 ? (
+                      <p className="p-3 text-xs text-slate-500 text-center">
+                        No se encontraron participantes en otra unidad o patrulla.
+                      </p>
+                    ) : (
+                      swapCandidates.map((c) => {
+                        const isSelected = c.id === swapTargetMemberId;
+                        const cUnit = c.unitName || 'Sin Unidad Asignada';
+                        const cPatrol = c.patrolName || 'Sin Patrulla';
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            onClick={() => setSwapTargetMemberId(c.id)}
+                            className={`w-full px-3 py-2 text-left flex items-start justify-between gap-2 transition-colors cursor-pointer ${
+                              isSelected
+                                ? 'bg-[#EEF2FF] text-[#001558]'
+                                : 'hover:bg-slate-50 text-slate-800'
+                            }`}
+                          >
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <p className="text-xs font-bold truncate">
+                                {c.fullName}{' '}
+                                <span className="font-normal text-slate-500">
+                                  ({c.contingentRole})
+                                </span>
+                              </p>
+                              <p className="text-[11px] text-slate-500 truncate">
+                                {c.rut}
+                                {c.scoutGroup ? ` · ${c.scoutGroup}` : ''}
+                              </p>
+                              <p className="text-[11px] font-medium text-slate-600 truncate">
+                                {cUnit} • {cPatrol}
+                              </p>
+                            </div>
+                            {isSelected && (
+                              <CheckCircle2 className="w-4 h-4 text-[#001558] shrink-0 mt-0.5" />
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
 
-              {exceedsCapacity && targetPatrol && (
-                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-semibold">
-                  La patrulla destino quedará con{' '}
-                  {targetPatrol.memberCount + movingCount}/{targetPatrol.maxCapacity}{' '}
-                  integrantes (supera la capacidad sugerida).
+                  {selectedSwapMember && (
+                    <div className="p-3 rounded-xl bg-[#EEF2FF] border border-[#001558]/20 text-[11px] text-[#001558] space-y-1">
+                      <p className="font-black uppercase tracking-wide text-[10px]">
+                        Resumen del intercambio
+                      </p>
+                      <p className="truncate">
+                        <strong>{moveModal.member.fullName}</strong> →{' '}
+                        {selectedSwapMember.unitName || 'Sin Unidad Asignada'} •{' '}
+                        {selectedSwapMember.patrolName || 'Sin Patrulla'}
+                      </p>
+                      <p className="truncate">
+                        <strong>{selectedSwapMember.fullName}</strong> →{' '}
+                        {moveModal.currentUnitName} • {moveModal.currentPatrolName}
+                      </p>
+                    </div>
+                  )}
                 </div>
+              ) : (
+                <>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Unidad destino
+                    </label>
+                    <select
+                      required
+                      value={moveTargetUnitName}
+                      onChange={(e) => {
+                        const nextUnit = e.target.value;
+                        setMoveTargetUnitName(nextUnit);
+                        const unitObj = data?.units.find((u) => u.unitName === nextUnit);
+                        const firstPatrol = unitObj?.patrols[0]?.patrolName || 'Sin Patrulla';
+                        setMoveTargetPatrolName(firstPatrol);
+                      }}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                    >
+                      {data?.units.map((u) => (
+                        <option key={u.unitName} value={u.unitName}>
+                          {u.unitName} ({u.memberCount})
+                        </option>
+                      ))}
+                      {!data?.units.some((u) => u.unitName === 'Sin Unidad Asignada') && (
+                        <option value="Sin Unidad Asignada">Sin Unidad Asignada</option>
+                      )}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 mb-1">
+                      Patrulla destino
+                    </label>
+                    <select
+                      value={moveTargetPatrolName}
+                      onChange={(e) => setMoveTargetPatrolName(e.target.value)}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"
+                    >
+                      {moveTargetPatrols.map((p) => (
+                        <option key={p.patrolName} value={p.patrolName}>
+                          {p.patrolName} ({p.memberCount}/{p.maxCapacity})
+                        </option>
+                      ))}
+                      {!moveTargetPatrols.some((p) => p.patrolName === 'Sin Patrulla') && (
+                        <option value="Sin Patrulla">Sin Patrulla</option>
+                      )}
+                    </select>
+                  </div>
+
+                  {exceedsCapacity && targetPatrol && (
+                    <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-900 font-semibold">
+                      La patrulla destino quedará con{' '}
+                      {targetPatrol.memberCount + movingCount}/{targetPatrol.maxCapacity}{' '}
+                      integrantes (supera la capacidad sugerida).
+                    </div>
+                  )}
+                </>
               )}
 
               <div className="flex justify-end gap-2 pt-2">
@@ -1496,16 +1707,23 @@ function UnidadesContent() {
                 </button>
                 <button
                   type="submit"
-                  disabled={savingMove || isSameDestination}
+                  disabled={
+                    savingMove ||
+                    (isSwapMode ? !selectedSwapMember : isSameDestination)
+                  }
                   className="px-4 py-2 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                 >
-                  {savingMove
-                    ? 'Moviendo...'
-                    : isGroupMove
-                      ? `Mover ${movingCount} ${
-                          movingCount === 1 ? 'participante' : 'participantes'
-                        }`
-                      : 'Mover'}
+                  {isSwapMode
+                    ? savingMove
+                      ? 'Intercambiando...'
+                      : 'Intercambiar'
+                    : savingMove
+                      ? 'Moviendo...'
+                      : isGroupMove
+                        ? `Mover ${movingCount} ${
+                            movingCount === 1 ? 'participante' : 'participantes'
+                          }`
+                        : 'Mover'}
                 </button>
               </div>
             </form>
