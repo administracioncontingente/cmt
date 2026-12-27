@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowRightLeft,
@@ -160,6 +160,9 @@ function UnidadesContent() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [data, setData] = useState<UnitsResponse | null>(null);
   const [search, setSearch] = useState('');
+  const [selectedUnits, setSelectedUnits] = useState<string[]>([]);
+  const [unitFilterOpen, setUnitFilterOpen] = useState(false);
+  const unitFilterRef = useRef<HTMLDivElement>(null);
   const [filterMode, setFilterMode] = useState<
     | 'ALL'
     | 'PENDING'
@@ -169,6 +172,29 @@ function UnidadesContent() {
     | 'PATROL_NOT_10'
   >('ALL');
   const [savingKey, setSavingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!unitFilterOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        unitFilterRef.current &&
+        !unitFilterRef.current.contains(e.target as Node)
+      ) {
+        setUnitFilterOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setUnitFilterOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [unitFilterOpen]);
 
   // Unit modal
   const [unitModal, setUnitModal] = useState<{
@@ -600,6 +626,9 @@ function UnidadesContent() {
     if (!data) return [];
     const q = search.trim().toLowerCase();
     return data.units.filter((u) => {
+      if (selectedUnits.length > 0 && !selectedUnits.includes(u.unitName)) {
+        return false;
+      }
       if (filterMode === 'PENDING') {
         const hasPending =
           (u.isAssignedUnit && !u.unitLeader) ||
@@ -633,7 +662,43 @@ function UnidadesContent() {
         )
       );
     });
-  }, [data, search, filterMode]);
+  }, [data, search, filterMode, selectedUnits]);
+
+  const toggleUnitFilter = (unitName: string) => {
+    setSelectedUnits((prev) =>
+      prev.includes(unitName)
+        ? prev.filter((name) => name !== unitName)
+        : [...prev, unitName]
+    );
+  };
+
+  const visibleGroupKeys = useMemo(() => {
+    const keys: string[] = [];
+    for (const unit of filteredUnits) {
+      for (const pt of unit.patrols) {
+        for (const group of groupPatrolMembers(pt.members)) {
+          keys.push(`${unit.unitName}::${pt.patrolName}::${group.groupKey}`);
+        }
+      }
+    }
+    return keys;
+  }, [filteredUnits]);
+
+  const allExpanded = useMemo(() => {
+    if (visibleGroupKeys.length === 0) return false;
+    return visibleGroupKeys.every((key) => expandedGroups[key] === true);
+  }, [visibleGroupKeys, expandedGroups]);
+
+  const handleToggleAllParticipants = () => {
+    const nextState = !allExpanded;
+    setExpandedGroups((prev) => {
+      const next = { ...prev };
+      for (const key of visibleGroupKeys) {
+        next[key] = nextState;
+      }
+      return next;
+    });
+  };
 
   const assignableCandidates = useMemo(() => {
     if (!data) return [];
@@ -813,6 +878,110 @@ function UnidadesContent() {
             <option value="PATROL_UNDER_10">Con Patrullas de -10 Integrantes</option>
             <option value="PATROL_NOT_10">Con Patrullas ≠ 10 Integrantes</option>
           </select>
+
+          {/* Select Checkbox de Unidades */}
+          <div ref={unitFilterRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setUnitFilterOpen((prev) => !prev)}
+              aria-haspopup="listbox"
+              aria-expanded={unitFilterOpen}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                selectedUnits.length > 0
+                  ? 'border-[#001558] bg-[#EEF2FF] text-[#001558]'
+                  : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+              }`}
+            >
+              <span className="truncate max-w-[200px]">
+                {selectedUnits.length === 0
+                  ? 'Unidades: Todas'
+                  : selectedUnits.length === 1
+                    ? selectedUnits[0]
+                    : `Unidades (${selectedUnits.length})`}
+              </span>
+              <ChevronDown
+                className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                  unitFilterOpen ? 'rotate-180' : ''
+                }`}
+              />
+            </button>
+
+            {unitFilterOpen && data && (
+              <div className="absolute left-0 mt-1.5 w-80 max-w-[90vw] bg-white border border-slate-200 rounded-2xl shadow-xl z-30 overflow-hidden">
+                <div className="px-3 py-2 bg-[#F5F6F8] border-b border-slate-200 flex items-center justify-between gap-2">
+                  <span className="text-[11px] font-black text-[#001558] uppercase tracking-wide">
+                    Filtrar por unidades
+                  </span>
+                  {selectedUnits.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedUnits([])}
+                      className="text-[11px] font-bold text-[#001558] hover:underline cursor-pointer"
+                    >
+                      Todas
+                    </button>
+                  )}
+                </div>
+                <div className="max-h-64 overflow-y-auto p-1.5 space-y-0.5">
+                  {data.units.map((u) => {
+                    const checked = selectedUnits.includes(u.unitName);
+                    return (
+                      <label
+                        key={u.unitName}
+                        className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs cursor-pointer transition-colors ${
+                          checked
+                            ? 'bg-[#EEF2FF] text-[#001558] font-bold'
+                            : 'text-slate-700 hover:bg-slate-50'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleUnitFilter(u.unitName)}
+                            className="rounded border-slate-300 text-[#001558] focus:ring-[#FEB135] shrink-0"
+                          />
+                          <span className="truncate">
+                            {u.code ? `${u.code} — ` : ''}
+                            {u.unitName}
+                          </span>
+                        </span>
+                        <span className="text-[10px] font-semibold text-slate-500 shrink-0">
+                          {u.memberCount}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Interruptor Expandir / Contraer Participantes */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={allExpanded}
+            disabled={visibleGroupKeys.length === 0}
+            onClick={handleToggleAllParticipants}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50 transition-colors"
+          >
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                allExpanded ? 'bg-[#001558]' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`inline-block h-3 w-3 transform rounded-full bg-white shadow-xs transition-transform ${
+                  allExpanded ? 'translate-x-3.5' : 'translate-x-0.5'
+                }`}
+              />
+            </span>
+            <span>
+              {allExpanded ? 'Contraer participantes' : 'Expandir participantes'}
+            </span>
+          </button>
         </div>
 
         <span className="text-xs text-slate-500 font-semibold">
