@@ -50,6 +50,7 @@ export function ParticipantFormModal({
   const [secondLastName, setSecondLastName] = useState(
     initialData?.secondLastName || ''
   );
+  const [chosenName, setChosenName] = useState(initialData?.chosenName || '');
   const [email, setEmail] = useState(initialData?.email || '');
   const [phone, setPhone] = useState(initialData?.phone || '');
   const [birthDate, setBirthDate] = useState(
@@ -259,6 +260,7 @@ export function ParticipantFormModal({
         firstName,
         lastName,
         secondLastName,
+        chosenName: chosenName.trim() || null,
         email,
         phone,
         birthDate: birthDate || null,
@@ -483,6 +485,23 @@ export function ParticipantFormModal({
                   value={secondLastName}
                   onChange={(e) => setSecondLastName(e.target.value)}
                   placeholder="Ej: Valenzuela"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-chosen-name"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Nombre Alternativo / Social
+                </label>
+                <input
+                  id="pf-chosen-name"
+                  type="text"
+                  value={chosenName}
+                  onChange={(e) => setChosenName(e.target.value)}
+                  placeholder="Ej: Ale (opcional)"
                   className={INPUT_CLASS}
                 />
               </div>

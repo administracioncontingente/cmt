@@ -374,6 +374,7 @@ export async function POST(req: NextRequest) {
         firstName: firstName.trim(),
         lastName: lastName.trim(),
         secondLastName: optStr(body.secondLastName),
+        chosenName: optStr(body.chosenName),
         email: email.trim().toLowerCase(),
         phone: optStr(body.phone),
         birthDate: parsedBirthDate,

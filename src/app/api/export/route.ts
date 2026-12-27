@@ -119,6 +119,7 @@ export async function GET(req: NextRequest) {
         'Nombres': p.firstName,
         'Primer Apellido': p.lastName,
         'Segundo Apellido': p.secondLastName || '',
+        'Nombre Alternativo': p.chosenName || '',
         'Rol Contingente': p.contingentRole,
         'Estado': p.status,
         'Fecha de Baja': p.withdrawnAt

@@ -103,6 +103,7 @@ export function buildParticipantBaseWhere(params: {
       { firstName: { contains: search, mode: 'insensitive' } },
       { lastName: { contains: search, mode: 'insensitive' } },
       { secondLastName: { contains: search, mode: 'insensitive' } },
+      { chosenName: { contains: search, mode: 'insensitive' } },
       { rut: { contains: search, mode: 'insensitive' } },
       { rutClean: { contains: rutSearchTerm || search, mode: 'insensitive' } },
       { scoutGroup: { contains: search, mode: 'insensitive' } },

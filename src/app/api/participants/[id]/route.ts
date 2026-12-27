@@ -325,6 +325,7 @@ export async function PUT(
           firstName: typeof body.firstName === 'string' && body.firstName.trim() ? body.firstName.trim() : existing.firstName,
           lastName: typeof body.lastName === 'string' && body.lastName.trim() ? body.lastName.trim() : existing.lastName,
           secondLastName: optUpdate(body.secondLastName, existing.secondLastName),
+          chosenName: optUpdate(body.chosenName, existing.chosenName),
           email: typeof body.email === 'string' && body.email.trim() ? body.email.trim().toLowerCase() : existing.email,
           phone: optUpdate(body.phone, existing.phone),
           birthDate: birthDateUpdate,

@@ -349,6 +349,7 @@ export interface ParticipantDTO {
   firstName: string;
   lastName: string;
   secondLastName?: string | null;
+  chosenName?: string | null;
   email?: string;
   phone?: string | null;
   birthDate?: string | Date | null;

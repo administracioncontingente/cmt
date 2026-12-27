@@ -180,6 +180,7 @@ model Participant {
   firstName            String
   lastName             String        // Primer Apellido
   secondLastName       String?       // Segundo Apellido
+  chosenName           String?       // Nombre alternativo / social
   email                String
   phone                String?
   birthDate            DateTime?

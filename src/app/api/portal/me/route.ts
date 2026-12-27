@@ -25,6 +25,7 @@ import type {
 } from '@/types/domain';
 
 const SAFE_STRING_FIELDS = [
+  'chosenName',
   'phone',
   'gender',
   'address',

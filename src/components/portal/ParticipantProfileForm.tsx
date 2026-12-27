@@ -24,6 +24,7 @@ export interface ParticipantProfileFormProps {
 }
 
 interface ProfileFormState {
+  chosenName: string;
   phone: string;
   birthDate: string;
   gender: string;
@@ -65,6 +66,7 @@ function toDateInputValue(value?: string | Date | null): string {
 
 function buildFormState(p: ParticipantDTO): ProfileFormState {
   return {
+    chosenName: p.chosenName || '',
     phone: p.phone || '',
     birthDate: toDateInputValue(p.birthDate),
     gender: p.gender?.trim() || '',
@@ -165,6 +167,7 @@ export function ParticipantProfileForm({
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
+          chosenName: form.chosenName.trim() || null,
           phone: form.phone.trim() || null,
           birthDate: form.birthDate || null,
           gender: form.gender.trim() || null,
@@ -333,6 +336,23 @@ export function ParticipantProfileForm({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+            <div>
+              <label
+                htmlFor="profile-chosen-name"
+                className="block font-bold text-slate-700 mb-1"
+              >
+                Nombre Alternativo / Social
+              </label>
+              <input
+                id="profile-chosen-name"
+                type="text"
+                value={form.chosenName}
+                onChange={(e) => updateField('chosenName', e.target.value)}
+                placeholder="Cómo prefieres que te llamen (opcional)"
+                className={INPUT_CLASS}
+              />
+            </div>
+
             <div>
               <label
                 htmlFor="profile-phone"

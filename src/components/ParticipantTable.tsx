@@ -672,6 +672,14 @@ export function ParticipantTable({
                         <span className="font-extrabold text-sm text-[#001558]">
                           {p.firstName} {p.lastName} {p.secondLastName || ''}
                         </span>
+                        {p.chosenName?.trim() && (
+                          <span
+                            className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[#001558] text-[10px] font-semibold"
+                            title="Nombre alternativo / social"
+                          >
+                            «{p.chosenName.trim()}»
+                          </span>
+                        )}
                         {p.cupoCode && (
                           <span className="px-1.5 py-0.5 rounded bg-[#FFF8E1] border border-[#FEB135] text-[#001558] font-mono text-[10px] font-bold">
                             {p.cupoCode}
@@ -968,10 +976,18 @@ export function ParticipantTable({
                     >
                       {/* Participant Details */}
                       <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-extrabold text-[#001558] group-hover:text-[#0b2370] transition-colors">
                             {p.firstName} {p.lastName} {p.secondLastName || ''}
                           </span>
+                          {p.chosenName?.trim() && (
+                            <span
+                              className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-[#001558] text-[10px] font-semibold"
+                              title="Nombre alternativo / social"
+                            >
+                              «{p.chosenName.trim()}»
+                            </span>
+                          )}
                           {p.cupoCode && (
                             <span className="px-1.5 py-0.5 rounded bg-[#FFF8E1] border border-[#FEB135] text-[#001558] font-mono text-[10px] font-bold">
                               {p.cupoCode}

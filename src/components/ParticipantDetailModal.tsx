@@ -620,6 +620,14 @@ export function ParticipantDetailModal({
                 <h2 id={titleId} className="text-lg font-black text-white tracking-tight truncate">
                   {data.firstName} {data.lastName} {data.secondLastName || ''}
                 </h2>
+                {data.chosenName?.trim() && (
+                  <span
+                    className="text-xs px-2 py-0.5 rounded bg-white/15 text-[#FEB135] border border-[#FEB135]/40 font-semibold"
+                    title="Nombre alternativo / social"
+                  >
+                    «{data.chosenName.trim()}»
+                  </span>
+                )}
                 {data.cupoCode && (
                   <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#FEB135] text-[#001558] font-bold">
                     Cupo: {data.cupoCode}
@@ -1521,6 +1529,12 @@ export function ParticipantDetailModal({
                     <span className="text-slate-500 block text-[11px]">Nombres y Apellidos</span>
                     <span className="text-[#001558] font-bold">
                       {data.firstName} {data.lastName} {data.secondLastName || ''}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Nombre Alternativo / Social</span>
+                    <span className="text-[#001558] font-semibold">
+                      {data.chosenName?.trim() || 'No registrado'}
                     </span>
                   </div>
                   <div>
