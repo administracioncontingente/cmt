@@ -129,6 +129,7 @@ interface UnitsResponse {
     totalPatrols: number;
     patrolsWithMultiAdults: number;
     patrolsMultiAdultPending: number;
+    unassignedMembers?: number;
   };
   units: UnitDTO[];
   allMembers: Array<{
@@ -170,6 +171,7 @@ function UnidadesContent() {
     | 'PATROL_OVER_10'
     | 'PATROL_UNDER_10'
     | 'PATROL_NOT_10'
+    | 'UNASSIGNED'
   >('ALL');
   const [savingKey, setSavingKey] = useState<string | null>(null);
 
@@ -645,6 +647,13 @@ function UnidadesContent() {
       } else if (filterMode === 'PATROL_NOT_10') {
         if (!u.patrols.some((p) => p.isAssignedPatrol && p.memberCount !== 10))
           return false;
+      } else if (filterMode === 'UNASSIGNED') {
+        if (
+          u.isAssignedUnit &&
+          !u.patrols.some((p) => !p.isAssignedPatrol && p.memberCount > 0)
+        ) {
+          return false;
+        }
       }
       if (!q) return true;
       return (
@@ -675,14 +684,18 @@ function UnidadesContent() {
   const visibleGroupKeys = useMemo(() => {
     const keys: string[] = [];
     for (const unit of filteredUnits) {
-      for (const pt of unit.patrols) {
+      const patrolsToShow =
+        filterMode === 'UNASSIGNED'
+          ? unit.patrols.filter((p) => !p.isAssignedPatrol && p.memberCount > 0)
+          : unit.patrols;
+      for (const pt of patrolsToShow) {
         for (const group of groupPatrolMembers(pt.members)) {
           keys.push(`${unit.unitName}::${pt.patrolName}::${group.groupKey}`);
         }
       }
     }
     return keys;
-  }, [filteredUnits]);
+  }, [filteredUnits, filterMode]);
 
   const allExpanded = useMemo(() => {
     if (visibleGroupKeys.length === 0) return false;
@@ -867,6 +880,7 @@ function UnidadesContent() {
                   | 'PATROL_OVER_10'
                   | 'PATROL_UNDER_10'
                   | 'PATROL_NOT_10'
+                  | 'UNASSIGNED'
               )
             }
             className="px-3 py-1.5 rounded-xl border border-slate-300 text-xs bg-white font-semibold"
@@ -877,6 +891,7 @@ function UnidadesContent() {
             <option value="PATROL_OVER_10">Con Patrullas de +10 Integrantes</option>
             <option value="PATROL_UNDER_10">Con Patrullas de -10 Integrantes</option>
             <option value="PATROL_NOT_10">Con Patrullas ≠ 10 Integrantes</option>
+            <option value="UNASSIGNED">Sin Unidad o Patrulla</option>
           </select>
 
           {/* Select Checkbox de Unidades */}
@@ -984,19 +999,52 @@ function UnidadesContent() {
           </button>
         </div>
 
-        <span className="text-xs text-slate-500 font-semibold">
-          Mostrando {filteredUnits.length} unidad(es)
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {(data?.summary.unassignedMembers ?? 0) > 0 && (
+            <button
+              type="button"
+              onClick={() =>
+                setFilterMode((prev) =>
+                  prev === 'UNASSIGNED' ? 'ALL' : 'UNASSIGNED'
+                )
+              }
+              className={`px-2.5 py-1 rounded-full text-[11px] font-bold border cursor-pointer transition-colors ${
+                filterMode === 'UNASSIGNED'
+                  ? 'bg-amber-600 text-white border-amber-600'
+                  : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+              }`}
+            >
+              Sin unidad/patrulla: {data?.summary.unassignedMembers}
+            </button>
+          )}
+          <span className="text-xs text-slate-500 font-semibold">
+            Mostrando {filteredUnits.length} unidad(es)
+          </span>
+        </div>
       </div>
 
       {/* Units List */}
       <div className="space-y-4">
-        {filteredUnits.map((unit) => (
+        {filteredUnits.map((unit) => {
+          const patrolsToRender =
+            filterMode === 'UNASSIGNED'
+              ? unit.patrols.filter((p) => !p.isAssignedPatrol && p.memberCount > 0)
+              : unit.patrols;
+
+          return (
           <div
             key={unit.unitName}
-            className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden"
+            className={`bg-white border rounded-2xl shadow-xs overflow-hidden ${
+              !unit.isAssignedUnit ? 'border-amber-300' : 'border-slate-200'
+            }`}
           >
-            <div className="p-4 bg-[#001558]/[0.03] border-b border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div
+              className={`p-4 border-b flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 ${
+                !unit.isAssignedUnit
+                  ? 'bg-amber-50/70 border-amber-200'
+                  : 'bg-[#001558]/[0.03] border-slate-200'
+              }`}
+            >
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h2 className="text-base font-black text-[#001558]">
@@ -1011,6 +1059,11 @@ function UnidadesContent() {
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
                     {unit.memberCount} integrantes ({unit.adultCount} adultos)
                   </span>
+                  {!unit.isAssignedUnit && (
+                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
+                      Pendiente de asignar unidad
+                    </span>
+                  )}
                   {unit.isAssignedUnit && !unit.unitLeader && (
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
                       Sin Responsable de Unidad
@@ -1115,16 +1168,16 @@ function UnidadesContent() {
             </div>
 
             <div className="p-4 space-y-3">
-              {unit.patrols.length === 0 ? (
+              {patrolsToRender.length === 0 ? (
                 <p className="text-xs text-slate-500">
                   Esta unidad aún no tiene patrullas registradas.
                 </p>
               ) : (
-                unit.patrols.map((pt) => (
+                patrolsToRender.map((pt) => (
                   <div
                     key={pt.patrolName}
                     className={`rounded-xl border p-3.5 space-y-2.5 ${
-                      pt.needsPatrolLeaderSelection
+                      pt.needsPatrolLeaderSelection || !pt.isAssignedPatrol
                         ? 'border-amber-300 bg-amber-50/40'
                         : 'border-slate-200 bg-slate-50/50'
                     }`}
@@ -1142,8 +1195,16 @@ function UnidadesContent() {
                       </div>
                       <div className="flex items-center gap-1.5">
                         <span className="text-[11px] font-semibold text-slate-500">
-                          {pt.memberCount}/{pt.maxCapacity} • {pt.adultCount} adult.
+                          {pt.isAssignedPatrol
+                            ? `${pt.memberCount}/${pt.maxCapacity}`
+                            : pt.memberCount}{' '}
+                          • {pt.adultCount} adult.
                         </span>
+                        {!pt.isAssignedPatrol && (
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
+                            Sin patrulla
+                          </span>
+                        )}
                         {pt.needsPatrolLeaderSelection && (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
                             Elegir Adulto Resp.
@@ -1374,7 +1435,8 @@ function UnidadesContent() {
               )}
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {/* Modal: Create/Edit Unit */}

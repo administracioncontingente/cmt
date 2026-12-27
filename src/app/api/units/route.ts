@@ -227,6 +227,7 @@ export async function GET(req: NextRequest) {
     let totalPatrols = 0;
     let patrolsMultiAdultPending = 0;
     let patrolsWithMultiAdults = 0;
+    let unassignedMembers = 0;
 
     const units = [...unitMap.values()].map((u) => {
       const isAssignedUnit = u.unitName !== 'Sin Unidad Asignada';
@@ -237,6 +238,9 @@ export async function GET(req: NextRequest) {
       const patrols = [...u.patrols.values()].map((pt) => {
         const isAssignedPatrol = pt.patrolName !== 'Sin Patrulla';
         if (isAssignedPatrol) totalPatrols++;
+        if (!isAssignedUnit || !isAssignedPatrol) {
+          unassignedMembers += pt.members.length;
+        }
         const sortedMembers = [...pt.members].sort(comparePatrolMembers);
         const adults = sortedMembers.filter((m) => m.isAdult);
         const patrolLeaderAdult =
@@ -289,6 +293,7 @@ export async function GET(req: NextRequest) {
         totalPatrols,
         patrolsWithMultiAdults,
         patrolsMultiAdultPending,
+        unassignedMembers,
       },
       units,
       allMembers: participants.map((p) => ({
