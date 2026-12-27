@@ -5,6 +5,7 @@ import { X, UserPlus, Save, Loader2, AlertCircle, CheckCircle2 } from 'lucide-re
 import { formatRut, cleanRut, validateRut } from '@/lib/rut';
 import { formatCurrency } from '@/lib/finance';
 import { normalizeRoleKey } from '@/lib/roles';
+import { STANDARD_GENDER_OPTIONS, isStandardGenderOption } from '@/lib/gender';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
@@ -56,7 +57,18 @@ export function ParticipantFormModal({
       ? new Date(initialData.birthDate).toISOString().split('T')[0]
       : ''
   );
-  const [gender, setGender] = useState(initialData?.gender || 'Masculino');
+  const initialGender = initialData?.gender?.trim() || '';
+  const [gender, setGender] = useState(initialGender);
+  const customGenderOptions = useMemo(() => {
+    const extras: string[] = [];
+    if (initialGender && !isStandardGenderOption(initialGender)) {
+      extras.push(initialGender);
+    }
+    if (gender && !isStandardGenderOption(gender) && !extras.includes(gender)) {
+      extras.push(gender);
+    }
+    return extras;
+  }, [initialGender, gender]);
   const rawRole = initialData?.contingentRole?.trim() || 'Participante';
   const normalizedInitialRole =
     rawRole.toUpperCase() === 'DIRIGENTE' || rawRole.toUpperCase() === 'EDUCADOR'
@@ -250,7 +262,7 @@ export function ParticipantFormModal({
         email,
         phone,
         birthDate: birthDate || null,
-        gender,
+        gender: gender.trim() || null,
         address,
         commune,
         city,
@@ -539,9 +551,17 @@ export function ParticipantFormModal({
                   onChange={(e) => setGender(e.target.value)}
                   className={INPUT_CLASS}
                 >
-                  <option value="Femenino">Femenino</option>
-                  <option value="Masculino">Masculino</option>
-                  <option value="Otro">Otro</option>
+                  <option value="">Sin especificar</option>
+                  {STANDARD_GENDER_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                  {customGenderOptions.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
                 </select>
               </div>
 

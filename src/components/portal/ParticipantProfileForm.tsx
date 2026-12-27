@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { getRoleBadgeInfo } from '@/lib/roles';
+import { STANDARD_GENDER_OPTIONS, isStandardGenderOption } from '@/lib/gender';
 import { TerritorialCascadeFields } from '@/components/TerritorialCascadeFields';
 import type { ParticipantDTO } from '@/types/domain';
 
@@ -51,13 +52,6 @@ interface ProfileFormState {
 const INPUT_CLASS =
   'w-full px-3.5 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-sm text-slate-800 placeholder-slate-400 focus:border-[#001558] focus:ring-2 focus:ring-[#FEB135]/50 focus:outline-none transition-all';
 
-const STANDARD_GENDER_OPTIONS = [
-  'Femenino',
-  'Masculino',
-  'Otro',
-  'Prefiero no indicar',
-];
-
 function toDateInputValue(value?: string | Date | null): string {
   if (!value) return '';
   if (typeof value === 'string') {
@@ -73,7 +67,7 @@ function buildFormState(p: ParticipantDTO): ProfileFormState {
   return {
     phone: p.phone || '',
     birthDate: toDateInputValue(p.birthDate),
-    gender: p.gender || '',
+    gender: p.gender?.trim() || '',
     address: p.address || '',
     commune: p.commune || '',
     city: p.city || '',
@@ -154,8 +148,11 @@ export function ParticipantProfileForm({
       .filter((v, idx, arr) => Boolean(v) && arr.indexOf(v) === idx)
       .join(' • ') || 'Por asignar';
 
-  const hasCustomGender =
-    Boolean(form.gender) && !STANDARD_GENDER_OPTIONS.includes(form.gender);
+  const initialGender = participant.gender?.trim() || '';
+  const customGenderOptions = [initialGender, form.gender].filter(
+    (v, idx, arr) =>
+      Boolean(v) && !isStandardGenderOption(v) && arr.indexOf(v) === idx
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -388,9 +385,11 @@ export function ParticipantProfileForm({
                     {opt}
                   </option>
                 ))}
-                {hasCustomGender && (
-                  <option value={form.gender}>{form.gender}</option>
-                )}
+                {customGenderOptions.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
               </select>
             </div>
 

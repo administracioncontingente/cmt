@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { formatRut, validateRut } from '@/lib/rut';
 import { formatCurrency } from '@/lib/finance';
+import { STANDARD_GENDER_OPTIONS } from '@/lib/gender';
 import { useToast } from '@/components/ui/ToastProvider';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import {
@@ -106,7 +107,7 @@ export function PublicRegistrationClient() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [birthDate, setBirthDate] = useState('');
-  const [gender, setGender] = useState('Masculino');
+  const [gender, setGender] = useState('');
   const [nationality, setNationality] = useState('Chilena');
   const [address, setAddress] = useState('');
   const [commune, setCommune] = useState('');
@@ -251,7 +252,7 @@ export function PublicRegistrationClient() {
           email,
           phone,
           birthDate: birthDate || null,
-          gender,
+          gender: gender || null,
           nationality,
           address,
           commune,
@@ -719,9 +720,12 @@ export function PublicRegistrationClient() {
                     onChange={(e) => setGender(e.target.value)}
                     className={INPUT_CLASS}
                   >
-                    <option value="Masculino">Masculino</option>
-                    <option value="Femenino">Femenino</option>
-                    <option value="Otro">Otro / Prefiero no decir</option>
+                    <option value="">Seleccionar...</option>
+                    {STANDARD_GENDER_OPTIONS.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))}
                   </select>
                 </div>
 
