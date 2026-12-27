@@ -1,0 +1,15 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "src/app/api/schedules/recalculate-debt/route.ts": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "recalculate-debt-daily": {
+      "schedule": "0 5 * * *",
+      "timezone": "America/Santiago",
+      "function": "api/schedules/recalculate-debt"
+    }
+  }
+}

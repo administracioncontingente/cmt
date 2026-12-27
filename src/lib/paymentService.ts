@@ -941,3 +941,167 @@ export async function transferPaymentBetweenParticipants(
     };
   });
 }
+
+export interface FinancialSyncBatchResult {
+  checked: number;
+  updated: number;
+  skippedUnchanged: number;
+  diffByField: {
+    totalPaidSheet: number;
+    dueToDateUSD: number;
+    debtFinalUSD: number;
+    debtToDateUSD: number;
+    overpaymentUSD: number;
+    financialStatusSheet: number;
+  };
+  statusCounts: Record<string, number>;
+  durationMs: number;
+}
+
+const SYNC_UPDATE_BATCH_SIZE = 25;
+
+/**
+ * Recalculates and persists cached financial summary fields for all non-withdrawn
+ * participants whose values changed (e.g. after installment due dates elapse).
+ * Idempotent: rows with unchanged values are skipped.
+ */
+export async function recalculateAllParticipantsFinancialSync(): Promise<FinancialSyncBatchResult> {
+  const startedAt = Date.now();
+
+  const participants = await prisma.participant.findMany({
+    where: { status: { not: 'RETIRADO' } },
+    select: {
+      id: true,
+      status: true,
+      targetFeeUSD: true,
+      totalPaidSheet: true,
+      dueToDateUSD: true,
+      debtFinalUSD: true,
+      debtToDateUSD: true,
+      overpaymentUSD: true,
+      financialStatusSheet: true,
+      plan: {
+        select: {
+          totalAmount: true,
+          installments: {
+            select: {
+              id: true,
+              installmentNumber: true,
+              title: true,
+              dueDate: true,
+              amount: true,
+            },
+            orderBy: { installmentNumber: 'asc' },
+          },
+        },
+      },
+      payments: {
+        select: {
+          id: true,
+          amount: true,
+          paymentDate: true,
+          paymentMethod: true,
+          verificationStatus: true,
+        },
+      },
+    },
+  });
+
+  const diffByField = {
+    totalPaidSheet: 0,
+    dueToDateUSD: 0,
+    debtFinalUSD: 0,
+    debtToDateUSD: 0,
+    overpaymentUSD: 0,
+    financialStatusSheet: 0,
+  };
+  const statusCounts: Record<string, number> = {};
+
+  const updates: Array<{
+    id: string;
+    data: {
+      totalPaidSheet: number;
+      dueToDateUSD: number;
+      debtFinalUSD: number;
+      debtToDateUSD: number;
+      overpaymentUSD: number;
+      financialStatusSheet: string;
+    };
+  }> = [];
+
+  for (const p of participants) {
+    const sync = computeSheetSyncFields({
+      installments: p.plan?.installments || [],
+      payments: p.payments || [],
+      targetFeeUSD: p.targetFeeUSD,
+      planTotalAmount: p.plan?.totalAmount,
+      currentStatus: p.status,
+    });
+
+    statusCounts[sync.financialStatusSheet] =
+      (statusCounts[sync.financialStatusSheet] || 0) + 1;
+
+    let changed = false;
+    if (p.totalPaidSheet !== sync.totalPaidSheet) {
+      diffByField.totalPaidSheet++;
+      changed = true;
+    }
+    if (p.dueToDateUSD !== sync.dueToDateUSD) {
+      diffByField.dueToDateUSD++;
+      changed = true;
+    }
+    if (p.debtFinalUSD !== sync.debtFinalUSD) {
+      diffByField.debtFinalUSD++;
+      changed = true;
+    }
+    if (p.debtToDateUSD !== sync.debtToDateUSD) {
+      diffByField.debtToDateUSD++;
+      changed = true;
+    }
+    if (p.overpaymentUSD !== sync.overpaymentUSD) {
+      diffByField.overpaymentUSD++;
+      changed = true;
+    }
+    if (p.financialStatusSheet !== sync.financialStatusSheet) {
+      diffByField.financialStatusSheet++;
+      changed = true;
+    }
+
+    if (changed) {
+      updates.push({
+        id: p.id,
+        data: {
+          totalPaidSheet: sync.totalPaidSheet,
+          dueToDateUSD: sync.dueToDateUSD,
+          debtFinalUSD: sync.debtFinalUSD,
+          debtToDateUSD: sync.debtToDateUSD,
+          overpaymentUSD: sync.overpaymentUSD,
+          financialStatusSheet: sync.financialStatusSheet,
+        },
+      });
+    }
+  }
+
+  for (let i = 0; i < updates.length; i += SYNC_UPDATE_BATCH_SIZE) {
+    const chunk = updates.slice(i, i + SYNC_UPDATE_BATCH_SIZE);
+    await Promise.all(
+      chunk.map((item) =>
+        prisma.participant.update({
+          where: { id: item.id },
+          data: item.data,
+          select: { id: true },
+        })
+      )
+    );
+  }
+
+  return {
+    checked: participants.length,
+    updated: updates.length,
+    skippedUnchanged: participants.length - updates.length,
+    diffByField,
+    statusCounts,
+    durationMs: Date.now() - startedAt,
+  };
+}
+

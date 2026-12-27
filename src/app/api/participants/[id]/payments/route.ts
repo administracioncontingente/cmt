@@ -129,6 +129,7 @@ export async function POST(
         where: { id: participantId },
         data: {
           totalPaidSheet: syncFields.totalPaidSheet,
+          dueToDateUSD: syncFields.dueToDateUSD,
           debtFinalUSD: syncFields.debtFinalUSD,
           debtToDateUSD: syncFields.debtToDateUSD,
           overpaymentUSD: syncFields.overpaymentUSD,
@@ -231,6 +232,7 @@ export async function DELETE(
         where: { id: participantId },
         data: {
           totalPaidSheet: syncFields.totalPaidSheet,
+          dueToDateUSD: syncFields.dueToDateUSD,
           debtFinalUSD: syncFields.debtFinalUSD,
           debtToDateUSD: syncFields.debtToDateUSD,
           overpaymentUSD: syncFields.overpaymentUSD,
