@@ -2,12 +2,16 @@
 
 Documento de traspaso y referencia técnica para continuar el desarrollo desde cualquier máquina o Remote Project de Antigravity.
 
+> **Última actualización:** 28 de diciembre de 2026 (commit de referencia en `master`: `9834752`).
+
 ---
 
 ## 1. Infraestructura y Despliegue (No duplicar)
 - **Repositorio GitHub:** `administracioncontingente/cmt` (rama principal: `master`).
 - **Hosting / Deploy:** Vercel (`agsch/cmt-daqj`), con auto-deploy desde `master`.
+- **URLs de producción:** `https://cmt-agsch.vercel.app` (principal) y `https://cmt-daqj.vercel.app`.
 - **Base de datos:** PostgreSQL en Supabase (esquema gestionado con Prisma 6.4.1).
+- **Tareas programadas (Vercel Schedules):** `vercel.json` + `@vercel/schedules` ejecuta diariamente `recalculate-debt-daily` (`0 5 * * *`, zona horaria `America/Santiago`) invocando `src/app/api/schedules/recalculate-debt/route.ts` para recalcular `dueToDateUSD`, `debtToDateUSD` y `financialStatusSheet` de participantes no-`RETIRADO`.
 - **Variables de entorno:** `.env` y `.env.local` están ignorados por Git (`.gitignore`). En un nuevo entorno remoto que necesite acceso a BD o APIs externas, copiar las variables desde **Vercel (`agsch/cmt-daqj` → Settings → Environment Variables)** o desde el `.env` local. `GOOGLE_FORMS_WEBHOOK_SECRET` y `FILLOUT_WEBHOOK_SECRET` ya están configurados en Vercel (`agsch/cmt-daqj`) como variables tipo `sensitive` en `production` y `preview`.
 
 ---
@@ -18,7 +22,7 @@ Documento de traspaso y referencia técnica para continuar el desarrollo desde c
 - **ORM / BD:** Prisma `^6.4.1` (`@prisma/client`) sobre PostgreSQL (`pg`).
 - **Autenticación:** JWT con `jose` y hashes con `bcryptjs` (sesión admin + portal de participantes mediante magic links, OTP por correo de 6 dígitos, tokens de dispositivo de 90 días y OTP médico).
 - **Mapas, Push y App Móvil:** `@googlemaps/js-api-loader` + `@googlemaps/markerclusterer`, respaldo gratuito `leaflet` + `supercluster` (OpenStreetMap), `web-push` (VAPID) y app nativa Expo SDK 52 / React Native en `mobile/`.
-- **Utilidades:** `xlsx` (importación/exportación Excel), `qrcode`, `pdf-lib` + `@pdf-lib/fontkit` (generación de PDFs Unicode con fuentes `LiberationSans` en `src/assets/fonts/`).
+- **Utilidades:** `xlsx` (importación/exportación Excel), `qrcode`, `pdf-lib` + `@pdf-lib/fontkit` (generación de PDFs Unicode con fuentes `LiberationSans` en `src/assets/fonts/`), `@vercel/schedules` (cron diario).
 - **Comandos clave:**
   - `npm run lint` (`eslint`)
   - `npx tsc --noEmit`
@@ -28,15 +32,22 @@ Documento de traspaso y referencia técnica para continuar el desarrollo desde c
 
 ---
 
-## 3. Eventos y Estado Actual de Datos en Supabase
+## 3. Eventos y Estado Actual de Datos en Supabase (corte 28-12-2026)
 Eventos registrados en BD:
 - `WSJ-2027` — 26° World Scout Jamboree • Polonia 2027 (evento principal activo)
 - `PAXTU-2026` — Campamento Nacional Paxtu • Chile 2026
 - `MOOT-2029` — 17° World Scout Moot • Portugal 2029
 
-**Planes de pago (`PaymentPlan` + `InstallmentSchedule`) para `WSJ-2027`:**
-- Cargados con el calendario oficial actualizado: **65 planes** (`A` a `P`, `J` y `X1` por categoría `PARTICIPANTE` → `JOVEN`, `RESPONSABLE` → `DIRIGENTE`, `IST`, `CMT`) y **379 cuotas** en USD.
-- **1.355 participantes** con `feeType` definido están vinculados a su plan correspondiente (`5` participantes con `feeType = null` tienen cuota `0` / `BAJA`).
+**Participantes y finanzas (`WSJ-2027`):**
+- **1.361 participantes** totales: **`991` `CONFIRMADO`** y **`370` `RETIRADO`**.
+- **Situación financiera (`financialStatusSheet`):** **`Total Pagado`: 887**, **`BAJA`: 369**, **`Moroso`: 71** (`70` activos + `1` `RETIRADO`), **`Sobrepago`: 34**, **`Adeuda`: 0**.
+- **Planes de pago (`PaymentPlan` + `InstallmentSchedule`):** **65 planes** (`A` a `P`, `J` y `X1` por categoría `PARTICIPANTE` → `JOVEN`, `RESPONSABLE` → `DIRIGENTE`, `IST`, `CMT`) y **379 cuotas** en USD.
+- **Pagos (`Payment`):** **6.345 registros** totales.
+- **Estructura territorial normalizada:** **28** `ScoutZone`, **107** `ScoutDistrict` y **650** `ScoutGroup` (`1.361` participantes con `scoutZoneId`, `1.358` con `scoutDistrictId` y `1.357` con `scoutGroupId`).
+- **Nombre alternativo (`chosenName`):** **516** participantes con valor registrado.
+- **Pasaportes:** `passportType`: **901**, `passportCountry`: **713**, `passportNumber`: **533** (`462` `CONFIRMADO` sin número), `passportIssuedAt`: **531**, `passportExpiresAt`: **531**, `passportImageUrl`: **474**.
+- **Domicilio normalizado y coordenadas:** **`991 / 991` `CONFIRMADO`** con `address`, `commune`, `homeLatitude` y `homeLongitude` poblados (`0` confirmados pendientes); **`1`** participante con GPS on-demand (`Participant.lat` / `Participant.lon`).
+- **Fichas médicas (`MedicalRecord`):** **922** registros (`74` `CONFIRMADO` sin ficha médica creada).
 
 ---
 
@@ -44,46 +55,63 @@ Eventos registrados en BD:
 
 ### Panel Administrativo (Next.js App Router)
 - `/` y `/panel`: Dashboard general y resumen por evento (`/api/panel`, `/api/stats`).
-- `/nomina`: Nómina de participantes, edición, importación/exportación (`/api/participants`, `/api/import`, `/api/export`).
+- `/nomina`: Nómina de participantes, edición (incluyendo `chosenName`, pasaporte completo, domicilio/coordenadas de domicilio, selector territorial en cascada y cambio de plan de pagos), saldo con signo (`Sobrepago`/`Moroso`/`Adeuda`), búsqueda sin falsos positivos en `rutClean` e importación/exportación (`/api/participants`, `/api/import`, `/api/export`).
 - `/finanzas`: Libro financiero de pagos, comprobantes y pestaña **Planes de Pago** (`/api/payments`, `/api/plans`, `/api/receipts/[id]`).
 - `/presupuesto`: Presupuesto jerárquico de 3 niveles con descripciones editables, transacciones, rendiciones/anticipos y pestaña **Devoluciones** (`RefundRequest`) (`/api/budget`, `/api/budget/nodes`, `/api/budget/transactions`, `/api/budget/advances`, `/api/budget/refunds`, `/api/budget/refunds/[id]`).
-- `/unidades`: Gestión de Unidades, Patrullas, jefes de unidad, adultos responsables y asignación de miembros (`/api/units`).
-- `/salud`, `/ficha-medica` y `/medico/[code]`: Fichas médicas trilingües (`EN / PL / ES`) adaptadas a estándares de urgencias polacas (SOR) y WSJ 2027 (`/api/medical/[id]`, `/api/medical/qr/[code]`, `/api/medical/request-otp`, `/api/medical/verify-otp`, `src/lib/medicalCatalog.ts`, `src/lib/medicalTranslation.ts`). Incluye alergias a medicamentos (NKDA), matriz estructurada de 17 alérgenos WSJ, plan de acción ante crisis, vacunación (Tétanos con alerta automática ≥5/≥10 años, Difteria, KZM, MMR), accesibilidad/movilidad/baños neutros/carpa grande/cuidador, sensibilidad sensorial, pasaporte/EKUZ, marcación E.164, herencia automática de póliza de seguro y privacidad RODO (`noindex, nofollow`).
+- `/unidades`: Gestión de Unidades, Patrullas, jefes de unidad, adultos responsables, vista en una columna agrupada por grupo con movimiento masivo, movimiento rápido por fila, intercambio entre dos participantes, filtros por tamaño de patrulla (`+10`, `-10`, `≠ 10`), filtro checkbox por unidades, expandir/contraer participantes, participantes sin unidad/patrulla y ordenamiento por rol/apellido (`/api/units`).
+- `/salud`, `/ficha-medica` y `/medico/[code]`: Fichas médicas trilingües (`EN / PL / ES`) adaptadas a estándares de urgencias polacas (SOR) y WSJ 2027 (`/api/medical/[id]`, `/api/medical/qr/[code]`, `/api/medical/request-otp`, `/api/medical/verify-otp`, `src/lib/medicalCatalog.ts`, `src/lib/medicalTranslation.ts`). Incluye alergias a medicamentos (NKDA), matriz estructurada de 17 alérgenos WSJ, plan de acción ante crisis, vacunación (Tétanos con alerta automática ≥5/≥10 años, Difteria, KZM, MMR), accesibilidad/movilidad/baños neutros/carpa grande/cuidador, sensibilidad sensorial, pasaporte completo (con imagen/emisión/tipo)/EKUZ, marcación E.164, herencia automática de póliza de seguro y privacidad RODO (`noindex, nofollow`).
 - `/seguros`: Seguros de asistencia en viaje y pólizas por evento (`/api/insurance`).
 - `/logistica`: Llegadas, salidas y logística de participantes (`/api/logistics`).
 - `/kit`: Ítems de kit del evento y tallas por participante (`/api/kit`).
 - `/documentos`: Gestión de documentos del evento (`/api/documents`).
-- `/crm` y `/crm/reportes-envios`: Bandeja de correos Gmail sincronizados, agrupación por hilos, tickets/incidencias y envíos masivos (`/api/inbox`, `/api/inbox/bulk`, `/api/incidents`, `/api/webhooks/fillout`, `/api/webhooks/google-forms`).
+- `/crm` y `/crm/reportes-envios`: Bandeja de correos Gmail sincronizados, agrupación por hilos, borrado lógico de hilos con confirmación, reasignación de participante asociado al hilo, tickets/incidencias (incluyendo categoría `TRASPASO_CUPO`, etiquetas verdes en estados resuelto/cerrado, enlaces bidireccionales ficha ↔ ticket ↔ hilo) y envíos masivos (`/api/inbox`, `/api/inbox/bulk`, `/api/incidents`, `/api/webhooks/fillout`, `/api/webhooks/google-forms`).
 
 ### Portal y Flujos Públicos
 - `/portal` y `/portal/acceso`: Portal del participante (`/api/portal/me`, `/api/portal/config`, `/api/portal/auth/request-otp`, `/api/portal/auth/verify-otp`, `/api/portal/auth/request-link`, `/api/portal/auth/verify`, `/api/portal/auth/switch`, `/api/portal/auth/logout`, `/api/portal/payments`, `/api/portal/medical`, `/api/portal/patrol-medical-pdf`, `/api/portal/kit`, `/api/portal/tickets`, `/api/portal/refund-request`, `/api/portal/devices/register`, `/api/portal/location`, `/api/portal/location/pending`).
-- **PWA Instalable y App Nativa (`/mobile`):** El portal incluye `manifest.webmanifest`, Service Worker (`public/sw.js` + Web Push VAPID) y puente WebView hacia la app nativa Expo / React Native (`mobile/`, bundle/package `cl.agsch.participantes`) para Android e iOS con geolocalización on-demand en primer y segundo plano.
-- **Geolocalización On-Demand y Mapa (`/nomina`):** Permiso `canGeolocateParticipants` (`SUPER_ADMIN`, `EVENT_ADMIN`, `COORDINATOR`, `MEDICAL_STAFF`). Botón **"Geolocalizar"** en la nómina filtrada (`/api/geolocation/map`, `/api/geolocation/requests`, `/api/geolocation/requests/[id]/escalate`), actualización de `lat`, `lon` y `timestamp` en `Participant` y visualización con clustering en `GeolocationMapModal` (Google Maps si hay `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, con respaldo automático gratuito en OpenStreetMap + Leaflet + Supercluster).
-- `/inscripcion/[eventCode]`, `/pagos/[eventCode]`, `/eventos/[eventCode]`, `/medico/[code]`.
+- **PWA Instalable y App Nativa (`/mobile`):** El portal incluye `manifest.webmanifest`, íconos/favicon WSJ 2027, Service Worker (`public/sw.js` + Web Push VAPID) y puente WebView hacia la app nativa Expo / React Native (`mobile/`, bundle/package `cl.agsch.participantes`) para Android e iOS con geolocalización on-demand en primer y segundo plano.
+- **Geolocalización On-Demand y Mapa (`/nomina`):** Permiso `canGeolocateParticipants` (`SUPER_ADMIN`, `EVENT_ADMIN`, `COORDINATOR`, `MEDICAL_STAFF`). Botón **"Geolocalizar"** en la nómina filtrada (`/api/geolocation/map`, `/api/geolocation/requests`, `/api/geolocation/requests/[id]/escalate`), actualización de `lat`, `lon` y `timestamp` en `Participant` (independientes de `homeLatitude`/`homeLongitude` de domicilio) y visualización con clustering en `GeolocationMapModal` (Google Maps si hay `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`, con respaldo automático gratuito en OpenStreetMap + Leaflet + Supercluster).
+- `/inscripcion` (acepta `eventCode` y abre selector de evento si se omite), `/inscripcion/[eventCode]`, `/pagos/[eventCode]`, `/eventos/[eventCode]`, `/medico/[code]`.
 
 ---
 
 ## 5. Cambios Recientes Destacados (Historial Git en `master`)
-- `1ed1e6b`: Habilitación de `/api/webhooks/google-forms` en `PUBLIC_PATH_PREFIXES` (`src/proxy.ts`), configuración de `GOOGLE_FORMS_WEBHOOK_SECRET` en Vercel (`agsch/cmt-daqj`, tipo `sensitive`, `production` y `preview`) y verificación en producción (`HTTP 401` con secreto inválido, `HTTP 400` con secreto válido y cuerpo `[]` sin escritura en BD). Todos los Google Forms (`INSCRIPCION` y `DEVOLUCION`) comparten este mismo `GOOGLE_FORMS_WEBHOOK_SECRET` (diferenciándose por `FORM_TYPE` y `EVENT_CODE` en `scripts/google_forms_webhook.gs`); Fillout usa aparte `FILLOUT_WEBHOOK_SECRET`.
+- `9834752`: **Latitud y longitud de domicilio:** campos `homeLatitude` y `homeLongitude` (`Float?`, separados de `lat`/`lon` de GPS on-demand) en `Participant`, helper `src/lib/homeCoordinates.ts`, DTO `ParticipantDTO`, APIs (`participants`, `participants/[id]`, `portal/me`, `public/register`), exportación Excel, `ParticipantDetailModal` (con enlace a Google Maps) y formularios.
+- `7cb2ae9`: **Campos completos de pasaporte:** agregados `passportType`, `passportIssuedAt`, `passportImageUrl` junto a `passportNumber`, `passportExpiresAt` y `passportCountry` en `Participant`, helper `src/lib/passport.ts`, componente `src/components/PassportFields.tsx`, APIs, exportación, formularios, modal de ficha y vista QR `/medico/[code]`.
+- `4e3a256` / `bd9294a`: **Nombre alternativo (`chosenName`):** campo en BD, edición, portal, búsqueda y export; formateo unificado `chosenName / firstName lastName secondLastName` (`src/lib/participantName.ts`) en 37 archivos de interfaz.
+- `daf6eb1`: **Cron diario de morosidad y alineación de `dueToDateUSD`:** alineación en rutas de pagos y webhook Fillout, helper idempotente `recalculateAllParticipantsFinancialSync()` en `src/lib/paymentService.ts`, endpoint `@vercel/schedules` en `src/app/api/schedules/recalculate-debt/route.ts` y `vercel.json` (`0 5 * * *` `America/Santiago`).
+- `4745a16`: Soporte completo de opciones de género y valores personalizados en ficha.
+- `2e6026d` / `4045420` / `1c203cc` / `c8d98c3` / `e9c7b53` / `62c0fbe` / `bbc46b1`: **Evolución completa de `/unidades`:** vista de una sola columna agrupada por grupo, movimiento masivo por grupo, botón rápido para mover por fila, intercambio de patrulla entre dos participantes, filtros por tamaño (`+10`, `-10`, `≠ 10`), filtro checkbox por unidades, interruptor expandir/contraer participantes, visibilidad y filtro de participantes sin unidad/patrulla, ordenamiento por rol y apellido paterno, y consulta SQL de exportación bulk WSJ Polonia.
+- `13d7a92`: `/inscripcion` acepta parámetro `eventCode` y abre modal selector de evento automáticamente si no viene especificado.
+- `10005db`: Entidades territoriales `ScoutZone`, `ScoutDistrict` y `ScoutGroup` integradas al modelo, APIs y selectores en cascada en formularios.
+- `e72b674` / `d210d22`: Estados financieros `Sobrepago` (`overpaymentUSD > 0`), `Moroso` (`debtToDateUSD > 0`) y `Adeuda` (`debtFinalUSD > 0`), visualización de saldo con signo en `/nomina` e interfaz para asignar/cambiar plan de pagos.
+- `e3daff1` / `e6ba4cf` / `1669f3b`: Referencias actualizadas a `cmt-agsch.vercel.app`, favicon e íconos PWA generados desde el logo WSJ 2027, y corrección de búsqueda de texto en `/nomina` (evita coincidir el sufijo `K` de `rutClean` en búsquedas no-RUT).
+- `7a36663` / `d4a97a2` / `472e497` / `46f1dbf` / `7360adc`: **Mejoras CRM:** categoría de ticket `TRASPASO_CUPO`, botón para reasignar el participante asociado a un hilo de correo, botón de eliminación lógica con confirmación en modal de hilos, etiquetas verdes para tickets en estado final (`Resuelta` / `Cerrada`), y enlaces directos desde ficha de participante hacia ticket e hilo en `/crm`.
+- `1ed1e6b`: Habilitación de `/api/webhooks/google-forms` en `PUBLIC_PATH_PREFIXES` (`src/proxy.ts`), configuración de `GOOGLE_FORMS_WEBHOOK_SECRET` en Vercel (`agsch/cmt-daqj`, tipo `sensitive`, `production` y `preview`) y verificación en producción. Todos los Google Forms (`INSCRIPCION` y `DEVOLUCION`) comparten este mismo secreto; Fillout usa aparte `FILLOUT_WEBHOOK_SECRET`.
 - `7b3f160` / `78a68e2`: Mejoras en `/crm` para vincular y desvincular hilos de correo con tickets existentes, renombrar el filtro `Pendientes` a `Sin asociar` y agregar el filtro `Sin Ticket`.
 - `fff5427`: Ocultamiento de la tarjeta "Inscripción y Cuotas" en la página pública de eventos (`/eventos/[eventCode]`).
-- `39afc34`: **Corrección PWA & Web Push:** `/api/portal/config` dinámico (`connection()` + `no-store`), auto-registro automático de dispositivos `WEB_PWA` al iniciar sesión en `/portal`, espera activa de Service Worker (`waitForActiveServiceWorker`), solicitud de permiso Push dentro del gesto de usuario (**Activar Push**), polling cada 5 s + banner urgente de solicitud de ubicación y `upsert` automático en `/api/portal/location`.
-- `95447d3`: **App Móvil Android/iOS (`/mobile`), Respaldo PWA y Geolocalización On-Demand:** Incorporación de campos `lat`, `lon`, `timestamp` en `Participant` y modelos `ParticipantOtpCode`, `ParticipantDevice`, `LocationRequest` y `LocationRequestTarget` (ya aplicados en Supabase con `npx prisma db push`). Acceso del portal ampliado con OTP de 6 dígitos (sesión 30 días + tokens de dispositivo de 90 días), app Expo (`cl.agsch.participantes`) con WebView + GPS/Push en segundo plano, respaldo PWA + Web Push VAPID (llaves cargadas en Vercel) y modal de mapa en `/nomina` (Google Maps con respaldo automático gratuito OpenStreetMap/Leaflet).
-  - **Pendiente para App nativa:** compilar APK/IPA con EAS Build (`mobile/README.md`) y opcionalmente cargar `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` y `EXPO_ACCESS_TOKEN` en Vercel.
-- **Dossier Médico PDF de Patrulla en Portal (`/portal` y `/api/portal/patrol-medical-pdf`):** Los Adultos Responsables de Patrulla activos pueden consultar el resumen de triage de su patrulla y descargar un PDF (`pdf-lib` + `@pdf-lib/fontkit` con fuentes Unicode `LiberationSans` en `src/assets/fonts/` para soporte completo ES/PL/EN) con portada de triage, fichas clínicas individuales y códigos QR embebidos (`/medico/[code]`), con autorización estricta por patrulla activa (`src/lib/patrolMedical.ts`, `src/lib/patrolMedicalPdf.ts`, `src/components/portal/PortalPatrolMedicalCard.tsx`).
-- **Ficha Médica WSJ / Estándar SOR Polonia:** Ampliación de `MedicalRecord` y `Participant` (pasaporte, nivel de inglés, alergias a medicamentos/NKDA, matriz de 17 alérgenos WSJ, plan de acción ante crisis, tétanos/difteria/KZM/MMR, energía/CPAP, movilidad, discapacidad, baños neutros, carpa grande, cuidador, sensibilidad sensorial), mejoras al traductor clínico con principios activos INN (`src/lib/medicalTranslation.ts`), catálogo clínico (`src/lib/medicalCatalog.ts`), herencia de seguro en `/api/medical/qr/[code]`, marcación E.164, notación polaca `0+/0-`, RODO `noindex` y sincronización de 921 fichas desde la planilla oficial.
-- `84708ab`: Módulo de Solicitudes de Devolución (`RefundRequest`) en `/presupuesto` con flujo de aprobación y auditoría.
-- `3df410f` / `47ce013`: Vista dividida 25/75 de incidencias CRM con scroll independiente y enlaces directos entre hilos de correo, participantes y tickets (`6311d95`).
-- `5454e0f`: Seguimiento de fecha de retiro/baja (`withdrawnAt`) en participantes.
-- `7b3e0d5`: Rollback limpio de supervisor/escalamiento en tickets (no requerido en producción).
-- `1fe059e`: Webhook para Google Forms de inscripción y solicitudes de devolución (`/api/webhooks/google-forms`).
-- `7125c89`: Agrupación de correos por hilo de conversación en el CRM.
-- `0dc1a6f`: Categoría de ticket `SEGURO`.
-- `43861b4`: Almacenamiento del cuerpo de emails (`bodyText`/`bodyHtml`) en BD y sincronización incremental usando `lastSyncedAt`.
-- `ed78f32`: Edición completa de usuarios del sistema (nombre, email, rol, cargo, contraseña).
-- `5d72f17`: Herencia automática de asociación a participante y ticket en nuevos correos de un mismo hilo.
-- `c78c1c4` / `80bdb48`: Mantenedor completo de Unidades, Patrullas, responsables y asignación de miembros en `/unidades`.
-- `87c2613`: Cambio directo de estado y categoría en el detalle de tickets del CRM.
+- `39afc34`: **Corrección PWA & Web Push:** `/api/portal/config` dinámico (`connection()` + `no-store`), auto-registro de dispositivos `WEB_PWA`, espera activa de Service Worker, permiso Push dentro del gesto de usuario, polling cada 5 s + banner urgente de solicitud de ubicación y `upsert` automático en `/api/portal/location`.
+- `95447d3`: **App Móvil Android/iOS (`/mobile`), Respaldo PWA y Geolocalización On-Demand:** campos `lat`, `lon`, `timestamp` en `Participant` y modelos `ParticipantOtpCode`, `ParticipantDevice`, `LocationRequest` y `LocationRequestTarget`.
+- **Dossier Médico PDF de Patrulla en Portal (`/portal` y `/api/portal/patrol-medical-pdf`):** Resumen de triage y descarga PDF Unicode ES/PL/EN con QR embebidos (`/medico/[code]`).
+- **Ficha Médica WSJ / Estándar SOR Polonia:** Ampliación de `MedicalRecord` y `Participant`, traductor clínico con principios activos INN (`src/lib/medicalTranslation.ts`), catálogo clínico (`src/lib/medicalCatalog.ts`) y sincronización base de fichas desde la planilla oficial.
+- Hitos anteriores destacados: `84708ab` (`RefundRequest` en `/presupuesto`), `3df410f`/`47ce013`/`6311d95` (vista dividida 25/75 CRM), `5454e0f` (`withdrawnAt`), `7b3e0d5` (rollback supervisor/escalamiento), `1fe059e` (webhook Google Forms), `7125c89` (hilos de correo), `0dc1a6f` (categoría `SEGURO`), `43861b4` (cuerpo de emails y sync incremental), `ed78f32` (edición usuarios), `5d72f17` (herencia automática en hilos), `c78c1c4`/`80bdb48` (mantenedor `/unidades`), `87c2613` (cambio directo estado/categoría tickets).
+
+### 5.1 Correcciones y Cargas de Datos Ejecutadas en Producción (Dic 2026 — sin PII)
+> Los respaldos previos de cada operación masiva se conservaron en el directorio `scratch/` de la sesión de trabajo (fuera del repositorio Git).
+
+- **Alineación financiera y recálculo de morosidad (`daf6eb1`):** Ejecutado `recalculateAllParticipantsFinancialSync()` sobre `991` participantes no-`RETIRADO`, actualizando **`598`** registros (`debtToDateUSD`: `582`, `dueToDateUSD`: `30`, `financialStatusSheet`: `8` `Adeuda` → `Moroso`).
+- **Tildes en nombres y apellidos (`Participant`):** Corregidos directamente **`383`** participantes con tildes españolas inequívocas (`50` tokens de nombre / `198` ocurrencias; `94` tokens de apellido / `265` ocurrencias). *Respaldo:* `tilde_corrections_backup.json`. *(Casos ambiguos, posibles typos, capitalización y apellidos duplicados quedaron pendientes de confirmación.)*
+- **Corrección de correos terminados en `.con` → `.com`:** Corregidos **`7`** registros (`3` `Participant.email`, `1` `Participant.guardianEmail`, `2` `MedicalRecord.emergencyContactEmail`, `1` `RefundRequest.requesterEmail`). Verificado **`0`** correos `.con` restantes en todas las tablas revisadas (`Participant`, `MedicalRecord`, `RefundRequest`, `Event`, `User`, `EmailAccount`, `CashAdvance`, `EventInsurancePolicy`, `EmailMessage`).
+- **Importación de datos de pasaporte desde planilla *Actualización* (`1p4S6wMxgqlNoQChesoJmkHuu3_KKzmiD9l5wbIOz28w`):** Procesadas `950` filas (`26` RUTs duplicados fusionados cronológicamente preservando URLs de imagen no vacías); **`901`** participantes coincidentes actualizados en BD (`passportType`: `901`, `passportIssuedAt`: `527`, `passportImageUrl`: `474`, `passportNumber`: `8`). Anomalías detectadas en planilla: `4` RUTs sin coincidencia en BD, `16` filas con tipo placeholder + `2` sin pasaporte (`"No lo tiene"` / `"En tramite"`), y `2` fechas invertidas/sospechosas (una omitida al importar y la otra corregida tras auditar la imagen). *Respaldo:* `passport_import_backup.json`.
+- **Verificación de las 474 imágenes de pasaporte (MRZ ICAO TD3 + OCR + revisión visual) y correcciones aplicadas:** Descargadas temporalmente desde Google Drive (`474/474` OK: `447` JPEG, `14` PNG, `12` HEIC, `1` PDF; `0` errores, `0` ilegibles; temporales eliminados al finalizar por PII). Resultado: `48` participantes con hallazgos confirmados visualmente (`278` coincidencias exactas automatizadas, `18` falsos positivos de OCR descartados, `0` cruces de titularidad; nota técnica: el pasaporte ordinario chileno 2025–2026 imprime `TIPO: PP` / `PPCHL`). **Aplicadas en una transacción atómica sobre `37` participantes únicos** (`0` discrepancias post-update, `0` fechas invertidas):
+  - `passportNumber`: **`12`** (`7` correcciones de dígito/letra/longitud + `1` espacio eliminado + `4` `NULL` completados).
+  - `passportExpiresAt`: **`20`** (`16` correcciones de año/mes/día + `4` `NULL` completados).
+  - `passportIssuedAt`: **`14`** (`11` correcciones de año/mes/día + `3` `NULL` completados).
+  - `passportType`: **`2`** (`Oficial` → `Ordinario`).
+  - `passportCountry`: **`1`** (`NULL` → `Chile`).
+  - *Respaldo:* `passport_ocr_corrections_backup.json`.
+- **Actualización de domicilios y coordenadas desde planilla *Inscripción* (`1BxWV1T6p3wMM_3m1MmugavJruP29UTsblEhOaCCEt4k`, hoja `Respuestas de formulario 1`):** Procesadas `1.361` filas (`370` vacías omitidas); **`991 / 991` participantes `CONFIRMADO`** actualizados (`0` duplicados, `0` sin coincidencia, `0` coordenadas inválidas; `1` domicilio válido en el extranjero). Campos: `address` (`734` modificadas con *Dirección Normalizada*), `commune` (`991` con *Comuna Normalizada*), `homeLatitude` y `homeLongitude` (`991` pobladas convirtiendo coma decimal a punto). GPS on-demand (`Participant.lat` / `Participant.lon`) **intacto** (`1` registro). *Respaldo:* `home_address_update_backup.json`.
+- **Estructura territorial (`ScoutZone` / `ScoutDistrict` / `ScoutGroup`):** Pobladas `28` zonas, `107` distritos y `650` grupos desde planilla oficial (`1uCf-Skr-gOvnajRIoqsPlplCIAvDapJpCspRKWfSKqQ`).
+- **Ajustes previos puntuales:** Reclasificación de tickets CRM de traspaso/cesión de cupo a `TRASPASO_CUPO`, incorporación manual de participante faltante desde planilla individual y ajuste de pagos en `0` sobre un registro específico, además de sincronización de comprobantes Fillout pendientes.
 
 ---
 
@@ -93,70 +121,72 @@ Eventos registrados en BD:
 - **Teléfono CMT Chile 24/7 (`Event.contactPhone`):** Actualmente en `null` en `WSJ-2027`. Cargar el número oficial 24/7 del contingente en `/eventos` para que se muestre con marcación internacional `tel:` en `/medico/[code]` y en la portada del Dossier PDF de Patrulla.
 - **Póliza Colectiva de Seguro de Viaje (`EventInsurancePolicy`):** Actualmente hay `0` pólizas activas para `WSJ-2027`. Cargar la póliza colectiva en `/seguros` (aseguradora, N° de póliza, teléfono de asistencia 24/7) para que se herede automáticamente en todas las fichas QR y PDFs de patrulla.
 
-### 6.2 Actualizaciones de Datos Médicos Pendientes (`WSJ-2027` — 989 participantes activos)
-La carga desde la planilla oficial de Google Sheets (`Registro Actualización Contingente Chile - WSJ 2027`) sincronizó 921 fichas base (`917` en participantes activos actuales), pero quedaron pendientes datos que no existían en dicha planilla o que requieren confirmación directa de las familias en `/portal` / `/ficha-medica`:
-- **Participantes sin ficha médica creada:** `72` participantes activos aún no tienen registro en `MedicalRecord` (no figuraban en las respuestas de Google Sheets).
-- **Consentimiento de atención de emergencia sin firma:** `916` de `917` fichas están en estado `PENDIENTE` sin firma electrónica (`emergencyTreatmentConsent = false`), ya que solo traen datos importados de la planilla (requieren revisión y firma de apoderado/participante en `/portal`).
-- **Peso corporal (`weightKg`):** `916` fichas sin peso registrado (campo crítico para dosificación pediátrica y urgencias en Polonia).
-- **Alergias a medicamentos vs. NKDA:** `912` fichas sin declaración explícita de alergias farmacológicas (`hasDrugAllergies`) ni confirmación de `NKDA` (`noKnownDrugAllergies`).
-- **Plan de acción ante crisis (`emergencyActionPlanES`):** `30` participantes con alergia severa registrada aún no cuentan con plan de acción de emergencia redactado (ni confirmación de porte de EpiPen en todos los casos).
-- **Vacunación Polonia (Tétanos, KZM, MMR):** `917` fichas sin estado registrado de **KZM** (encefalitis por garrapatas) ni **MMR** (tres vírica); además `595` participantes figuran como no vacunados contra tétanos o con última dosis de ≥10 años al 2027 (requieren campaña de refuerzo antitetánico previo al viaje).
-- **Verificación de grupo sanguíneo por laboratorio:** `916` registros tienen grupo sanguíneo solo declarado (`bloodTypeVerifiedLab = false`).
-- **Pasaporte (`passportNumber`):** `464` participantes activos aún no tienen número de pasaporte registrado.
+### 6.2 Actualizaciones de Datos Médicos y Pasaportes Pendientes (`WSJ-2027` — 991 participantes activos)
+La carga desde la planilla oficial de Google Sheets (`Registro Actualización Contingente Chile - WSJ 2027`) sincronizó 922 fichas base, pero quedan pendientes datos que no existían en dicha planilla o que requieren confirmación directa de las familias en `/portal` / `/ficha-medica`:
+- **Participantes sin ficha médica creada:** `74` participantes `CONFIRMADO` aún no tienen registro en `MedicalRecord`.
+- **Consentimiento de atención de emergencia sin firma:** `916`+ fichas en estado `PENDIENTE` sin firma electrónica (`emergencyTreatmentConsent = false`), requieren revisión y firma en `/portal`.
+- **Peso corporal (`weightKg`):** mayoría de fichas sin peso registrado (campo crítico para dosificación pediátrica y urgencias en Polonia).
+- **Alergias a medicamentos vs. NKDA:** mayoría sin declaración explícita de alergias farmacológicas (`hasDrugAllergies`) ni confirmación de `NKDA` (`noKnownDrugAllergies`).
+- **Plan de acción ante crisis (`emergencyActionPlanES`):** `30` participantes con alergia severa registrada aún sin plan de acción redactado.
+- **Vacunación Polonia (Tétanos, KZM, MMR):** fichas sin estado registrado de **KZM** ni **MMR**; además `595` participantes figuran como no vacunados contra tétanos o con última dosis de ≥10 años al 2027.
+- **Verificación de grupo sanguíneo por laboratorio:** mayoría solo declarados (`bloodTypeVerifiedLab = false`).
+- **Pasaporte (`passportNumber`):** **`462`** participantes `CONFIRMADO` aún no tienen número de pasaporte registrado.
+- **Seguimiento por verificación de imágenes de pasaporte (Dic 2026):**
+  - **`10` participantes `CONFIRMADO`** subieron **Cédula de Identidad** en lugar de pasaporte (`8` sin datos de pasaporte en BD + `2` con datos de pasaporte cargados pero imagen incorrecta). Solicitar carga de imagen del pasaporte real.
+  - **`2` alertas críticas de vencimiento** (< 6 meses post-WSJ 2027: uno vence en agosto de 2027 —fechas reales ya corregidas en BD— y otro en noviembre de 2027). Gestionar renovación.
+  - **`1` imagen de pasaporte** con sticker decorativo sobre la página (datos coinciden; conviene pedir copia limpia).
+  - **`4` RUTs** de la planilla *Actualización* sin coincidencia en BD y **`2` filas placeholder** (`"No lo tiene"` / `"En tramite"`).
 
 ### 6.3 Limpieza y Normalización de Datos Detectada en BD (No Ejecutada)
-- **Roles `IST` mal etiquetados como `Responsable de Patrulla`:** `7` participantes activos asignados a `unitName = 'IST'` y `patrolName = 'N/A'` tienen `contingentRole = 'Responsable de Patrulla'` (corregir su rol a `IST` en `/nomina`; por seguridad, el endpoint `/api/portal/patrol-medical-pdf` ya rechaza `IST`/`N/A`). Además coexisten dos etiquetas para el mismo rol (`119` como `'Responsable de Patrulla'` y `2` como `'RESPONSABLE'`).
-- **Flag booleano `isPatrolLeaderAdult` y `isUnitLeader` desalineados:** `80` adultos responsables de patrulla activos tienen `isPatrolLeaderAdult = false` (solo `4` en `true`), y `18` de `19` unidades no tienen ningún participante con `isUnitLeader = true`. Aunque el portal ya reconoce responsables por `contingentRole`, conviene normalizar ambos flags en `/unidades`.
-- **Nombres con apellidos duplicados en `firstName`:** `5` participantes activos importados traen nombre + apellidos completos dentro de `firstName` además de repetirlos en `lastName` / `secondLastName`, provocando apellidos repetidos en encabezados y PDFs. Conviene limpiar esos `5` registros en BD y/o deduplicar `firstName` respecto a `lastName` en las vistas.
-- **RUTs con dígito verificador inválido (Módulo 11):** `3` participantes en BD tienen RUT con dígito verificador inválido (`1` en estado `CONFIRMADO` activo y `2` en `RETIRADO`); el registro activo requiere corrección para no bloquear validaciones de portal/pagos.
-- **Usuario `USER` sin membresía de evento:** `1` cuenta con `role = 'USER'` tiene `0` registros en `EventMembership` (sin acceso a ningún evento; asignar membresía o eliminar si es cuenta de prueba).
+- **Nombres/apellidos ambiguos pendientes de confirmación:** los `383` casos de tildes inequívocas ya fueron corregidos; quedan pendientes de decisión del usuario los casos de posibles typos, capitalización, nombres inusuales y **apellidos duplicados** en `firstName`.
+- **Roles `IST` mal etiquetados como `Responsable de Patrulla`:** `7` participantes activos asignados a `unitName = 'IST'` y `patrolName = 'N/A'` tienen `contingentRole = 'Responsable de Patrulla'` (corregir a `IST` en `/nomina`; el endpoint `/api/portal/patrol-medical-pdf` ya rechaza `IST`/`N/A`). Además coexisten dos etiquetas para el mismo rol (`'Responsable de Patrulla'` y `'RESPONSABLE'`).
+- **Flag booleano `isPatrolLeaderAdult` y `isUnitLeader` desalineados:** mayoría de adultos responsables con `isPatrolLeaderAdult = false` y unidades sin `isUnitLeader = true`. Normalizar ambos flags en `/unidades`.
+- **RUTs con dígito verificador inválido (Módulo 11):** `3` participantes en BD (`1` `CONFIRMADO` activo y `2` `RETIRADO`).
+- **Usuario `USER` sin membresía de evento:** `1` cuenta con `role = 'USER'` y `0` registros en `EventMembership`.
 
 ### 6.4 Mejoras Técnicas y Funcionales Pendientes
-- **Corregir bug de `MedicalRecord.completionStatus` en módulo de PDF de Patrulla (Prioridad 1):** La BD y toda la app almacenan `'PENDING'`, `'COMPLETED'` (`1` registro) y `'VERIFIED'`, pero `src/lib/patrolMedical.ts`, `src/lib/patrolMedicalPdf.ts` y `src/components/portal/PortalPatrolMedicalCard.tsx` comparan contra `'COMPLETA'`. Reemplazar por un helper compartido `isMedicalCompleted(status)` (`COMPLETED` | `VERIFIED`).
+- **Corregir bug de `MedicalRecord.completionStatus` en módulo de PDF de Patrulla (Prioridad 1):** La BD y toda la app almacenan `'PENDING'`, `'COMPLETED'` y `'VERIFIED'`, pero `src/lib/patrolMedical.ts`, `src/lib/patrolMedicalPdf.ts` y `src/components/portal/PortalPatrolMedicalCard.tsx` comparan contra `'COMPLETA'`. Reemplazar por un helper compartido `isMedicalCompleted(status)` (`COMPLETED` | `VERIFIED`).
 - **Limpiar warnings de ESLint preexistentes:** Eliminar las variables sin usar `_ip` y `_rut` en `src/app/api/medical/[id]/route.ts` (línea 158).
-- **Dossier PDF por Unidad (opcional):** Evaluar si los **Jefes de Unidad (`isUnitLeader`)** deben poder descargar un PDF consolidado de las 4 patrullas de su unidad desde `/portal`.
+- **Dossier PDF por Unidad (opcional):** Evaluar si los **Jefes de Unidad (`isUnitLeader`)** deben poder descargar un PDF consolidado de las patrullas de su unidad desde `/portal`.
 - **Campaña de completado de fichas desde `/crm`:** Enviar recordatorio masivo a apoderados/participantes con enlace a `/portal` para firmar consentimiento médico, completar peso, pasaporte, alergias a fármacos/NKDA y revisar refuerzo de tétanos.
-- **Revisión médica del glosario INN/PL:** Validar con el equipo médico del contingente los nuevos medicamentos de texto libre que ingresen las familias para ampliar `CLINICAL_DICTIONARY` en `src/lib/medicalTranslation.ts`.
+- **Revisión médica del glosario INN/PL:** Validar con el equipo médico nuevos medicamentos de texto libre para ampliar `CLINICAL_DICTIONARY` en `src/lib/medicalTranslation.ts`.
 
-### 6.5 Datos Incompletos en Finanzas, Devoluciones, CRM, Retiros y Módulos (`WSJ-2027` — 1.360 participantes)
-- **Fechas históricas de Baja (`Participant.withdrawnAt`) — `371/371` retirados sin fecha:** la columna `withdrawnAt` quedó agregada y sincronizada en Supabase (`5454e0f`) con autocompletado para bajas futuras, pero los `371` registros `RETIRADO` históricos permanecen con `withdrawnAt = null` (pendiente backfill desde la planilla oficial vía `/api/import` columna `Fecha Baja (AAAA-MM-DD)` o script).
-- **Fecha histórica de Inscripción (`Participant.createdAt`):** ya sincronizada en los `1.360` participantes desde la planilla oficial de marcas temporales (`2025-02-01` a `2026-11-27`, `0` registros con fecha artificial de carga inicial).
-- **Planes de Pago (`PaymentPlan`) y `targetFeeUSD`:** de `1.360` participantes, `1.355` están vinculados a los `65` planes y `379` cuotas (`0` diferencias entre suma de cuotas y `PaymentPlan.totalAmount`). Pendientes:
-  - `5` participantes sin plan (`planId = null`, `feeType = null`, `targetFeeUSD = 0`): `3` en `RETIRADO`/`BAJA` y `2` en `CONFIRMADO` con `financialStatusSheet = 'Total Pagado'`.
-  - `18` participantes `CONFIRMADO` cuyo `targetFeeUSD` difiere de `PaymentPlan.totalAmount`: `2` con cuota doble (`$3.600` vs `$1.858`) y `16` con diferencia exacta de `±$120 USD` (cambio de categoría sin alinear plan/cuota). Adicionalmente `365` `RETIRADO` tienen `targetFeeUSD = 0` pero conservan su `planId` histórico.
-- **Conciliación de Retirados y Solicitudes de Devolución (`RefundRequest`):**
-  - `144` participantes `RETIRADO` mantienen saldo neto positivo de pagos aprobados por **`$44.599,30 USD`**: `60` tienen `RefundRequest` (`$22.524,00 USD`) y **`84` no tienen solicitud registrada (`$22.075,30 USD`)**.
-  - De las `96` `RefundRequest` importadas desde Google Sheets (`status = PENDING_REVIEW`, `0` sin cuenta bancaria): **`96/96` tienen `requestedAmount = 0`**, **`24` corresponden a participantes aún `CONFIRMADO`** (`21` de ellos con `overpaymentUSD = 0`, posibles bajas sin marcar), **`6`** son de retirados con saldo `$0`, y **`10` participantes** tienen múltiples solicitudes duplicadas.
-- **Pagos históricos (`Payment` — 6.332 registros):** cuadratura **100% exacta** contra `Participant.totalPaidSheet` (`$1.705.651,06 USD`, `0` diferencias en `1.360` participantes); los `6.332` figuran `APPROVED` con `verifiedAt = null` (importación histórica) y `120` son ajustes/devoluciones negativos (`101` `TRASPASO`, `28` `DEVOLUCION`).
-- **Correos e Incidencias (`EmailMessage` / `Incident`):** `36` correos tienen `EmailMessage.participantId` **distinto** al `Incident.participantId` del `ticketId` asociado (notificaciones de `notifications@fillout.com` cruzadas por `RUT_MATCH` y correos familiares compartidos; `20` emails son compartidos entre múltiples participantes activos). Además `628` correos conservan solo `snippet` hasta abrirse/resincronizarse, `244` de `664` correos y `170` de `334` tickets no tienen `participantId`, y `264` tickets permanecen abiertos (`ABIERTA` / `EN_PROCESO`).
-- **Kit (`EventKitItem` / `ParticipantKitSize` — 2.237 selecciones en 786 participantes):** `1` talla fuera de catálogo (`POLERA` con talla `"37"`), `9` selecciones en participantes `RETIRADO` (verificar exclusión al emitir pedido al proveedor) y `206` activos con valor en el campo legacy `Participant.uniformSize` pero `0` filas en `ParticipantKitSize`.
-- **Unidades, Patrullas y Módulos sin carga:** `0` `EventUnit` y `0` `EventPatrol` en `/unidades` frente a `19` unidades y `76` patrullas activas (`752` participantes) en `Participant.unitName`/`patrolName`, con **`4` patrullas activas sin adulto responsable** (`13B: Chungungo`, `19C: Tórtola cordillerana`, `02D: Loica`, `05C: Quique`) y **`12` patrullas con `2` adultos**; `0` en `EventInsurancePolicy`/`ParticipantInsurance` (`/seguros`); `0` en `ParticipantLogistics` (`/logistica`); `5` `RETIRADO` conservan `MedicalRecord` y `72` activos aún no tienen `MedicalRecord` (ver 6.2).
+### 6.5 Datos Incompletos en Finanzas, Devoluciones, CRM, Retiros y Módulos (`WSJ-2027` — 1.361 participantes)
+- **Fechas históricas de Baja (`Participant.withdrawnAt`) — retirados históricos sin fecha:** la columna `withdrawnAt` quedó agregada y sincronizada en Supabase (`5454e0f`) con autocompletado para bajas futuras, pendiente backfill histórico desde planilla oficial.
+- **Fecha histórica de Inscripción (`Participant.createdAt`):** sincronizada desde la planilla oficial de marcas temporales.
+- **Planes de Pago (`PaymentPlan`) y `targetFeeUSD`:** revisar los casos `CONFIRMADO` sin plan/`feeType` o con `targetFeeUSD !== PaymentPlan.totalAmount`.
+- **Conciliación de Retirados y Solicitudes de Devolución (`RefundRequest`):** auditar `requestedAmount = 0` en solicitudes importadas, solicitudes correspondientes a participantes aún `CONFIRMADO`, duplicados y retirados con saldo positivo sin solicitud.
+- **Pagos históricos (`Payment` — 6.345 registros):** revisar envíos multipersona previos de Fillout no registrados vía webhook y verificar comprobantes `APPROVED` históricos.
+- **Correos e Incidencias (`EmailMessage` / `Incident`):** alinear los `36` cruces de `participantId` entre correos y tickets (`notifications@fillout.com` y correos familiares compartidos), resincronizar correos que solo tienen `snippet` y gestionar tickets abiertos / sin participante.
+- **Kit (`EventKitItem` / `ParticipantKitSize`):** limpiar talla `"37"` en `POLERA`, revisar selecciones en `RETIRADO` y regularizar activos con `uniformSize` legacy pero sin filas en `ParticipantKitSize`.
+- **Unidades, Patrullas y Módulos sin carga:** `0` registros en `EventUnit` / `EventPatrol` (las asignaciones viven en `Participant.unitName` / `patrolName`), `0` en `EventInsurancePolicy` / `ParticipantInsurance` (`/seguros`), `0` en `ParticipantLogistics` (`/logistica`).
 
 ### 6.6 Tareas Operativas, Formularios e Infraestructura Pendientes
-- **Backfill de `withdrawnAt`:** cargar fechas históricas de baja para los `371` retirados (vía Excel `Fecha Baja (AAAA-MM-DD)` o script).
-- **Comparar y alinear `/inscripcion/[eventCode]` con el Google Form oficial:** revisar campo a campo `src/components/PublicRegistrationClient.tsx` y `/api/public/register` frente al Google Form oficial (el formulario exige login en `accounts.google.com`; pendiente aportar PDF, capturas o encabezados de la planilla de respuestas).
-- **Tesorería — Conciliar `RefundRequest` y diferencias de cuota:** revisar los `18` activos con `targetFeeUSD !== plan.totalAmount`, los `2` activos sin `feeType`/`planId`, los `24` activos con `RefundRequest`, deduplicar los `10` participantes con solicitudes repetidas, completar `requestedAmount` en las `96` solicitudes y verificar los `84` retirados con saldo positivo (`$22.075,30 USD`) sin solicitud.
-- **CRM — Corregir `36` cruces `EmailMessage` ↔ `Incident`:** alinear `participantId` entre correos y tickets y evitar que `notifications@fillout.com` agrupe hilos de distintos participantes; atender los `264` tickets abiertos y vincular correos/tickets sin participante.
-- **Activar Webhook en subformulario Fillout (`nmU7huGUkvus`):** el formulario principal (`1qPV7xVVsjus`) ya está conectado y validado contra Vercel (`FILLOUT_WEBHOOK_SECRET` operativo en producción), pero falta configurar el webhook en el subformulario multipersona (`POST https://cmt-daqj.vercel.app/api/webhooks/fillout?formType=subform&eventCode=WSJ-2027`, header `x-fillout-secret`, campos `rut_participante`, `monto_asignado_usd`, `comprobante`, `fecha_pago`, `rut_principal`, `grupo`, `submission_id`), registrar manualmente en `/finanzas` los envíos multipersona previos y evaluar crear ticket automático en `/crm` cuando `processFilloutWebhook` devuelva `PARTICIPANT_NOT_FOUND` o `IGNORED_INVALID`.
-- **Activar Google Apps Script en los Google Forms reales:** el backend y secreto ya quedaron configurados y verificados en vivo (`GOOGLE_FORMS_WEBHOOK_SECRET` en Vercel + `/api/webhooks/google-forms` habilitado en `src/proxy.ts` en `1ed1e6b`). Solo resta pegar y activar el trigger `onFormSubmit` (`scripts/google_forms_webhook.gs`) en cada planilla de respuestas (Inscripción y Devoluciones) usando el **mismo** `WEBHOOK_SECRET`, cambiando únicamente `FORM_TYPE` (`'INSCRIPCION'` o `'DEVOLUCION'`) y `EVENT_CODE`.
-- **Poblar Unidades y Patrullas en `/unidades`:** migrar las `19` unidades y `76` patrullas activas desde `Participant` hacia `EventUnit`/`EventPatrol`, asignar adultos a las `4` patrullas sin responsable y normalizar `isPatrolLeaderAdult` / `isUnitLeader`.
-- **Cargar Seguros (`/seguros`) y Logística (`/logistica`),** limpiar la talla `"37"` en `POLERA`, corregir el RUT inválido del participante activo y asignar/eliminar la cuenta `USER` sin membresía.
-- **Infraestructura (opcional — migración desde Vercel a VPS Hostinger):** si se decide migrar, agregar `output: 'standalone'` en `next.config.ts` + `Dockerfile` (Coolify/Docker) o configurar Node 22 + PM2 + Nginx/Caddy con HTTPS y swap, actualizando `NEXT_PUBLIC_APP_URL`, `GOOGLE_REDIRECT_URI` (en Google Cloud Console) y webhooks de Fillout y Google Forms (no viable en hosting compartido PHP/MariaDB sin reescritura completa).
+- **Backfill de `withdrawnAt`:** cargar fechas históricas de baja vía Excel (`Fecha Baja (AAAA-MM-DD)`) o script.
+- **Validar brechas restantes entre `/inscripcion` y el Google Form oficial:** ya se integraron selector territorial en cascada (`10005db`), `eventCode` + modal selector (`13d7a92`), pasaporte completo (`7cb2ae9`) y coordenadas de domicilio (`9834752`). Revisar campos opcionales restantes del formulario PDF de inscripción si se requiere paridad 100%.
+- **Tesorería — Conciliar `RefundRequest` y diferencias de cuota.**
+- **CRM — Corregir cruces `EmailMessage` ↔ `Incident` y atender tickets abiertos.**
+- **Activar Webhook en subformulario Fillout (`nmU7huGUkvus`):** el formulario principal (`1qPV7xVVsjus`) ya está conectado y validado contra Vercel; falta activar el webhook en el subformulario multipersona y registrar envíos previos.
+- **Activar Google Apps Script en los Google Forms reales:** pegar y activar el trigger `onFormSubmit` (`scripts/google_forms_webhook.gs`) en cada planilla de respuestas (Inscripción y Devoluciones) usando `GOOGLE_FORMS_WEBHOOK_SECRET`.
+- **Poblar Unidades y Patrullas en `/unidades` (`EventUnit`/`EventPatrol`),** asignar adultos a patrullas sin responsable y normalizar `isPatrolLeaderAdult` / `isUnitLeader`.
+- **Cargar Seguros (`/seguros`) y Logística (`/logistica`),** limpiar talla `"37"` en `POLERA`, corregir RUT inválido activo y asignar/eliminar cuenta `USER` sin membresía.
+- **Infraestructura (opcional — migración desde Vercel a VPS):** considerar VPS con Node 22 + Docker/Coolify o PM2 + Nginx/Caddy (no viable en hosting compartido PHP/MariaDB sin reescritura).
 
 ### 6.7 App Móvil Nativa, PWA y Geolocalización Pendientes
-- **Verificación en dispositivo real de la PWA (`39afc34`):** Recargar la PWA instalada en `/portal`, tocar **"Activar Push"** y **"Enviar Ubicación Ahora"** aceptando permisos de Notificaciones y Ubicación, y confirmar en `/nomina` → **Geolocalizar** que el dispositivo responde y se grafica en el mapa. *(En iOS Web Push solo funciona abriendo la PWA desde el ícono agregado a la pantalla de inicio.)*
-- **Compilar App Nativa Android e iOS (`mobile/`):** Seguir [`mobile/README.md`](../mobile/README.md) usando **EAS Build** (`npx eas build --platform android --profile preview` / `ios` / `production`), configurar credenciales **FCM v1** en EAS para Android y habilitar *Background Modes* (`location`, `remote-notification`) en Apple Developer para `cl.agsch.participantes`.
-- **Google Maps OSFL (opcional):** El mapa funciona a **\$0** con OpenStreetMap + Leaflet (`supercluster`). Si se desea cambiar a Google Maps, vincular cuenta de facturación pospago en Google Cloud + solicitar créditos **Google for Nonprofits** (\$250 USD/mes), habilitar `Maps JavaScript API` y cargar `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` en Vercel (y opcionalmente `EXPO_ACCESS_TOKEN`).
+- **Verificación en dispositivo real de la PWA (`39afc34`):** Recargar la PWA instalada en `/portal`, tocar **"Activar Push"** y **"Enviar Ubicación Ahora"** y confirmar respuesta en `/nomina` → **Geolocalizar**.
+- **Compilar App Nativa Android e iOS (`mobile/`):** Seguir [`mobile/README.md`](../mobile/README.md) usando **EAS Build** (`cl.agsch.participantes`).
+- **Google Maps OSFL (opcional):** El mapa funciona a **\$0** con OpenStreetMap + Leaflet (`supercluster`). Si se desea cambiar a Google Maps, configurar `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` en Vercel (y opcionalmente `EXPO_ACCESS_TOKEN`).
 
-### 6.8 Resumen de Integridad Verificada (Auditoría Cruzada Dic 2026)
-- **Integridad referencial y multi-evento:** `0` registros huérfanos y `0` cruces entre eventos (`WSJ-2027`, `PAXTU-2026`, `MOOT-2029`) en todas las tablas con datos.
-- **Cuadratura financiera base:** `0` diferencias entre `Participant.totalPaidSheet` y la suma real de `Payment` (`APPROVED` = `$1.705.651,06 USD`), `0` diferencias en `debtFinalUSD` y `financialStatusSheet` de activos, y `0` diferencias entre `PaymentPlan.totalAmount` y sus `379` cuotas.
-- **Presupuesto (`Septiembre 2026` vigente):** `0` errores de jerarquía, versión, tipo ni tipo de cambio en `139` nodos y `154` transacciones (`$400.769,09 USD` en `EXPENSE / CERRADO`). Revisar únicamente el alcance contable del nodo `1.1 Participantes` (`linksParticipantPayments = true`, proyectado `$1.216.336,68 USD` vs `$1.705.651,06 USD` totales en `Payment`).
-- **Consistencia interna de `MedicalRecord`:** `0` conflictos `hasDrugAllergies && noKnownDrugAllergies`, `0` flags sin detalle textual, `0` traducciones EN/PL faltantes cuando existe texto ES y `0` menores activos sin datos de apoderado.
+### 6.8 Resumen de Integridad Verificada
+- **Integridad referencial y multi-evento:** `0` registros huérfanos y `0` cruces entre eventos (`WSJ-2027`, `PAXTU-2026`, `MOOT-2029`).
+- **Finanzas y morosidad (28-12-2026):** `dueToDateUSD` alineado en todas las rutas, cron diario `05:00` `America/Santiago` desplegado y recálculo masivo ejecutado (`Total Pagado: 887`, `BAJA: 369`, `Moroso: 71`, `Sobrepago: 34`, `Adeuda: 0`).
+- **Correos `.con`:** `0` restantes en todas las tablas verificadas.
+- **Domicilios y coordenadas (28-12-2026):** `991 / 991` `CONFIRMADO` con `address`, `commune`, `homeLatitude` y `homeLongitude` poblados; GPS on-demand (`lat`/`lon`) preservado intacto (`1` registro).
+- **Pasaportes verificados (28-12-2026):** `474 / 474` imágenes revisadas; `37` participantes corregidos atómicamente (`0` errores post-update, `0` fechas invertidas).
 
 ---
 
 ## 7. Reglas de Trabajo del Proyecto
 - Revisar siempre `AGENTS.md` (reglas de Next.js `16.4.6` en `node_modules/next/dist/docs/`).
 - Verificar siempre con `npm run lint` y `npx tsc --noEmit` antes de hacer `git push origin master`.
-- No commitear archivos `.env*`, credenciales ni datos personales (PII: nombres/RUTs) en la documentación del repositorio público.
+- No commitear archivos `.env*`, credenciales ni datos personales (PII: nombres/RUTs/correos/pasaportes/direcciones) en la documentación del repositorio público.
