@@ -14,6 +14,7 @@ import {
   isEligiblePatrolLeader,
 } from '@/lib/patrolMedical';
 import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
+import { parsePassportFieldsFromBody } from '@/lib/passport';
 import {
   hasTerritorialInput,
   resolveTerritorialSelection,
@@ -291,6 +292,8 @@ export async function PUT(req: NextRequest) {
         scoutDistrictId: true,
         scoutGroup: true,
         scoutGroupId: true,
+        passportIssuedAt: true,
+        passportExpiresAt: true,
       },
     });
 
@@ -391,6 +394,15 @@ export async function PUT(req: NextRequest) {
         updateData.birthDate = parsedBirthDate;
       }
     }
+
+    const passportResult = parsePassportFieldsFromBody(body, existing);
+    if (!passportResult.ok) {
+      return NextResponse.json(
+        { error: passportResult.error },
+        { status: 400 }
+      );
+    }
+    Object.assign(updateData, passportResult.data);
 
     const updated = await prisma.participant.update({
       where: { id: session.participantId },

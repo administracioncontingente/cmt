@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { getTicketCategoryLabel } from '@/lib/supportTicketMeta';
 import { formatParticipantDisplayName } from '@/lib/participantName';
+import { formatPassportDate, isValidPassportImageUrl } from '@/lib/passport';
 import {
   X,
   CreditCard,
@@ -1581,6 +1582,60 @@ export function ParticipantDetailModal({
                   )}
                 </div>
 
+                <div className="mt-4 pt-3 border-t border-slate-200 space-y-2.5">
+                  <span className="text-[11px] font-extrabold text-[#001558] uppercase tracking-wider flex items-center gap-1.5">
+                    <FileText className="w-3.5 h-3.5 text-[#FEB135]" />
+                    Pasaporte
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5">
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Tipo de Pasaporte</span>
+                      <span className="text-slate-700 font-medium">
+                        {data.passportType || 'No registrado'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Número de Pasaporte</span>
+                      <span className="font-mono text-[#001558] font-bold">
+                        {data.passportNumber || 'No registrado'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">País Emisor</span>
+                      <span className="text-slate-700 font-medium">
+                        {data.passportCountry || 'No registrado'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Fecha de Emisión</span>
+                      <span className="text-slate-700 font-medium">
+                        {formatPassportDate(data.passportIssuedAt)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Fecha de Vencimiento</span>
+                      <span className="text-slate-700 font-medium">
+                        {formatPassportDate(data.passportExpiresAt)}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Imagen de Pasaporte</span>
+                      {data.passportImageUrl && isValidPassportImageUrl(data.passportImageUrl) ? (
+                        <a
+                          href={data.passportImageUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-[#001558] font-bold hover:underline"
+                        >
+                          Ver documento <ExternalLink className="w-3 h-3" />
+                        </a>
+                      ) : (
+                        <span className="text-slate-500 font-medium">No adjunta</span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
                 {data.idCardUrl && (
                   <div className="mt-3 pt-3 border-t border-slate-200 flex items-center justify-between">
                     <span className="text-slate-600 font-medium">Cédula de Identidad en Google Drive:</span>
@@ -2050,6 +2105,10 @@ export function ParticipantDetailModal({
                             <span className="px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[#001558] font-mono text-[11px] font-bold">
                               Pasaporte: {data.passportNumber}
                               {data.passportCountry ? ` (${data.passportCountry})` : ''}
+                              {data.passportType ? ` • ${data.passportType}` : ''}
+                              {data.passportExpiresAt
+                                ? ` • Vence ${formatPassportDate(data.passportExpiresAt)}`
+                                : ''}
                             </span>
                           )}
                         </div>

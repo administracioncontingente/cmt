@@ -145,6 +145,16 @@ export async function GET(req: NextRequest) {
         'Nombre Apoderado': p.guardianName || '',
         'Teléfono Apoderado': p.guardianPhone || '',
         'Correo Apoderado': p.guardianEmail || '',
+        'Tipo Pasaporte': p.passportType || '',
+        'Número Pasaporte': p.passportNumber || '',
+        'Fecha Emisión Pasaporte': p.passportIssuedAt
+          ? new Date(p.passportIssuedAt).toISOString().split('T')[0]
+          : '',
+        'Fecha Vencimiento Pasaporte': p.passportExpiresAt
+          ? new Date(p.passportExpiresAt).toISOString().split('T')[0]
+          : '',
+        'País Emisor Pasaporte': p.passportCountry || '',
+        'Imagen Pasaporte URL': p.passportImageUrl || '',
         'Cédula Drive URL': p.idCardUrl || '',
         ...(permissions.canGeolocateParticipants
           ? {

@@ -18,6 +18,7 @@ import {
   hasTerritorialInput,
   resolveTerritorialSelection,
 } from '@/lib/territorial';
+import { parsePassportFieldsFromBody } from '@/lib/passport';
 
 const participantDetailInclude = {
   medicalRecord: true,
@@ -316,6 +317,14 @@ export async function PUT(
           scoutGroupId: existing.scoutGroupId,
         };
 
+    const passportResult = parsePassportFieldsFromBody(body, existing);
+    if (!passportResult.ok) {
+      return NextResponse.json(
+        { error: passportResult.error },
+        { status: 400 }
+      );
+    }
+
     const { finalParticipant, sync } = await prisma.$transaction(async (tx) => {
       const updated = await tx.participant.update({
         where: { id },
@@ -334,6 +343,7 @@ export async function PUT(
           commune: optUpdate(body.commune, existing.commune),
           city: optUpdate(body.city, existing.city),
           nationality: optUpdate(body.nationality, existing.nationality),
+          ...passportResult.data,
           dietaryRestrictions: optUpdate(body.dietaryRestrictions, existing.dietaryRestrictions),
           medicalNotes: optUpdate(body.medicalNotes, existing.medicalNotes),
           guardianName: optUpdate(body.guardianName, existing.guardianName),

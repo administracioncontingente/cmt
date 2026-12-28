@@ -190,9 +190,12 @@ model Participant {
   city                 String?       // Ciudad
   nationality          String?       // Nacionalidad
   secondNationality    String?       // Segunda nacionalidad
+  passportType         String?       // Tipo de pasaporte (Ordinario, Oficial, Diplomático, etc.)
   passportNumber       String?       // Número de pasaporte para admisión hospitalaria en Polonia
-  passportCountry      String?       // País emisor del pasaporte
+  passportIssuedAt     DateTime?     // Fecha de emisión del pasaporte
   passportExpiresAt    DateTime?     // Fecha de vencimiento del pasaporte
+  passportCountry      String?       // País emisor del pasaporte
+  passportImageUrl     String?       // Enlace a imagen o PDF del pasaporte
   englishFluency       String?       // Nivel de inglés del participante (ej: Fluido, Intermedio, Básico)
   idCardUrl            String?       // Enlace a imagen/Google Drive de la Cédula
   previousEvents       String?       // Eventos mundiales/interamericanos anteriores

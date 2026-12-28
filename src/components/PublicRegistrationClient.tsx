@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ChevronRight,
   CreditCard,
+  FileText,
   HeartPulse,
   Loader2,
   MapPin,
@@ -29,6 +30,10 @@ import {
   TerritorialCascadeFields,
   type TerritorialValue,
 } from '@/components/TerritorialCascadeFields';
+import {
+  PassportFields,
+  type PassportFormValue,
+} from '@/components/PassportFields';
 
 interface PublicEventOption {
   id: string;
@@ -112,6 +117,14 @@ export function PublicRegistrationClient() {
   const [address, setAddress] = useState('');
   const [commune, setCommune] = useState('');
   const [city, setCity] = useState('');
+  const [passport, setPassport] = useState<PassportFormValue>({
+    passportType: '',
+    passportNumber: '',
+    passportIssuedAt: '',
+    passportExpiresAt: '',
+    passportCountry: '',
+    passportImageUrl: '',
+  });
 
   // Scout & contingent role
   const [contingentRole, setContingentRole] = useState('JOVEN');
@@ -257,6 +270,12 @@ export function PublicRegistrationClient() {
           address,
           commune,
           city,
+          passportType: passport.passportType.trim() || null,
+          passportNumber: passport.passportNumber.trim().toUpperCase() || null,
+          passportIssuedAt: passport.passportIssuedAt || null,
+          passportExpiresAt: passport.passportExpiresAt || null,
+          passportCountry: passport.passportCountry.trim() || null,
+          passportImageUrl: passport.passportImageUrl.trim() || null,
           contingentRole,
           scoutZone: territorial.scoutZone || null,
           scoutZoneId: territorial.scoutZoneId || null,
@@ -794,6 +813,23 @@ export function PublicRegistrationClient() {
                   />
                 </div>
               </div>
+            </section>
+
+            {/* Información de Pasaporte (Opcional) */}
+            <section className="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
+              <div className="flex items-center gap-2 border-b border-slate-200 pb-3">
+                <FileText className="w-4 h-4 text-[#FEB135]" />
+                <h2 className="text-sm font-black text-[#001558] uppercase tracking-wider">
+                  Información de Pasaporte (Opcional)
+                </h2>
+              </div>
+              <PassportFields
+                idPrefix="pub-reg"
+                value={passport}
+                onChange={setPassport}
+                inputClassName={INPUT_CLASS}
+                labelClassName="block font-bold text-slate-700 mb-1"
+              />
             </section>
 
             {/* 2. Información Scout & Rol */}

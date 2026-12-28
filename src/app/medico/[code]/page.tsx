@@ -31,6 +31,7 @@ import {
   parseFoodAllergiesJson,
 } from '@/lib/medicalCatalog';
 import { formatParticipantDisplayName } from '@/lib/participantName';
+import { formatPassportDate } from '@/lib/passport';
 import type { ParticipantDTO, MedicalRecordDTO } from '@/types/domain';
 
 interface EmergencyParticipantDTO extends ParticipantDTO {
@@ -714,6 +715,18 @@ function MedicalContent() {
                       {participant.passportNumber}
                       {participant.passportCountry ? ` (${participant.passportCountry})` : ''}
                     </span>
+                    {(participant.passportType || participant.passportExpiresAt) && (
+                      <span className="text-[10px] text-slate-600 block">
+                        {[
+                          participant.passportType,
+                          participant.passportExpiresAt
+                            ? `${lang === 'en' ? 'Exp.' : lang === 'pl' ? 'Ważny' : 'Vence'} ${formatPassportDate(participant.passportExpiresAt)}`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' • ')}
+                      </span>
+                    )}
                     <span className="font-mono text-[10px] text-slate-500 block">
                       RUT: {participant.rut}
                     </span>

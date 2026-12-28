@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
+import { parsePassportFieldsFromBody } from '@/lib/passport';
 import { cleanRut, formatRut, validateRut } from '@/lib/rut';
 import { normalizeRoleKey } from '@/lib/roles';
 import { resolveTerritorialSelection } from '@/lib/territorial';
@@ -141,6 +142,14 @@ export async function POST(req: NextRequest) {
     const targetAmount = plan ? plan.totalAmount : null;
     const territorial = await resolveTerritorialSelection(body);
 
+    const passportResult = parsePassportFieldsFromBody(body);
+    if (!passportResult.ok) {
+      return NextResponse.json(
+        { error: passportResult.error },
+        { status: 400 }
+      );
+    }
+
     const created = await prisma.participant.create({
       data: {
         id: `p_${cleanedRut.toLowerCase()}_${Date.now()}`,
@@ -158,6 +167,7 @@ export async function POST(req: NextRequest) {
         commune: optStr(body.commune),
         city: optStr(body.city),
         nationality: optStr(body.nationality) || 'Chilena',
+        ...passportResult.data,
         dietaryRestrictions: optStr(body.dietaryRestrictions),
         medicalNotes: optStr(body.medicalNotes),
         guardianName: optStr(body.guardianName),

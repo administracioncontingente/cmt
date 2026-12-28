@@ -11,6 +11,7 @@ import {
 } from '@/lib/finance';
 import { formatRut, cleanRut } from '@/lib/rut';
 import { normalizeRoleKey } from '@/lib/roles';
+import { parsePassportFieldsFromBody } from '@/lib/passport';
 import {
   buildParticipantBaseWhere,
   matchesMedicalFilter,
@@ -365,6 +366,14 @@ export async function POST(req: NextRequest) {
 
     const territorial = await resolveTerritorialSelection(body);
 
+    const passportResult = parsePassportFieldsFromBody(body);
+    if (!passportResult.ok) {
+      return NextResponse.json(
+        { error: passportResult.error },
+        { status: 400 }
+      );
+    }
+
     const newParticipant = await prisma.participant.create({
       data: {
         id: `p_${cleanedRut.toLowerCase()}_${Date.now()}`,
@@ -383,6 +392,7 @@ export async function POST(req: NextRequest) {
         commune: optStr(body.commune),
         city: optStr(body.city),
         nationality: optStr(body.nationality),
+        ...passportResult.data,
         dietaryRestrictions: optStr(body.dietaryRestrictions),
         medicalNotes: optStr(body.medicalNotes),
         guardianName: optStr(body.guardianName),

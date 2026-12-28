@@ -12,6 +12,11 @@ import {
   TerritorialCascadeFields,
   type TerritorialValue,
 } from '@/components/TerritorialCascadeFields';
+import {
+  PassportFields,
+  type PassportFormValue,
+} from '@/components/PassportFields';
+import { toPassportDateInputValue } from '@/lib/passport';
 import type { EventSummary, ParticipantDTO, PaymentPlanDTO } from '@/types/domain';
 
 export interface ParticipantFormModalProps {
@@ -99,6 +104,14 @@ export function ParticipantFormModal({
     scoutDistrict: initialData?.scoutDistrict || '',
     scoutGroupId: initialData?.scoutGroupId || '',
     scoutGroup: initialData?.scoutGroup || '',
+  });
+  const [passport, setPassport] = useState<PassportFormValue>({
+    passportType: initialData?.passportType || '',
+    passportNumber: initialData?.passportNumber || '',
+    passportIssuedAt: toPassportDateInputValue(initialData?.passportIssuedAt),
+    passportExpiresAt: toPassportDateInputValue(initialData?.passportExpiresAt),
+    passportCountry: initialData?.passportCountry || '',
+    passportImageUrl: initialData?.passportImageUrl || '',
   });
   const [unitName, setUnitName] = useState(
     initialData?.unitName || initialData?.unit || ''
@@ -268,6 +281,12 @@ export function ParticipantFormModal({
         address,
         commune,
         city,
+        passportType: passport.passportType.trim() || null,
+        passportNumber: passport.passportNumber.trim().toUpperCase() || null,
+        passportIssuedAt: passport.passportIssuedAt || null,
+        passportExpiresAt: passport.passportExpiresAt || null,
+        passportCountry: passport.passportCountry.trim() || null,
+        passportImageUrl: passport.passportImageUrl.trim() || null,
         contingentRole,
         status,
         withdrawnAt: status === 'RETIRADO' ? withdrawnAt || null : null,
@@ -880,6 +899,19 @@ export function ParticipantFormModal({
                 Adulto Responsable de Patrulla
               </label>
             </div>
+          </div>
+
+          {/* Sección: Pasaporte */}
+          <div className="pt-4 border-t border-slate-200">
+            <h3 className="font-extrabold text-[#001558] uppercase tracking-wider mb-3 border-l-4 border-[#FEB135] pl-2.5">
+              Información de Pasaporte
+            </h3>
+            <PassportFields
+              idPrefix="pf"
+              value={passport}
+              onChange={setPassport}
+              inputClassName={INPUT_CLASS}
+            />
           </div>
 
           {/* Sección 3: Contacto Apoderado */}

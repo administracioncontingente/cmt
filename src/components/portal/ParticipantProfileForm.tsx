@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  FileText,
   Info,
   Loader2,
   Lock,
@@ -15,7 +16,9 @@ import {
 import { useToast } from '@/components/ui/ToastProvider';
 import { getRoleBadgeInfo } from '@/lib/roles';
 import { STANDARD_GENDER_OPTIONS, isStandardGenderOption } from '@/lib/gender';
+import { toPassportDateInputValue } from '@/lib/passport';
 import { TerritorialCascadeFields } from '@/components/TerritorialCascadeFields';
+import { PassportFields } from '@/components/PassportFields';
 import type { ParticipantDTO } from '@/types/domain';
 
 export interface ParticipantProfileFormProps {
@@ -33,6 +36,12 @@ interface ProfileFormState {
   city: string;
   nationality: string;
   secondNationality: string;
+  passportType: string;
+  passportNumber: string;
+  passportIssuedAt: string;
+  passportExpiresAt: string;
+  passportCountry: string;
+  passportImageUrl: string;
   guardianName: string;
   guardianRelationship: string;
   guardianPhone: string;
@@ -75,6 +84,12 @@ function buildFormState(p: ParticipantDTO): ProfileFormState {
     city: p.city || '',
     nationality: p.nationality || '',
     secondNationality: p.secondNationality || '',
+    passportType: p.passportType || '',
+    passportNumber: p.passportNumber || '',
+    passportIssuedAt: toPassportDateInputValue(p.passportIssuedAt),
+    passportExpiresAt: toPassportDateInputValue(p.passportExpiresAt),
+    passportCountry: p.passportCountry || '',
+    passportImageUrl: p.passportImageUrl || '',
     guardianName: p.guardianName || '',
     guardianRelationship: p.guardianRelationship || '',
     guardianPhone: p.guardianPhone || '',
@@ -176,6 +191,12 @@ export function ParticipantProfileForm({
           city: form.city.trim() || null,
           nationality: form.nationality.trim() || null,
           secondNationality: form.secondNationality.trim() || null,
+          passportType: form.passportType.trim() || null,
+          passportNumber: form.passportNumber.trim().toUpperCase() || null,
+          passportIssuedAt: form.passportIssuedAt || null,
+          passportExpiresAt: form.passportExpiresAt || null,
+          passportCountry: form.passportCountry.trim() || null,
+          passportImageUrl: form.passportImageUrl.trim() || null,
           guardianName: form.guardianName.trim() || null,
           guardianRelationship: form.guardianRelationship.trim() || null,
           guardianPhone: form.guardianPhone.trim() || null,
@@ -500,6 +521,34 @@ export function ParticipantProfileForm({
               />
             </div>
           </div>
+        </section>
+
+        {/* Bloque 1b: Pasaporte */}
+        <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+          <div className="flex items-center gap-2 pb-2.5 border-b border-slate-200">
+            <FileText className="w-4 h-4 text-[#FEB135]" />
+            <h3 className="text-xs font-black text-[#001558] uppercase tracking-wider">
+              Pasaporte (Opcional)
+            </h3>
+          </div>
+          <PassportFields
+            idPrefix="profile"
+            value={{
+              passportType: form.passportType,
+              passportNumber: form.passportNumber,
+              passportIssuedAt: form.passportIssuedAt,
+              passportExpiresAt: form.passportExpiresAt,
+              passportCountry: form.passportCountry,
+              passportImageUrl: form.passportImageUrl,
+            }}
+            onChange={(next) => {
+              setForm((prev) => ({ ...prev, ...next }));
+              setSavedBanner(false);
+              setError(null);
+            }}
+            inputClassName={INPUT_CLASS}
+            labelClassName="block font-bold text-slate-700 mb-1"
+          />
         </section>
 
         {/* Bloque 2: Apoderado / Contacto de Emergencia */}

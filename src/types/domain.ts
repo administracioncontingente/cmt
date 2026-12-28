@@ -361,9 +361,12 @@ export interface ParticipantDTO {
   city?: string | null;
   nationality?: string | null;
   secondNationality?: string | null;
+  passportType?: string | null;
   passportNumber?: string | null;
-  passportCountry?: string | null;
+  passportIssuedAt?: string | Date | null;
   passportExpiresAt?: string | Date | null;
+  passportCountry?: string | null;
+  passportImageUrl?: string | null;
   englishFluency?: string | null;
   idCardUrl?: string | null;
   previousEvents?: string | null;
