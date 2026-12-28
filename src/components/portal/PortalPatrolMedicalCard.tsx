@@ -17,6 +17,7 @@ import {
   Syringe,
   Users,
 } from 'lucide-react';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import type { PortalPatrolMedicalSummaryDTO } from '@/types/domain';
 
 type PdfLangOption = 'es' | 'pl' | 'en';
@@ -413,13 +414,7 @@ export default function PortalPatrolMedicalCard({
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-xs sm:text-sm font-black text-[#001558]">
-                        {m.firstName} {m.lastName}
-                        {m.secondLastName &&
-                        !m.lastName
-                          .toLowerCase()
-                          .includes(m.secondLastName.toLowerCase())
-                          ? ` ${m.secondLastName}`
-                          : ''}
+                        {formatParticipantDisplayName(m)}
                       </span>
                       {m.isMinor && (
                         <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-900 border border-amber-300">

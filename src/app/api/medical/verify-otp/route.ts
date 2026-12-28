@@ -114,6 +114,7 @@ export async function POST(req: NextRequest) {
         firstName: participant.firstName,
         lastName: participant.lastName,
         secondLastName: participant.secondLastName,
+        chosenName: participant.chosenName,
         email: participant.email,
         phone: participant.phone,
         birthDate: participant.birthDate,

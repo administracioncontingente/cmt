@@ -24,6 +24,7 @@ import {
 import { AppShell, useAppShell } from '@/components/AppShell';
 import { ParticipantDetailModal } from '@/components/ParticipantDetailModal';
 import { useToast } from '@/components/ui/ToastProvider';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import type {
   ParticipantDTO,
   ParticipantsListResponseDTO,
@@ -566,7 +567,7 @@ function SaludWorkspace() {
                       >
                         <td className="py-3.5 px-4">
                           <p className="font-bold text-[#001558]">
-                            {p.firstName} {p.lastName}
+                            {formatParticipantDisplayName(p)}
                           </p>
                           <p className="text-[11px] text-slate-500 font-mono">
                             {p.rut}
@@ -751,7 +752,7 @@ function SaludWorkspace() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="text-sm font-bold text-[#001558]">
-                          {p.firstName} {p.lastName}
+                          {formatParticipantDisplayName(p)}
                         </p>
                         <p className="text-[11px] text-slate-500 font-mono">
                           {p.rut}

@@ -28,6 +28,7 @@ import {
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { useToast } from '@/components/ui/ToastProvider';
 import { getRoleBadgeInfo } from '@/lib/roles';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import type {
   CreateLocationRequestResponseDTO,
   GeolocationMapParticipantDTO,
@@ -394,7 +395,7 @@ export function GeolocationMapModal({
       header.style.fontWeight = '800';
       header.style.fontSize = '14px';
       header.style.color = '#001558';
-      header.textContent = `${p.firstName} ${p.lastName} ${p.secondLastName || ''}`.trim();
+      header.textContent = formatParticipantDisplayName(p);
       container.appendChild(header);
 
       const sub = document.createElement('div');
@@ -690,7 +691,7 @@ export function GeolocationMapModal({
       const pinColor = getPinColor(p);
       const marker = new MarkerCtor({
         position: { lat: p.lat, lng: p.lon },
-        title: `${p.firstName} ${p.lastName}`,
+        title: formatParticipantDisplayName(p),
         icon: {
           path: google.maps.SymbolPath?.CIRCLE ?? 0,
           scale: 9,
@@ -954,7 +955,7 @@ export function GeolocationMapModal({
       }
 
       if (!term) return true;
-      const fullName = `${p.firstName} ${p.lastName} ${p.secondLastName || ''}`.toLowerCase();
+      const fullName = formatParticipantDisplayName(p).toLowerCase();
       return (
         fullName.includes(term) ||
         p.rut.toLowerCase().includes(term) ||
@@ -1255,7 +1256,7 @@ export function GeolocationMapModal({
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5 flex-wrap">
                             <span className="font-extrabold text-xs text-[#001558] truncate">
-                              {p.firstName} {p.lastName}
+                              {formatParticipantDisplayName(p)}
                             </span>
                             {p.cupoCode && (
                               <span className="px-1.5 py-0.5 rounded bg-[#FFF8E1] border border-[#FEB135] text-[#001558] font-mono text-[9px] font-bold">

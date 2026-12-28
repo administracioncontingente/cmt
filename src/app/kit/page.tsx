@@ -25,6 +25,7 @@ import {
 import { AppShell, useAppShell } from '@/components/AppShell';
 import { ParticipantDetailModal } from '@/components/ParticipantDetailModal';
 import { useToast } from '@/components/ui/ToastProvider';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import type {
   EventKitItemDTO,
   KitItemSummaryDTO,
@@ -647,6 +648,7 @@ function KitWorkspace() {
         p.firstName,
         p.lastName,
         p.secondLastName,
+        p.chosenName,
         p.cupoCode,
         p.unitName,
         p.scoutGroup,
@@ -1203,13 +1205,7 @@ function KitWorkspace() {
                     <tbody className="divide-y divide-slate-200 text-xs">
                       {pagedParticipants.map((p) => {
                         const statusMeta = KIT_STATUS_META[p.kitStatus];
-                        const fullName = [
-                          p.firstName,
-                          p.lastName,
-                          p.secondLastName,
-                        ]
-                          .filter(Boolean)
-                          .join(' ');
+                        const fullName = formatParticipantDisplayName(p);
                         const groupOrUnit =
                           p.unitName || p.scoutGroup || p.contingentRole;
 
@@ -1303,13 +1299,7 @@ function KitWorkspace() {
                 <div className="md:hidden divide-y divide-slate-200">
                   {pagedParticipants.map((p) => {
                     const statusMeta = KIT_STATUS_META[p.kitStatus];
-                    const fullName = [
-                      p.firstName,
-                      p.lastName,
-                      p.secondLastName,
-                    ]
-                      .filter(Boolean)
-                      .join(' ');
+                    const fullName = formatParticipantDisplayName(p);
                     const groupOrUnit =
                       p.unitName || p.scoutGroup || p.contingentRole;
 

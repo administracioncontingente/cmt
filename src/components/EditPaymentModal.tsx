@@ -18,6 +18,7 @@ import {
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatCurrency } from '@/lib/finance';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import { prepareReceiptFileForUpload } from '@/lib/imageCompression';
 import type {
   EventSummary,
@@ -79,12 +80,16 @@ export function EditPaymentModal({
     id: string;
     firstName: string;
     lastName: string;
+    secondLastName?: string | null;
+    chosenName?: string | null;
     rut: string;
     cupoCode?: string | null;
   }>({
     id: payment.participant.id,
     firstName: payment.participant.firstName,
     lastName: payment.participant.lastName,
+    secondLastName: payment.participant.secondLastName,
+    chosenName: payment.participant.chosenName,
     rut: payment.participant.rut,
     cupoCode: payment.participant.cupoCode,
   });
@@ -303,7 +308,7 @@ export function EditPaymentModal({
                 Editar Registro de Pago
               </h2>
               <p className="text-xs text-slate-200 truncate">
-                {selectedParticipant.firstName} {selectedParticipant.lastName} •{' '}
+                {formatParticipantDisplayName(selectedParticipant)} •{' '}
                 {selectedParticipant.rut}
               </p>
             </div>
@@ -340,7 +345,7 @@ export function EditPaymentModal({
                   Participante Asociado
                 </span>
                 <strong className="text-[#001558] text-xs">
-                  {selectedParticipant.firstName} {selectedParticipant.lastName}
+                  {formatParticipantDisplayName(selectedParticipant)}
                 </strong>{' '}
                 <span className="font-mono text-[11px] text-slate-500">
                   ({selectedParticipant.rut})
@@ -392,6 +397,8 @@ export function EditPaymentModal({
                             id: c.id,
                             firstName: c.firstName,
                             lastName: c.lastName,
+                            secondLastName: c.secondLastName,
+                            chosenName: c.chosenName,
                             rut: c.rut,
                             cupoCode: c.cupoCode,
                           });
@@ -402,7 +409,7 @@ export function EditPaymentModal({
                         className="w-full px-3 py-2 text-left hover:bg-[#FFFBF0] flex items-center justify-between gap-2 cursor-pointer"
                       >
                         <span className="font-bold text-[#001558] truncate">
-                          {c.firstName} {c.lastName}
+                          {formatParticipantDisplayName(c)}
                         </span>
                         <span className="font-mono text-[11px] text-slate-500 shrink-0">
                           {c.rut}
@@ -710,7 +717,7 @@ export function EditPaymentModal({
       <ConfirmDialog
         isOpen={confirmDelete}
         title="Eliminar registro de pago"
-        description={`¿Confirmas eliminar permanentemente el movimiento de ${formatCurrency(payment.amount, currency)} de ${payment.participant.firstName} ${payment.participant.lastName}? Esto recalculará sus saldos inmediatamente.`}
+        description={`¿Confirmas eliminar permanentemente el movimiento de ${formatCurrency(payment.amount, currency)} de ${formatParticipantDisplayName(payment.participant)}? Esto recalculará sus saldos inmediatamente.`}
         confirmLabel="Sí, eliminar"
         cancelLabel="Cancelar"
         variant="danger"

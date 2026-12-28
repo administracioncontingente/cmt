@@ -43,6 +43,7 @@ import PortalPatrolMedicalCard from '@/components/portal/PortalPatrolMedicalCard
 import { EventDocumentsList } from '@/components/EventDocumentsList';
 import { PortalSupportTickets } from '@/components/portal/PortalSupportTickets';
 import { PortalRefundRequestCard } from '@/components/portal/PortalRefundRequestCard';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import { PortalLocationCard } from '@/components/portal/PortalLocationCard';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatCurrency, type FinancialSummary } from '@/lib/finance';
@@ -870,7 +871,7 @@ function PortalPaymentSection({
           <p className="text-xs text-slate-600 mt-0.5">
             Registra abonos directos para{' '}
             <strong className="text-[#001558]">
-              {participant.firstName} {participant.lastName}
+              {formatParticipantDisplayName(participant)}
             </strong>{' '}
             ({participant.rut}) o pagos grupales del mismo comprobante.
           </p>
@@ -1221,7 +1222,7 @@ function PortalPaymentSection({
                 Acreditación directa al participante conectado
               </span>
               <span className="text-slate-600">
-                {participant.firstName} {participant.lastName} ({participant.rut})
+                {formatParticipantDisplayName(participant)} ({participant.rut})
               </span>
             </div>
             <span className="font-mono font-black text-base text-[#001558]">
@@ -2821,7 +2822,7 @@ function PortalParticipanteContent() {
                   >
                     {household.map((member) => (
                       <option key={member.id} value={member.id}>
-                        {member.firstName} {member.lastName} ({member.rut})
+                        {formatParticipantDisplayName(member)} ({member.rut})
                         {member.eventName ? ` • ${member.eventName}` : ''}
                       </option>
                     ))}
@@ -2849,8 +2850,7 @@ function PortalParticipanteContent() {
           <div className="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-black text-sm text-[#001558]">
-                {participant.firstName} {participant.lastName}{' '}
-                {participant.secondLastName || ''}
+                {formatParticipantDisplayName(participant)}
               </span>
               <span className="font-mono text-[11px] px-2 py-0.5 rounded-lg bg-[#F5F6F8] border border-slate-200 font-bold text-[#001558]">
                 {participant.rut}
@@ -3594,7 +3594,7 @@ function PortalParticipanteContent() {
             key={participant.id}
             kitItems={kitItems}
             initialSelections={kitSizes}
-            participantName={`${participant.firstName} ${participant.lastName}`}
+            participantName={formatParticipantDisplayName(participant)}
             eventName={eventName}
             onSaved={refreshPortalMe}
           />
@@ -3669,7 +3669,7 @@ function PortalParticipanteContent() {
         {activeTab === 'soporte' && (
           <PortalSupportTickets
             key={participant.id}
-            participantName={`${participant.firstName} ${participant.lastName}`}
+            participantName={formatParticipantDisplayName(participant)}
             eventName={eventName}
           />
         )}

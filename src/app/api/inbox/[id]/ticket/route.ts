@@ -146,6 +146,8 @@ export async function POST(
                   rut: true,
                   firstName: true,
                   lastName: true,
+                  secondLastName: true,
+                  chosenName: true,
                   unitName: true,
                 },
               },

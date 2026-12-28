@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { useToast } from '@/components/ui/ToastProvider';
 import { cleanRut, formatRut, validateRut } from '@/lib/rut';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import type { MedicalRecordDTO, ParticipantDTO } from '@/types/domain';
 
 export interface PortalMedicalFormProps {
@@ -364,8 +365,7 @@ export function PortalMedicalForm({
         <div className="space-y-2 w-full">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="text-xl font-black text-[#001558]">
-              {participant.firstName} {participant.lastName}{' '}
-              {participant.secondLastName || ''}
+              {formatParticipantDisplayName(participant)}
             </h2>
             {participant.cupoCode && (
               <span className="px-2.5 py-0.5 rounded-lg bg-[#FFF8E1] border border-[#FEB135] text-[#001558] text-xs font-mono font-bold">

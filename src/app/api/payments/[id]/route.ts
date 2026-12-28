@@ -349,6 +349,8 @@ export async function PUT(
               rut: true,
               firstName: true,
               lastName: true,
+              secondLastName: true,
+              chosenName: true,
               cupoCode: true,
               contingentRole: true,
               scoutGroup: true,

@@ -21,6 +21,7 @@ export async function GET(
             firstName: true,
             lastName: true,
             secondLastName: true,
+            chosenName: true,
             contingentRole: true,
             birthDate: true,
             gender: true,

@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import Link from 'next/link';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import {
   X,
   Mail,
@@ -1791,12 +1792,12 @@ export function CrmWorkspace({
                                       className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 hover:border-emerald-400 font-semibold transition-colors cursor-pointer hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                                     >
                                       <User className="w-3 h-3 text-emerald-600 shrink-0" />
-                                      {effectiveParticipant.firstName} {effectiveParticipant.lastName} ({effectiveParticipant.rut})
+                                      {formatParticipantDisplayName(effectiveParticipant)} ({effectiveParticipant.rut})
                                     </button>
                                   ) : (
                                     <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200 font-semibold">
                                       <User className="w-3 h-3 text-emerald-600 shrink-0" />
-                                      {effectiveParticipant.firstName} {effectiveParticipant.lastName} ({effectiveParticipant.rut})
+                                      {formatParticipantDisplayName(effectiveParticipant)} ({effectiveParticipant.rut})
                                     </span>
                                   )}
                                   {canManageCrm && (
@@ -1988,8 +1989,7 @@ export function CrmWorkspace({
                               <>
                                 Participante:{' '}
                                 <strong className="text-slate-800">
-                                  {inc.participant.firstName}{' '}
-                                  {inc.participant.lastName}
+                                  {formatParticipantDisplayName(inc.participant)}
                                 </strong>{' '}
                                 ({inc.participant.rut})
                               </>
@@ -2172,7 +2172,7 @@ export function CrmWorkspace({
                         <div className="bg-[#FFFBF0] p-2.5 rounded-xl border border-[#FEB135]/40 border-l-4 border-l-[#FEB135] text-xs flex items-center justify-between">
                           <div>
                             <span className="font-bold text-[#001558] block">
-                              {selectedIncident.participant.firstName} {selectedIncident.participant.lastName}
+                              {formatParticipantDisplayName(selectedIncident.participant)}
                             </span>
                             <span className="text-[11px] text-slate-600">
                               RUT: {selectedIncident.participant.rut}
@@ -2569,7 +2569,7 @@ export function CrmWorkspace({
                   <div className="flex items-center gap-2.5">
                     <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 font-bold">
                       <User className="w-3.5 h-3.5 text-emerald-600" />
-                      {selectedMessage.participant.firstName} {selectedMessage.participant.lastName} ({selectedMessage.participant.rut})
+                      {formatParticipantDisplayName(selectedMessage.participant)} ({selectedMessage.participant.rut})
                     </span>
                     {onSelectParticipant && selectedMessage.participant.id && (
                       <button
@@ -2799,7 +2799,7 @@ export function CrmWorkspace({
                     <div className="bg-[#FFFBF0] border border-[#FEB135]/40 border-l-4 border-l-[#FEB135] rounded-xl p-3 flex items-center justify-between text-xs">
                       <div>
                         <strong className="text-[#001558] block">
-                          {selectedNewTicketParticipant.firstName} {selectedNewTicketParticipant.lastName}
+                          {formatParticipantDisplayName(selectedNewTicketParticipant)}
                         </strong>
                         <span className="text-[11px] text-slate-600 font-mono">
                           RUT: {selectedNewTicketParticipant.rut}
@@ -2855,7 +2855,7 @@ export function CrmWorkspace({
                               >
                                 <div>
                                   <strong className="text-[#001558] block">
-                                    {p.firstName} {p.lastName}
+                                    {formatParticipantDisplayName(p)}
                                   </strong>
                                   <span className="text-[11px] text-slate-500">
                                     RUT: {p.rut} {p.email ? `• ${p.email}` : ''}
@@ -3046,8 +3046,7 @@ export function CrmWorkspace({
                 <p className="text-xs text-slate-600">
                   Asociado actualmente a:{' '}
                   <strong className="text-emerald-800">
-                    {messageToAssociate.participant.firstName}{' '}
-                    {messageToAssociate.participant.lastName} ({messageToAssociate.participant.rut})
+                    {formatParticipantDisplayName(messageToAssociate.participant)} ({messageToAssociate.participant.rut})
                   </strong>
                 </p>
               )}
@@ -3089,7 +3088,7 @@ export function CrmWorkspace({
                     >
                       <div>
                         <strong className="text-[#001558] block">
-                          {p.firstName} {p.lastName}
+                          {formatParticipantDisplayName(p)}
                         </strong>
                         <span className="text-[11px] text-slate-500">
                           RUT: {p.rut} {p.email ? `• ${p.email}` : ''}
@@ -3259,7 +3258,7 @@ export function CrmWorkspace({
                           </strong>
                           {inc.participant && (
                             <span className="text-[11px] text-slate-500 block truncate">
-                              {inc.participant.firstName} {inc.participant.lastName} (
+                              {formatParticipantDisplayName(inc.participant)} (
                               {inc.participant.rut})
                             </span>
                           )}

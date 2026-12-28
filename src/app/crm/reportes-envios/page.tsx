@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { AppShell, useAppShell } from '@/components/AppShell';
 import { useToast } from '@/components/ui/ToastProvider';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 
 interface CampaignSummaryDTO {
   id: string;
@@ -61,6 +62,7 @@ interface DeliveryRowDTO {
     firstName: string;
     lastName: string;
     secondLastName?: string | null;
+    chosenName?: string | null;
     contingentRole: string;
   };
 }
@@ -245,7 +247,7 @@ function BulkReportsContent() {
         return false;
       }
       if (!q) return true;
-      const fullName = `${d.participant.firstName} ${d.participant.lastName}`.toLowerCase();
+      const fullName = formatParticipantDisplayName(d.participant).toLowerCase();
       return (
         fullName.includes(q) ||
         d.participant.rut.toLowerCase().includes(q) ||
@@ -703,7 +705,7 @@ function BulkReportsContent() {
                     <tr key={d.id} className="hover:bg-[#FFFBF0]/40">
                       <td className="py-3 px-4">
                         <p className="font-bold text-[#001558]">
-                          {d.participant.firstName} {d.participant.lastName}
+                          {formatParticipantDisplayName(d.participant)}
                         </p>
                         <p className="text-[11px] text-slate-500 font-mono">
                           {d.participant.rut}

@@ -33,6 +33,7 @@ import { DirectPaymentModal } from '@/components/DirectPaymentModal';
 import { EditPaymentModal } from '@/components/EditPaymentModal';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import { formatCurrency } from '@/lib/finance';
 import type {
   PaymentLedgerItemDTO,
@@ -948,8 +949,7 @@ function FinanzasWorkspace() {
                                 className="text-left group cursor-pointer"
                               >
                                 <span className="font-bold text-[#001558] group-hover:underline block">
-                                  {p.participant.firstName}{' '}
-                                  {p.participant.lastName}
+                                  {formatParticipantDisplayName(p.participant)}
                                 </span>
                                 <span className="text-[11px] text-slate-500 font-mono block">
                                   {p.participant.rut}
@@ -1123,7 +1123,7 @@ function FinanzasWorkspace() {
                             className="text-left cursor-pointer"
                           >
                             <p className="text-sm font-bold text-[#001558] hover:underline">
-                              {p.participant.firstName} {p.participant.lastName}
+                              {formatParticipantDisplayName(p.participant)}
                             </p>
                             <p className="text-[11px] text-slate-500 font-mono">
                               {p.participant.rut}
@@ -1444,7 +1444,7 @@ function FinanzasWorkspace() {
         title="Aprobar comprobante de pago"
         description={
           paymentToApprove
-            ? `¿Confirmas aprobar el abono de ${formatCurrency(paymentToApprove.amount, effectiveCurrency)} para ${paymentToApprove.participant.firstName} ${paymentToApprove.participant.lastName}? Esto acreditará el monto al saldo del participante.`
+            ? `¿Confirmas aprobar el abono de ${formatCurrency(paymentToApprove.amount, effectiveCurrency)} para ${formatParticipantDisplayName(paymentToApprove.participant)}? Esto acreditará el monto al saldo del participante.`
             : ''
         }
         confirmLabel="Sí, aprobar abono"
@@ -1480,8 +1480,7 @@ function FinanzasWorkspace() {
                   Rechazar comprobante de pago
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
-                  {paymentToReject.participant.firstName}{' '}
-                  {paymentToReject.participant.lastName} •{' '}
+                  {formatParticipantDisplayName(paymentToReject.participant)} •{' '}
                   {formatCurrency(paymentToReject.amount, effectiveCurrency)}
                 </p>
               </div>

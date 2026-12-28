@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback, useMemo, useId, useRef } from 
 import Link from 'next/link';
 import { useDialogA11y } from '@/hooks/useDialogA11y';
 import { getTicketCategoryLabel } from '@/lib/supportTicketMeta';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import {
   X,
   CreditCard,
@@ -618,16 +619,8 @@ export function ParticipantDetailModal({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 id={titleId} className="text-lg font-black text-white tracking-tight truncate">
-                  {data.firstName} {data.lastName} {data.secondLastName || ''}
+                  {formatParticipantDisplayName(data)}
                 </h2>
-                {data.chosenName?.trim() && (
-                  <span
-                    className="text-xs px-2 py-0.5 rounded bg-white/15 text-[#FEB135] border border-[#FEB135]/40 font-semibold"
-                    title="Nombre alternativo / social"
-                  >
-                    «{data.chosenName.trim()}»
-                  </span>
-                )}
                 {data.cupoCode && (
                   <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#FEB135] text-[#001558] font-bold">
                     Cupo: {data.cupoCode}

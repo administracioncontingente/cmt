@@ -21,6 +21,7 @@ import {
 import { useToast } from '@/components/ui/ToastProvider';
 import { ParticipantFormModal } from '@/components/ParticipantFormModal';
 import { formatCurrency } from '@/lib/finance';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import { prepareReceiptFileForUpload } from '@/lib/imageCompression';
 import type { EventSummary, ParticipantDTO } from '@/types/domain';
 
@@ -248,7 +249,7 @@ export function DirectPaymentModal({
     }
 
     if (groupRows.some((r) => r.participant.id === p.id)) {
-      toast.info(`${p.firstName} ${p.lastName} ya está en el desglose`);
+      toast.info(`${formatParticipantDisplayName(p)} ya está en el desglose`);
       return;
     }
 
@@ -790,7 +791,7 @@ export function DirectPaymentModal({
                     >
                       <div className="min-w-0">
                         <span className="font-bold text-[#001558] block truncate">
-                          {p.firstName} {p.lastName} {p.secondLastName || ''}
+                          {formatParticipantDisplayName(p)}
                         </span>
                         <span className="text-[11px] text-slate-500 font-mono">
                           {p.rut}
@@ -839,7 +840,7 @@ export function DirectPaymentModal({
                   {transferFrom ? (
                     <div className="space-y-1">
                       <p className="font-bold text-[#001558] text-xs truncate">
-                        {transferFrom.firstName} {transferFrom.lastName}
+                        {formatParticipantDisplayName(transferFrom)}
                       </p>
                       <p className="font-mono text-[11px] text-slate-500">
                         {transferFrom.rut} • Abonado:{' '}
@@ -905,7 +906,7 @@ export function DirectPaymentModal({
                   {transferTo ? (
                     <div className="space-y-1">
                       <p className="font-bold text-[#001558] text-xs truncate">
-                        {transferTo.firstName} {transferTo.lastName}
+                        {formatParticipantDisplayName(transferTo)}
                       </p>
                       <p className="font-mono text-[11px] text-slate-500">
                         {transferTo.rut} • Saldo pendiente:{' '}
@@ -953,7 +954,7 @@ export function DirectPaymentModal({
                   <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                   <div>
                     <span className="font-bold text-[#001558] block">
-                      {selectedIndividual.firstName} {selectedIndividual.lastName}
+                      {formatParticipantDisplayName(selectedIndividual)}
                     </span>
                     <span className="font-mono text-[11px] text-slate-500">
                       {selectedIndividual.rut}
@@ -988,7 +989,7 @@ export function DirectPaymentModal({
                     >
                       <div className="sm:col-span-5 min-w-0">
                         <span className="font-bold text-[#001558] block truncate">
-                          {row.participant.firstName} {row.participant.lastName}
+                          {formatParticipantDisplayName(row.participant)}
                         </span>
                         <span className="font-mono text-[10px] text-slate-500">
                           {row.participant.rut}
@@ -1000,7 +1001,7 @@ export function DirectPaymentModal({
                           type="number"
                           step={currency === 'CLP' ? '1' : '0.01'}
                           min={currency === 'CLP' ? '1' : '0.01'}
-                          aria-label={`Monto para ${row.participant.firstName} ${row.participant.lastName}`}
+                          aria-label={`Monto para ${formatParticipantDisplayName(row.participant)}`}
                           value={row.amount}
                           onChange={(e) => {
                             const val = e.target.value;
@@ -1038,7 +1039,7 @@ export function DirectPaymentModal({
                             )
                           }
                           className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
-                          aria-label={`Quitar a ${row.participant.firstName} ${row.participant.lastName} del desglose`}
+                          aria-label={`Quitar a ${formatParticipantDisplayName(row.participant)} del desglose`}
                           title="Quitar del desglose"
                         >
                           <Trash2 className="w-3.5 h-3.5" />

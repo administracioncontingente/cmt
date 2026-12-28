@@ -281,6 +281,7 @@ export async function GET(req: NextRequest) {
           firstName: true,
           lastName: true,
           secondLastName: true,
+          chosenName: true,
           contingentRole: true,
           unitName: true,
           logistics: true,

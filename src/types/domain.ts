@@ -254,6 +254,8 @@ export interface ParticipantReferenceDTO {
   rut: string;
   firstName: string;
   lastName: string;
+  secondLastName?: string | null;
+  chosenName?: string | null;
   contingentRole?: string;
   unitName?: string | null;
   cupoCode?: string | null;
@@ -599,6 +601,8 @@ export interface PortalHouseholdMemberDTO {
   rut: string;
   firstName: string;
   lastName: string;
+  secondLastName?: string | null;
+  chosenName?: string | null;
   contingentRole: string;
   eventName?: string | null;
   eventCode?: string | null;
@@ -609,6 +613,7 @@ export interface PortalPatrolMedicalMemberSummaryDTO {
   firstName: string;
   lastName: string;
   secondLastName?: string | null;
+  chosenName?: string | null;
   contingentRole: string;
   cupoCode?: string | null;
   bloodType?: string | null;
@@ -818,6 +823,7 @@ export interface KitParticipantRowDTO {
   firstName: string;
   lastName: string;
   secondLastName?: string | null;
+  chosenName?: string | null;
   contingentRole: string;
   scoutGroup?: string | null;
   unitName?: string | null;
@@ -1072,6 +1078,7 @@ export interface GeolocationMapParticipantDTO {
   firstName: string;
   lastName: string;
   secondLastName?: string | null;
+  chosenName?: string | null;
   contingentRole: string;
   status: string;
   cupoCode?: string | null;

@@ -21,6 +21,7 @@ import {
 import { AppShell, useAppShell } from '@/components/AppShell';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 
 interface PolicyDTO {
   id: string;
@@ -44,6 +45,7 @@ interface ParticipantInsuranceRow {
   firstName: string;
   lastName: string;
   secondLastName: string | null;
+  chosenName?: string | null;
   email: string | null;
   birthDate: string | null;
   contingentRole: string;
@@ -594,7 +596,7 @@ function SegurosContent() {
                     <tr key={row.id} className="hover:bg-slate-50">
                       <td className="py-2.5 px-4">
                         <p className="font-bold text-[#001558]">
-                          {row.firstName} {row.lastName} {row.secondLastName || ''}
+                          {formatParticipantDisplayName(row)}
                         </p>
                         <p className="text-[11px] text-slate-500">{row.email || '—'}</p>
                       </td>
@@ -818,7 +820,7 @@ function SegurosContent() {
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-[#001558]">
-                Seguro — {editingRow.firstName} {editingRow.lastName}
+                Seguro — {formatParticipantDisplayName(editingRow)}
               </h3>
               <button
                 type="button"

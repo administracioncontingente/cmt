@@ -138,6 +138,7 @@ export async function queryFilteredParticipantsForGeolocation(
       firstName: true,
       lastName: true,
       secondLastName: true,
+      chosenName: true,
       contingentRole: true,
       status: true,
       cupoCode: true,

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { AppShell, useAppShell } from '@/components/AppShell';
 import { useToast } from '@/components/ui/ToastProvider';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 
 interface LogisticsRecordDTO {
   id: string;
@@ -44,6 +45,7 @@ interface ParticipantLogisticsRow {
   firstName: string;
   lastName: string;
   secondLastName: string | null;
+  chosenName?: string | null;
   contingentRole: string;
   unitName: string | null;
   logistics: LogisticsRecordDTO | null;
@@ -512,7 +514,7 @@ function LogisticaContent() {
                     <tr key={row.id} className="hover:bg-slate-50">
                       <td className="py-2.5 px-4">
                         <p className="font-bold text-[#001558]">
-                          {row.firstName} {row.lastName} {row.secondLastName || ''}
+                          {formatParticipantDisplayName(row)}
                         </p>
                         <p className="text-[11px] text-slate-500">
                           {row.rut} • {row.contingentRole}
@@ -654,7 +656,7 @@ function LogisticaContent() {
               <h3 className="text-base font-black text-[#001558]">
                 {modalMode === 'bulk'
                   ? 'Asignar Itinerario por Unidad'
-                  : `Itinerario — ${editingRow?.firstName} ${editingRow?.lastName}`}
+                  : `Itinerario — ${editingRow ? formatParticipantDisplayName(editingRow) : ''}`}
               </h3>
               <button
                 type="button"

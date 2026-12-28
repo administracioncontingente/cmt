@@ -223,6 +223,7 @@ export async function GET(req: NextRequest) {
           firstName: true,
           lastName: true,
           secondLastName: true,
+          chosenName: true,
           email: true,
           birthDate: true,
           contingentRole: true,

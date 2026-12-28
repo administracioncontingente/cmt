@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { formatRut, cleanRut, validateRut } from '@/lib/rut';
 import { useToast } from '@/components/ui/ToastProvider';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 import type { ParticipantDTO, MedicalRecordDTO } from '@/types/domain';
 
 interface RequestOtpResponse {
@@ -770,7 +771,7 @@ export default function FichaMedicaPage() {
               <div className="space-y-2 w-full">
                 <div className="flex flex-wrap items-center gap-2">
                   <h1 className="text-2xl font-black text-[#001558]">
-                    {participant.firstName} {participant.lastName} {participant.secondLastName || ''}
+                    {formatParticipantDisplayName(participant)}
                   </h1>
                   {participant.cupoCode && (
                     <span className="px-2.5 py-0.5 rounded-lg bg-[#FFF8E1] border border-[#FEB135] text-[#001558] text-xs font-mono font-bold">

@@ -181,6 +181,8 @@ export async function GET(req: NextRequest) {
         rut: true,
         firstName: true,
         lastName: true,
+        secondLastName: true,
+        chosenName: true,
         contingentRole: true,
         event: {
           select: {
@@ -197,6 +199,8 @@ export async function GET(req: NextRequest) {
         rut: member.rut,
         firstName: member.firstName,
         lastName: member.lastName,
+        secondLastName: member.secondLastName,
+        chosenName: member.chosenName,
         contingentRole: member.contingentRole,
         eventName: member.event?.name ?? null,
         eventCode: member.event?.code ?? null,

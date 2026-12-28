@@ -6,6 +6,7 @@ import {
   resolveAuthorizedEventId,
 } from '@/lib/auth';
 import { apiErrorResponse } from '@/lib/apiUtils';
+import { formatParticipantDisplayName } from '@/lib/participantName';
 
 function isAdultMember(p: {
   contingentRole: string;
@@ -74,6 +75,7 @@ export async function GET(req: NextRequest) {
           firstName: true,
           lastName: true,
           secondLastName: true,
+          chosenName: true,
           email: true,
           phone: true,
           birthDate: true,
@@ -173,7 +175,7 @@ export async function GET(req: NextRequest) {
       const memberObj: MemberItem = {
         id: p.id,
         rut: p.rut,
-        fullName: `${p.firstName} ${p.lastName} ${p.secondLastName || ''}`.trim(),
+        fullName: formatParticipantDisplayName(p),
         lastName: (p.lastName || '').trim(),
         contingentRole: p.contingentRole,
         isAdult: isAdultMember(p),
@@ -299,7 +301,7 @@ export async function GET(req: NextRequest) {
       allMembers: participants.map((p) => ({
         id: p.id,
         rut: p.rut,
-        fullName: `${p.firstName} ${p.lastName} ${p.secondLastName || ''}`.trim(),
+        fullName: formatParticipantDisplayName(p),
         contingentRole: p.contingentRole,
         scoutGroup: p.scoutGroup?.trim() || null,
         unitName: p.unitName || p.unit || null,
