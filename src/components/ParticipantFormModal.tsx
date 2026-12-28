@@ -18,6 +18,15 @@ import {
 } from '@/components/PassportFields';
 import { toPassportDateInputValue } from '@/lib/passport';
 import { toCoordinateInputValue } from '@/lib/homeCoordinates';
+import { EventDataEditor } from '@/components/EventDataFields';
+import {
+  PARTICIPATION_AUTH_OPTIONS,
+  RELIGION_OPTIONS,
+  extractEnglishReadingFromEventData,
+  parseCustomFieldsSchema,
+  parseParticipantEventData,
+  type ParticipantEventData,
+} from '@/lib/eventData';
 import type { EventSummary, ParticipantDTO, PaymentPlanDTO } from '@/types/domain';
 
 export interface ParticipantFormModalProps {
@@ -36,6 +45,17 @@ function getTodayDateInputValue(): string {
   const mm = String(now.getMonth() + 1).padStart(2, '0');
   const dd = String(now.getDate()).padStart(2, '0');
   return `${yyyy}-${mm}-${dd}`;
+}
+
+function toDateInputValue(value?: string | Date | null): string {
+  if (!value) return '';
+  if (typeof value === 'string') {
+    const m = value.match(/^(\d{4}-\d{2}-\d{2})/);
+    if (m) return m[1];
+  }
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().split('T')[0];
 }
 
 export function ParticipantFormModal({
@@ -59,11 +79,7 @@ export function ParticipantFormModal({
   const [chosenName, setChosenName] = useState(initialData?.chosenName || '');
   const [email, setEmail] = useState(initialData?.email || '');
   const [phone, setPhone] = useState(initialData?.phone || '');
-  const [birthDate, setBirthDate] = useState(
-    initialData?.birthDate
-      ? new Date(initialData.birthDate).toISOString().split('T')[0]
-      : ''
-  );
+  const [birthDate, setBirthDate] = useState(toDateInputValue(initialData?.birthDate));
   const initialGender = initialData?.gender?.trim() || '';
   const [gender, setGender] = useState(initialGender);
   const customGenderOptions = useMemo(() => {
@@ -76,6 +92,62 @@ export function ParticipantFormModal({
     }
     return extras;
   }, [initialGender, gender]);
+
+  // Extended personal & parentage fields
+  const [nationality, setNationality] = useState(initialData?.nationality || '');
+  const [secondNationality, setSecondNationality] = useState(
+    initialData?.secondNationality || ''
+  );
+  const [birthCountry, setBirthCountry] = useState(initialData?.birthCountry || '');
+  const [birthPlace, setBirthPlace] = useState(initialData?.birthPlace || '');
+  const [religion, setReligion] = useState(initialData?.religion || '');
+  const [motherFirstName, setMotherFirstName] = useState(
+    initialData?.motherFirstName || ''
+  );
+  const [fatherFirstName, setFatherFirstName] = useState(
+    initialData?.fatherFirstName || ''
+  );
+  const [motherLastName, setMotherLastName] = useState(
+    initialData?.motherLastName || ''
+  );
+  const [requestedRole, setRequestedRole] = useState(
+    initialData?.requestedRole || ''
+  );
+  const [otherScoutGroup, setOtherScoutGroup] = useState(
+    initialData?.otherScoutGroup || ''
+  );
+
+  // ID Card URL (passport fields managed by PassportFields state below)
+  const [idCardUrl, setIdCardUrl] = useState(initialData?.idCardUrl || '');
+
+  // Authorizations & Consents
+  const [participationAuthorization, setParticipationAuthorization] = useState(
+    initialData?.participationAuthorization || ''
+  );
+  const [acceptedPublishedInfo, setAcceptedPublishedInfo] = useState(
+    Boolean(initialData?.acceptedPublishedInfo)
+  );
+  const [acceptedPersonalDataUse, setAcceptedPersonalDataUse] = useState(
+    Boolean(initialData?.acceptedPersonalDataUse)
+  );
+  const [acceptedCodeOfConduct, setAcceptedCodeOfConduct] = useState(
+    Boolean(initialData?.acceptedCodeOfConduct)
+  );
+  const [acceptedTravelRules, setAcceptedTravelRules] = useState(
+    Boolean(initialData?.acceptedTravelRules)
+  );
+  const [gdprAccepted, setGdprAccepted] = useState(
+    Boolean(initialData?.gdprAccepted)
+  );
+  const [consentSignatureName, setConsentSignatureName] = useState(
+    initialData?.consentSignatureName || ''
+  );
+
+  // Event-specific JSONB data
+  const [eventData, setEventData] = useState<ParticipantEventData>(() =>
+    parseParticipantEventData(initialData?.eventData)
+  );
+
   const rawRole = initialData?.contingentRole?.trim() || 'Participante';
   const normalizedInitialRole =
     rawRole.toUpperCase() === 'DIRIGENTE' || rawRole.toUpperCase() === 'EDUCADOR'
@@ -85,11 +157,7 @@ export function ParticipantFormModal({
         : rawRole;
   const [contingentRole, setContingentRole] = useState(normalizedInitialRole);
   const [status, setStatus] = useState(initialData?.status || 'CONFIRMADO');
-  const [withdrawnAt, setWithdrawnAt] = useState(
-    initialData?.withdrawnAt
-      ? new Date(initialData.withdrawnAt).toISOString().split('T')[0]
-      : ''
-  );
+  const [withdrawnAt, setWithdrawnAt] = useState(toDateInputValue(initialData?.withdrawnAt));
   const [planId, setPlanId] = useState(initialData?.planId || '');
   const [plans, setPlans] = useState<PaymentPlanDTO[]>([]);
   const [loadedEventId, setLoadedEventId] = useState<string | null>(null);
@@ -133,6 +201,9 @@ export function ParticipantFormModal({
   const [guardianName, setGuardianName] = useState(
     initialData?.guardianName || ''
   );
+  const [guardianRelationship, setGuardianRelationship] = useState(
+    initialData?.guardianRelationship || ''
+  );
   const [guardianPhone, setGuardianPhone] = useState(
     initialData?.guardianPhone || ''
   );
@@ -155,6 +226,13 @@ export function ParticipantFormModal({
   const [error, setError] = useState<string | null>(null);
 
   const resolvedEventId = initialData?.eventId || activeEvent?.id || '';
+  const resolvedEventSchema = useMemo(
+    () =>
+      parseCustomFieldsSchema(
+        activeEvent?.customFieldsSchema ?? initialData?.event?.customFieldsSchema
+      ),
+    [activeEvent?.customFieldsSchema, initialData?.event?.customFieldsSchema]
+  );
   const loadingPlans =
     Boolean(resolvedEventId) && loadedEventId !== resolvedEventId;
 
@@ -296,6 +374,29 @@ export function ParticipantFormModal({
         passportExpiresAt: passport.passportExpiresAt || null,
         passportCountry: passport.passportCountry.trim() || null,
         passportImageUrl: passport.passportImageUrl.trim() || null,
+        nationality: nationality.trim() || null,
+        secondNationality: secondNationality.trim() || null,
+        birthCountry: birthCountry.trim() || null,
+        birthPlace: birthPlace.trim() || null,
+        religion: religion.trim() || null,
+        motherFirstName: motherFirstName.trim() || null,
+        fatherFirstName: fatherFirstName.trim() || null,
+        motherLastName: motherLastName.trim() || null,
+        requestedRole: requestedRole.trim() || null,
+        otherScoutGroup: otherScoutGroup.trim() || null,
+        idCardUrl: idCardUrl.trim() || null,
+        englishFluency:
+          extractEnglishReadingFromEventData(eventData) ||
+          initialData?.englishFluency ||
+          null,
+        participationAuthorization: participationAuthorization.trim() || null,
+        acceptedPublishedInfo,
+        acceptedPersonalDataUse,
+        acceptedCodeOfConduct,
+        acceptedTravelRules,
+        gdprAccepted,
+        consentSignatureName: consentSignatureName.trim() || null,
+        eventData,
         contingentRole,
         status,
         withdrawnAt: status === 'RETIRADO' ? withdrawnAt || null : null,
@@ -313,6 +414,7 @@ export function ParticipantFormModal({
         cupoCode,
         uniformSize,
         guardianName,
+        guardianRelationship: guardianRelationship.trim() || null,
         guardianPhone,
         guardianEmail,
       };
@@ -878,13 +980,210 @@ export function ParticipantFormModal({
                   className={INPUT_CLASS}
                 />
               </div>
+
+              <div>
+                <label
+                  htmlFor="pf-nationality"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Nacionalidad
+                </label>
+                <input
+                  id="pf-nationality"
+                  type="text"
+                  value={nationality}
+                  onChange={(e) => setNationality(e.target.value)}
+                  placeholder="Ej: Chilena"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-second-nationality"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Segunda Nacionalidad
+                </label>
+                <input
+                  id="pf-second-nationality"
+                  type="text"
+                  value={secondNationality}
+                  onChange={(e) => setSecondNationality(e.target.value)}
+                  placeholder="Opcional"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-birth-country"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  País de Nacimiento
+                </label>
+                <input
+                  id="pf-birth-country"
+                  type="text"
+                  value={birthCountry}
+                  onChange={(e) => setBirthCountry(e.target.value)}
+                  placeholder="Ej: Chile"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-birth-place"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Lugar de Nacimiento
+                </label>
+                <input
+                  id="pf-birth-place"
+                  type="text"
+                  value={birthPlace}
+                  onChange={(e) => setBirthPlace(e.target.value)}
+                  placeholder="Ciudad/comuna según documento"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-religion"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Religión
+                </label>
+                <select
+                  id="pf-religion"
+                  value={religion}
+                  onChange={(e) => setReligion(e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">Sin especificar</option>
+                  {RELIGION_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                  {religion && !(RELIGION_OPTIONS as readonly string[]).includes(religion) && (
+                    <option value={religion}>{religion}</option>
+                  )}
+                </select>
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-mother-first-name"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Nombre de Pila Madre
+                </label>
+                <input
+                  id="pf-mother-first-name"
+                  type="text"
+                  value={motherFirstName}
+                  onChange={(e) => setMotherFirstName(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-father-first-name"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Nombre de Pila Padre
+                </label>
+                <input
+                  id="pf-father-first-name"
+                  type="text"
+                  value={fatherFirstName}
+                  onChange={(e) => setFatherFirstName(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-mother-last-name"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Apellido Madre
+                </label>
+                <input
+                  id="pf-mother-last-name"
+                  type="text"
+                  value={motherLastName}
+                  onChange={(e) => setMotherLastName(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-requested-role"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Rol Postulado (Inscripción)
+                </label>
+                <select
+                  id="pf-requested-role"
+                  value={requestedRole}
+                  onChange={(e) => setRequestedRole(e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">Sin especificar</option>
+                  <option value="Participante">Participante</option>
+                  <option value="Responsable de Patrulla">Responsable de Patrulla</option>
+                  <option value="IST">IST</option>
+                  <option value="CMT">CMT</option>
+                  {requestedRole &&
+                    !['Participante', 'Responsable de Patrulla', 'IST', 'CMT'].includes(requestedRole) && (
+                      <option value={requestedRole}>{requestedRole}</option>
+                    )}
+                </select>
+              </div>
             </div>
           </div>
 
-          {/* Sección 2: Afiliación Scout */}
+          {/* Sección 2: Pasaporte y Cédula */}
+          <div className="pt-4 border-t border-slate-200 space-y-3">
+            <h3 className="font-extrabold text-[#001558] uppercase tracking-wider mb-3 border-l-4 border-[#FEB135] pl-2.5">
+              2. Pasaporte y Cédula de Identidad
+            </h3>
+            <PassportFields
+              idPrefix="pf"
+              value={passport}
+              onChange={setPassport}
+              inputClassName={INPUT_CLASS}
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              <div className="sm:col-span-2 lg:col-span-3">
+                <label
+                  htmlFor="pf-id-card-url"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  URL Imagen Cédula de Identidad
+                </label>
+                <input
+                  id="pf-id-card-url"
+                  type="url"
+                  value={idCardUrl}
+                  onChange={(e) => setIdCardUrl(e.target.value)}
+                  placeholder="https://drive.google.com/..."
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Sección 3: Afiliación Scout */}
           <div className="pt-4 border-t border-slate-200">
             <h3 className="font-extrabold text-[#001558] uppercase tracking-wider mb-3 border-l-4 border-[#FEB135] pl-2.5">
-              2. Afiliación Scout y Asignación
+              3. Afiliación Scout y Asignación
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
               <TerritorialCascadeFields
@@ -895,6 +1194,22 @@ export function ParticipantFormModal({
                 labelClassName="block text-slate-700 mb-1 font-semibold"
                 showSocioeconomicBadge
               />
+              <div>
+                <label
+                  htmlFor="pf-other-scout-group"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Grupo Scout (si indicó Otro)
+                </label>
+                <input
+                  id="pf-other-scout-group"
+                  type="text"
+                  value={otherScoutGroup}
+                  onChange={(e) => setOtherScoutGroup(e.target.value)}
+                  placeholder="Solo si no aparece en el catálogo"
+                  className={INPUT_CLASS}
+                />
+              </div>
               <div>
                 <label
                   htmlFor="pf-unit-name"
@@ -946,25 +1261,12 @@ export function ParticipantFormModal({
             </div>
           </div>
 
-          {/* Sección: Pasaporte */}
+          {/* Sección 4: Contacto Apoderado */}
           <div className="pt-4 border-t border-slate-200">
             <h3 className="font-extrabold text-[#001558] uppercase tracking-wider mb-3 border-l-4 border-[#FEB135] pl-2.5">
-              Información de Pasaporte
+              4. Contacto de Apoderado / Emergencia
             </h3>
-            <PassportFields
-              idPrefix="pf"
-              value={passport}
-              onChange={setPassport}
-              inputClassName={INPUT_CLASS}
-            />
-          </div>
-
-          {/* Sección 3: Contacto Apoderado */}
-          <div className="pt-4 border-t border-slate-200">
-            <h3 className="font-extrabold text-[#001558] uppercase tracking-wider mb-3 border-l-4 border-[#FEB135] pl-2.5">
-              3. Contacto de Apoderado / Emergencia
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               <div>
                 <label
                   htmlFor="pf-guardian-name"
@@ -978,6 +1280,22 @@ export function ParticipantFormModal({
                   value={guardianName}
                   onChange={(e) => setGuardianName(e.target.value)}
                   placeholder="Ej: Marcela Silva"
+                  className={INPUT_CLASS}
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="pf-guardian-relationship"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Parentesco
+                </label>
+                <input
+                  id="pf-guardian-relationship"
+                  type="text"
+                  value={guardianRelationship}
+                  onChange={(e) => setGuardianRelationship(e.target.value)}
+                  placeholder="Ej: Madre, Padre, Tutor/a"
                   className={INPUT_CLASS}
                 />
               </div>
@@ -1014,6 +1332,111 @@ export function ParticipantFormModal({
                 />
               </div>
             </div>
+          </div>
+
+          {/* Sección 5: Autorizaciones y Consentimientos */}
+          <div className="pt-4 border-t border-slate-200">
+            <h3 className="font-extrabold text-[#001558] uppercase tracking-wider mb-3 border-l-4 border-[#FEB135] pl-2.5">
+              5. Autorizaciones y Consentimientos
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="pf-participation-auth"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Autorización de Participación
+                </label>
+                <select
+                  id="pf-participation-auth"
+                  value={participationAuthorization}
+                  onChange={(e) => setParticipationAuthorization(e.target.value)}
+                  className={INPUT_CLASS}
+                >
+                  <option value="">Sin registrar</option>
+                  {PARTICIPATION_AUTH_OPTIONS.map((opt) => (
+                    <option key={opt} value={opt}>
+                      {opt}
+                    </option>
+                  ))}
+                  {participationAuthorization &&
+                    !(PARTICIPATION_AUTH_OPTIONS as readonly string[]).includes(participationAuthorization) && (
+                      <option value={participationAuthorization}>
+                        {participationAuthorization}
+                      </option>
+                    )}
+                </select>
+              </div>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={acceptedPublishedInfo}
+                  onChange={(e) => setAcceptedPublishedInfo(e.target.checked)}
+                />
+                Acepta Información Publicada y Futura
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={acceptedPersonalDataUse}
+                  onChange={(e) => setAcceptedPersonalDataUse(e.target.checked)}
+                />
+                Autoriza Uso de Información Personal
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={acceptedCodeOfConduct}
+                  onChange={(e) => setAcceptedCodeOfConduct(e.target.checked)}
+                />
+                Acepta Compromiso de Conducta
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={acceptedTravelRules}
+                  onChange={(e) => setAcceptedTravelRules(e.target.checked)}
+                />
+                Acepta Normas de Viaje y Responsabilidad
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={gdprAccepted}
+                  onChange={(e) => setGdprAccepted(e.target.checked)}
+                />
+                Acepta Tratamiento de Datos GDPR (UE)
+              </label>
+              <div>
+                <label
+                  htmlFor="pf-consent-signature"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Firma de Consentimiento (Nombre)
+                </label>
+                <input
+                  id="pf-consent-signature"
+                  type="text"
+                  value={consentSignatureName}
+                  onChange={(e) => setConsentSignatureName(e.target.value)}
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Sección 6: Datos Específicos del Evento (JSONB) */}
+          <div className="pt-4 border-t border-slate-200 space-y-3">
+            <h3 className="font-extrabold text-[#001558] uppercase tracking-wider border-l-4 border-[#FEB135] pl-2.5">
+              6. Datos Específicos del Evento ({activeEvent?.shortName || activeEvent?.name || initialData?.event?.shortName || 'Evento'})
+            </h3>
+            <EventDataEditor
+              schema={resolvedEventSchema}
+              value={eventData}
+              onChange={setEventData}
+              inputClassName={INPUT_CLASS}
+              idPrefix="pf-ed"
+            />
           </div>
 
           {/* Submit Actions */}

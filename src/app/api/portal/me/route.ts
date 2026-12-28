@@ -20,6 +20,12 @@ import {
   hasTerritorialInput,
   resolveTerritorialSelection,
 } from '@/lib/territorial';
+import {
+  extractEnglishReadingFromEventData,
+  mergePortalEventData,
+  parseCustomFieldsSchema,
+  parseParticipantEventData,
+} from '@/lib/eventData';
 import type {
   PortalHouseholdMemberDTO,
   PortalMeResponseDTO,
@@ -35,6 +41,14 @@ const SAFE_STRING_FIELDS = [
   'city',
   'nationality',
   'secondNationality',
+  'birthCountry',
+  'birthPlace',
+  'religion',
+  'motherFirstName',
+  'fatherFirstName',
+  'motherLastName',
+  'englishFluency',
+  'otherScoutGroup',
   'dietaryRestrictions',
   'medicalNotes',
   'guardianName',
@@ -74,6 +88,7 @@ export async function GET(req: NextRequest) {
             country: true,
             city: true,
             isDefault: true,
+            customFieldsSchema: true,
           },
         },
         plan: {
@@ -231,12 +246,18 @@ export async function GET(req: NextRequest) {
     const payload: PortalMeResponseDTO = {
       participant: {
         ...participantData,
+        eventData: parseParticipantEventData(participantData.eventData),
         activeDeviceCount: devices.length,
         locationSharingEnabled: devices.some((d) => d.locationSharingEnabled),
         financial,
         kitSizes: participantRecord.kitSizes,
       },
-      event: event ?? null,
+      event: event
+        ? {
+            ...event,
+            customFieldsSchema: parseCustomFieldsSchema(event.customFieldsSchema),
+          }
+        : null,
       household,
       kitItems,
       kitSizes: participantRecord.kitSizes,
@@ -295,6 +316,12 @@ export async function PUT(req: NextRequest) {
         scoutGroupId: true,
         passportIssuedAt: true,
         passportExpiresAt: true,
+        eventData: true,
+        event: {
+          select: {
+            customFieldsSchema: true,
+          },
+        },
       },
     });
 
@@ -413,6 +440,25 @@ export async function PUT(req: NextRequest) {
       );
     }
     Object.assign(updateData, coordsResult.data);
+
+    if (body.eventData !== undefined) {
+      const eventSchema = parseCustomFieldsSchema(existing.event?.customFieldsSchema);
+      const mergedEventData = mergePortalEventData(
+        existing.eventData,
+        body.eventData,
+        eventSchema
+      );
+      updateData.eventData = mergedEventData
+        ? (mergedEventData as unknown as Prisma.InputJsonValue)
+        : Prisma.JsonNull;
+
+      if (body.englishFluency === undefined) {
+        const syncedReading = extractEnglishReadingFromEventData(mergedEventData);
+        if (syncedReading) {
+          updateData.englishFluency = syncedReading;
+        }
+      }
+    }
 
     const updated = await prisma.participant.update({
       where: { id: session.participantId },

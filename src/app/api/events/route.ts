@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, resolveAuthorizedEventId } from '@/lib/auth';
 import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
+import { sanitizeCustomFieldsSchema } from '@/lib/eventData';
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -83,6 +85,7 @@ export async function POST(req: NextRequest) {
       currency,
       themeColor,
       accentColor,
+      customFieldsSchema,
     } = body as Record<string, unknown>;
 
     if (typeof code !== 'string' || typeof name !== 'string' || !code.trim() || !name.trim()) {
@@ -121,6 +124,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const sanitizedSchema =
+      customFieldsSchema !== undefined
+        ? sanitizeCustomFieldsSchema(customFieldsSchema)
+        : [];
+
     const newEvent = await prisma.event.create({
       data: {
         code: cleanCode,
@@ -136,6 +144,14 @@ export async function POST(req: NextRequest) {
         currency: typeof currency === 'string' && currency.trim() ? currency.trim().toUpperCase() : 'USD',
         themeColor: typeof themeColor === 'string' && themeColor.trim() ? themeColor.trim() : '#001558',
         accentColor: typeof accentColor === 'string' && accentColor.trim() ? accentColor.trim() : '#FEB135',
+        ...(customFieldsSchema !== undefined
+          ? {
+              customFieldsSchema:
+                sanitizedSchema.length > 0
+                  ? (sanitizedSchema as unknown as Prisma.InputJsonValue)
+                  : Prisma.JsonNull,
+            }
+          : {}),
         isActive: true,
         // Auto-asignar al creador como EVENT_ADMIN
         memberships: {

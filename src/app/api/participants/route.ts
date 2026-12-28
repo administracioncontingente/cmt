@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, resolveAuthorizedEventId, getEventPermissions } from '@/lib/auth';
 import {
@@ -24,6 +25,11 @@ import {
   todaySantiagoDateUtc,
 } from '@/lib/apiUtils';
 import { resolveTerritorialSelection } from '@/lib/territorial';
+import {
+  extractEnglishReadingFromEventData,
+  parseCustomFieldsSchema,
+  sanitizeParticipantEventData,
+} from '@/lib/eventData';
 
 type ParticipantSortField = 'name' | 'paid' | 'remaining' | 'role';
 type SortDirection = 'asc' | 'desc';
@@ -383,6 +389,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const eventRecord = await prisma.event.findUnique({
+      where: { id: activeEventId },
+      select: { customFieldsSchema: true },
+    });
+    const eventSchema = parseCustomFieldsSchema(eventRecord?.customFieldsSchema);
+    const sanitizedEventData =
+      body.eventData !== undefined
+        ? sanitizeParticipantEventData(body.eventData, eventSchema)
+        : null;
+    const syncedEnglishFluency =
+      optStr(body.englishFluency) || extractEnglishReadingFromEventData(sanitizedEventData);
+
     const newParticipant = await prisma.participant.create({
       data: {
         id: `p_${cleanedRut.toLowerCase()}_${Date.now()}`,
@@ -403,9 +421,14 @@ export async function POST(req: NextRequest) {
         ...coordsResult.data,
         nationality: optStr(body.nationality),
         ...passportResult.data,
+        secondNationality: optStr(body.secondNationality),
+        englishFluency: syncedEnglishFluency,
+        idCardUrl: optStr(body.idCardUrl),
+        previousEvents: optStr(body.previousEvents),
         dietaryRestrictions: optStr(body.dietaryRestrictions),
         medicalNotes: optStr(body.medicalNotes),
         guardianName: optStr(body.guardianName),
+        guardianRelationship: optStr(body.guardianRelationship),
         guardianPhone: optStr(body.guardianPhone),
         guardianEmail: optStr(body.guardianEmail),
         scoutZone: territorial.scoutZone,
@@ -436,6 +459,28 @@ export async function POST(req: NextRequest) {
         overpaymentUSD: sync.overpaymentUSD,
         financialStatusSheet: sync.financialStatusSheet,
         notes: optStr(body.notes),
+        birthCountry: optStr(body.birthCountry),
+        birthPlace: optStr(body.birthPlace),
+        religion: optStr(body.religion),
+        motherFirstName: optStr(body.motherFirstName),
+        fatherFirstName: optStr(body.fatherFirstName),
+        motherLastName: optStr(body.motherLastName),
+        otherScoutGroup: optStr(body.otherScoutGroup),
+        requestedRole: optStr(body.requestedRole),
+        participationAuthorization: optStr(body.participationAuthorization),
+        acceptedPublishedInfo: Boolean(body.acceptedPublishedInfo),
+        acceptedPersonalDataUse: Boolean(body.acceptedPersonalDataUse),
+        acceptedCodeOfConduct: Boolean(body.acceptedCodeOfConduct),
+        acceptedTravelRules: Boolean(body.acceptedTravelRules),
+        consentSignatureName: optStr(body.consentSignatureName),
+        gdprAccepted: Boolean(body.gdprAccepted),
+        ...(body.eventData !== undefined
+          ? {
+              eventData: sanitizedEventData
+                ? (sanitizedEventData as unknown as Prisma.InputJsonValue)
+                : Prisma.JsonNull,
+            }
+          : {}),
       },
       include: {
         medicalRecord: {

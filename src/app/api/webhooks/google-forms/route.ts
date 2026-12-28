@@ -333,6 +333,61 @@ export async function POST(req: NextRequest) {
     const guardianName = pickField(data, ['guardianName', 'Nombre Apoderado']);
     const guardianPhone = pickField(data, ['guardianPhone', 'Teléfono Apoderado']);
     const guardianEmail = pickField(data, ['guardianEmail', 'Email Apoderado']);
+    const participationAuthorization = pickField(data, [
+      'participationAuthorization',
+      'Autorización de participación',
+    ]);
+    const otherScoutGroup = pickField(data, [
+      'otherScoutGroup',
+      'Especificar Grupo si indicó Otro',
+    ]);
+    const requestedRole = pickField(data, [
+      'requestedRole',
+      '¿En qué rol te interesa participar en el evento?',
+      'Rol',
+      'Estamento',
+    ]);
+    const publishedInfoRaw = pickField(data, [
+      'acceptedPublishedInfo',
+      'Aceptación de la Información Publicada y Futura',
+    ]).toLowerCase();
+    const personalDataRaw = pickField(data, [
+      'acceptedPersonalDataUse',
+      'Uso de Información Personal',
+    ]).toLowerCase();
+    const conductRaw = pickField(data, [
+      'acceptedCodeOfConduct',
+      'Compromiso de conducta',
+    ]).toLowerCase();
+    const travelRulesRaw = pickField(data, [
+      'acceptedTravelRules',
+      'Normas de Viaje y Responsabilidad',
+    ]).toLowerCase();
+    const consentSignatureName = pickField(data, [
+      'consentSignatureName',
+      'Consentimiento',
+    ]);
+    const acceptedPublishedInfo =
+      publishedInfoRaw.startsWith('estoy de acuerdo') ||
+      publishedInfoRaw.startsWith('sí') ||
+      publishedInfoRaw.startsWith('si') ||
+      publishedInfoRaw === 'true';
+    const acceptedPersonalDataUse =
+      personalDataRaw.includes('sí') ||
+      personalDataRaw.includes('si ') ||
+      personalDataRaw.includes('autorizo') ||
+      personalDataRaw === 'true';
+    const acceptedCodeOfConduct =
+      conductRaw.includes('sí') ||
+      conductRaw.includes('si ') ||
+      conductRaw.includes('comprometo') ||
+      conductRaw === 'true';
+    const acceptedTravelRules =
+      travelRulesRaw.includes('sí') ||
+      travelRulesRaw.includes('si ') ||
+      travelRulesRaw.includes('acepto') ||
+      travelRulesRaw === 'true';
+
     const territorial = await resolveTerritorialSelection({
       scoutZone,
       scoutDistrict,
@@ -376,6 +431,14 @@ export async function POST(req: NextRequest) {
           ...(guardianName ? { guardianName } : {}),
           ...(guardianPhone ? { guardianPhone } : {}),
           ...(guardianEmail ? { guardianEmail } : {}),
+          ...(participationAuthorization ? { participationAuthorization } : {}),
+          ...(otherScoutGroup ? { otherScoutGroup } : {}),
+          ...(requestedRole ? { requestedRole } : {}),
+          ...(publishedInfoRaw ? { acceptedPublishedInfo } : {}),
+          ...(personalDataRaw ? { acceptedPersonalDataUse } : {}),
+          ...(conductRaw ? { acceptedCodeOfConduct } : {}),
+          ...(travelRulesRaw ? { acceptedTravelRules } : {}),
+          ...(consentSignatureName ? { consentSignatureName } : {}),
         },
         select: { id: true, rut: true },
       });
@@ -411,6 +474,14 @@ export async function POST(req: NextRequest) {
         guardianName: guardianName || null,
         guardianPhone: guardianPhone || null,
         guardianEmail: guardianEmail || null,
+        participationAuthorization: participationAuthorization || null,
+        otherScoutGroup: otherScoutGroup || null,
+        requestedRole: requestedRole || null,
+        acceptedPublishedInfo,
+        acceptedPersonalDataUse,
+        acceptedCodeOfConduct,
+        acceptedTravelRules,
+        consentSignatureName: consentSignatureName || null,
       },
       select: { id: true, rut: true },
     });

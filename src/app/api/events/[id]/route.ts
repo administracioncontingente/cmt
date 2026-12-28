@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions, ACTIVE_EVENT_COOKIE } from '@/lib/auth';
 import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
+import { sanitizeCustomFieldsSchema } from '@/lib/eventData';
 
 export async function GET(
   _req: NextRequest,
@@ -128,6 +130,17 @@ export async function PUT(
         isActive: typeof body.isActive === 'boolean' ? body.isActive : undefined,
         themeColor: typeof body.themeColor === 'string' ? body.themeColor.trim() : body.themeColor === null ? null : undefined,
         accentColor: typeof body.accentColor === 'string' ? body.accentColor.trim() : body.accentColor === null ? null : undefined,
+        ...(body.customFieldsSchema !== undefined
+          ? {
+              customFieldsSchema: (() => {
+                if (body.customFieldsSchema === null) return Prisma.JsonNull;
+                const sanitized = sanitizeCustomFieldsSchema(body.customFieldsSchema);
+                return sanitized.length > 0
+                  ? (sanitized as unknown as Prisma.InputJsonValue)
+                  : Prisma.JsonNull;
+              })(),
+            }
+          : {}),
       },
     });
 

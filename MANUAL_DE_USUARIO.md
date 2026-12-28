@@ -63,10 +63,13 @@ En la barra superior de navegación, el usuario encontrará el **Selector de Eve
 | **`COORDINATOR`** | **Evento Específico** | ❌ | ❌ | ✅ Edita patrullas / unidades | ❌ |
 | **`VIEWER`** | **Evento Específico** | 👁️ Solo lectura | ❌ | 👁️ Solo lectura | ❌ |
 
-### 2.3 Creación de Eventos y Asignación de Equipos
+### 2.3 Creación de Eventos, Equipo y Campos Personalizados por Evento (JSON)
 Desde el botón **"Administrar Evento y Equipo de Permisos"** en el selector:
 1. **Pestaña "Equipo y Permisos":** Los administradores pueden invitar o asignar usuarios por su correo electrónico, asignándoles su rol específico (`EVENT_ADMIN`, `TREASURER`, `MEDICAL_STAFF`, etc.) y cargo oficial.
-2. **Pestaña "Crear Nuevo Evento":** Exclusivo para `SUPER_ADMIN`. Permite registrar nuevos eventos indicando código único (ej: `JAMBOREE-2031`), nombre, país, moneda de cobro y fechas.
+2. **Pestaña "Campos del Evento (JSON)":** Permite configurar de forma independiente los campos adicionales que cada evento almacena en `Participant.eventData` (esquema `Event.customFieldsSchema`):
+   * Soporta tipos `text`, `textarea`, `select`, `email`, `date`, `boolean` y `language_matrix` (matriz MCER de 4 habilidades).
+   * Permite activar/desactivar edición desde el portal (`/portal`), reordenar o eliminar campos y cargar la plantilla base **WSJ (24 campos)** con un clic.
+3. **Pestaña "Crear Nuevo Evento":** Exclusivo para `SUPER_ADMIN`. Permite registrar nuevos eventos indicando código único (ej: `JAMBOREE-2031`), nombre, país, moneda de cobro y fechas.
 
 ---
 
@@ -98,10 +101,12 @@ La tabla principal permite ordenar, paginar y filtrar al contingente:
 
 ### 3.4 Ficha Detallada del Participante
 Al hacer clic en cualquier fila de la tabla, se abrirá el modal con 4 pestañas:
-1. **Datos Personales y Scout:** Cédula, fecha de nacimiento, edad al campamento, Zona, Distrito, Grupo y nivel de formación.
+1. **Datos Personales y Scout:** Cédula, nombre alternativo (`chosenName`), fecha de nacimiento, país y lugar de nacimiento, religión, filiación (nombres de madre/padre y apellido materno), edad al campamento, Zona, Distrito, Grupo (más otro grupo/organización scout), rol solicitado y nivel de formación. Incluye tarjetas de **Documento de Viaje / Pasaporte** (tipo, número, país, emisión, vencimiento y respaldo), **Autorizaciones y Consentimientos** (autorización de participación, GDPR, términos aceptados y firma) y **Campos Específicos del Evento (JSON)** (apoderado del evento, niveles MCER de idiomas y sección condicional Schengen/Visa).
 2. **Logística y Asignación:** Territorio, Unidad, Patrulla asignada, talla de uniforme oficial y estado de registro en Polonia.
 3. **Historial de Pagos y Cuotas:** Desglose de cuotas requeridas vs. abonos realizados, con saldo a favor o deuda final en USD.
 4. **Ficha Médica WSJ:** Vista previa del estado de la ficha, tipo de sangre, alergias registradas y botón para **Copiar enlace directo de llenado para enviar por WhatsApp al apoderado**.
+
+*(En el **Portal del Participante `/portal`**, las familias pueden consultar y editar sus datos personales extendidos, pasaporte y los campos JSON habilitados para el portal; los consentimientos legales, rol solicitado y campos administrativos de visa permanecen en solo lectura.)*
 
 ### 3.5 Registro y Conciliación de Pagos
 Para registrar un nuevo abono:
@@ -115,9 +120,10 @@ Para registrar un nuevo abono:
    * Observaciones adicionales.
 4. Presione **"Guardar Abono"**. Los saldos y el estado del participante se recalcularán automáticamente.
 
-### 3.6 Exportación de Datos a Excel
+### 3.6 Exportación de Datos a Excel y Carga Bulk Polonia
 En la barra superior de herramientas, presione el botón **"Descargar Excel"**:
-* Descarga una planilla `.xlsx` con todas las columnas demográficas, territoriales, logísticas y financieras del contingente para respaldos o informes a la Comisión de Finanzas de la Corte Nacional.
+* Descarga una planilla `.xlsx` con todas las columnas demográficas, filiación, pasaporte, autorizaciones/GDPR, territoriales, logísticas y financieras del contingente, además de **columnas dinámicas** generadas automáticamente desde el esquema JSON del evento activo (`language_matrix` expandido en 4 habilidades) y cualquier clave adicional presente en `eventData`.
+* Para la carga oficial en la plataforma del WSJ Polonia 2027, el equipo administrador dispone de [`scripts/wsj_poland_bulk_export.sql`](scripts/wsj_poland_bulk_export.sql) para ejecutar en Supabase SQL Editor y descargar el CSV con las 197 columnas exactas de la plantilla `Template-WSJ2026-pax.XLSX`.
 
 ---
 

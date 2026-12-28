@@ -12,9 +12,19 @@ import {
   Loader2,
   Pencil,
   UserCheck,
+  SlidersHorizontal,
+  ArrowUp,
+  ArrowDown,
+  Save,
 } from 'lucide-react';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
+import {
+  WSJ_2027_CUSTOM_FIELDS_SCHEMA,
+  parseCustomFieldsSchema,
+  type EventCustomFieldDefinition,
+  type EventCustomFieldType,
+} from '@/lib/eventData';
 import type { EventSummary, TeamMemberDTO, UserSessionDTO } from '@/types/domain';
 
 export interface EventManagerModalProps {
@@ -39,7 +49,7 @@ export function EventManagerModal({
   const titleId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
 
-  const [activeTab, setActiveTab] = useState<'team' | 'newEvent'>('team');
+  const [activeTab, setActiveTab] = useState<'team' | 'fields' | 'newEvent'>('team');
   const [loading, setLoading] = useState(false);
   const [teamMembers, setTeamMembers] = useState<TeamMemberDTO[]>([]);
   const [canManageTeam, setCanManageTeam] = useState(false);
@@ -48,6 +58,18 @@ export function EventManagerModal({
     userName: string;
   } | null>(null);
   const [removingMember, setRemovingMember] = useState(false);
+
+  // Form para campos JSON específicos del evento
+  const [schemaFields, setSchemaFields] = useState<EventCustomFieldDefinition[]>(() =>
+    parseCustomFieldsSchema(activeEvent?.customFieldsSchema)
+  );
+  const [savingSchema, setSavingSchema] = useState(false);
+  const [newFieldKey, setNewFieldKey] = useState('');
+  const [newFieldLabel, setNewFieldLabel] = useState('');
+  const [newFieldSection, setNewFieldSection] = useState('Datos del Evento');
+  const [newFieldType, setNewFieldType] = useState<EventCustomFieldType>('text');
+  const [newFieldOptions, setNewFieldOptions] = useState('');
+  const [newFieldPortalEditable, setNewFieldPortalEditable] = useState(true);
 
   // Form para nuevo miembro
   const [newMemberEmail, setNewMemberEmail] = useState('');
@@ -107,6 +129,10 @@ export function EventManagerModal({
 
     async function fetchInitialTeam() {
       try {
+        await Promise.resolve();
+        if (!cancelled) {
+          setSchemaFields(parseCustomFieldsSchema(activeEvent?.customFieldsSchema));
+        }
         const res = await fetch(`/api/events/${activeEvent!.id}/team`);
         if (!cancelled && res.ok) {
           const data = await res.json();
@@ -127,6 +153,84 @@ export function EventManagerModal({
       cancelled = true;
     };
   }, [isOpen, activeEvent, isSuperAdmin]);
+
+  const canManageFields =
+    isSuperAdmin ||
+    activeEvent?.userRole === 'EVENT_ADMIN' ||
+    canManageTeam;
+
+  const handleAddSchemaField = () => {
+    const cleanKey = newFieldKey.trim().replace(/[^a-zA-Z0-9_]/g, '');
+    const cleanLabel = newFieldLabel.trim();
+    if (!cleanKey || !/^[a-zA-Z]/.test(cleanKey) || !cleanLabel) {
+      toast.error('Ingresa una clave válida (iniciando con letra) y una etiqueta.');
+      return;
+    }
+    if (schemaFields.some((f) => f.key === cleanKey)) {
+      toast.error(`Ya existe un campo con la clave "${cleanKey}".`);
+      return;
+    }
+    const opts =
+      newFieldType === 'select'
+        ? newFieldOptions
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : undefined;
+    const nextField: EventCustomFieldDefinition = {
+      key: cleanKey,
+      label: cleanLabel,
+      section: newFieldSection.trim() || 'Datos del Evento',
+      type: newFieldType,
+      ...(opts && opts.length > 0 ? { options: opts, allowCustom: true } : {}),
+      portalEditable: newFieldPortalEditable,
+    };
+    setSchemaFields((prev) => [...prev, nextField]);
+    setNewFieldKey('');
+    setNewFieldLabel('');
+    setNewFieldOptions('');
+  };
+
+  const handleMoveSchemaField = (index: number, direction: -1 | 1) => {
+    setSchemaFields((prev) => {
+      const target = index + direction;
+      if (target < 0 || target >= prev.length) return prev;
+      const copy = [...prev];
+      const [item] = copy.splice(index, 1);
+      copy.splice(target, 0, item);
+      return copy;
+    });
+  };
+
+  const handleSaveSchema = async () => {
+    if (!activeEvent?.id) return;
+    setSavingSchema(true);
+    setMessage(null);
+    try {
+      const res = await fetch(`/api/events/${activeEvent.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ customFieldsSchema: schemaFields }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Error al guardar esquema de campos');
+      }
+      setMessage({
+        type: 'success',
+        text: 'Esquema de campos JSON del evento actualizado exitosamente.',
+      });
+      toast.success('Esquema de campos guardado.');
+      if (onEventCreated) onEventCreated();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : 'Error al guardar campos del evento';
+      setMessage({ type: 'error', text: msg });
+      toast.error(msg);
+    } finally {
+      setSavingSchema(false);
+    }
+  };
 
   const handleClose = useCallback(() => {
     setMessage(null);
@@ -384,14 +488,14 @@ export function EventManagerModal({
         </div>
 
         {/* Tab Selector */}
-        <div className="flex border-b border-slate-200 bg-[#F5F6F8]">
+        <div className="flex border-b border-slate-200 bg-[#F5F6F8] overflow-x-auto whitespace-nowrap">
           <button
             type="button"
             onClick={() => {
               setActiveTab('team');
               setMessage(null);
             }}
-            className={`flex items-center gap-2 px-6 py-3 text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer ${
+            className={`flex items-center gap-2 px-5 py-3 text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer shrink-0 ${
               activeTab === 'team'
                 ? 'border-[#001558] text-[#001558] bg-white'
                 : 'border-transparent text-slate-500 hover:text-[#001558]'
@@ -401,6 +505,24 @@ export function EventManagerModal({
             Equipo y Permisos del Evento
           </button>
 
+          {canManageFields && activeEvent && (
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('fields');
+                setMessage(null);
+              }}
+              className={`flex items-center gap-2 px-5 py-3 text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer shrink-0 ${
+                activeTab === 'fields'
+                  ? 'border-[#001558] text-[#001558] bg-white'
+                  : 'border-transparent text-slate-500 hover:text-[#001558]'
+              }`}
+            >
+              <SlidersHorizontal className="w-4 h-4" />
+              Campos del Evento (JSON)
+            </button>
+          )}
+
           {isSuperAdmin && (
             <button
               type="button"
@@ -408,7 +530,7 @@ export function EventManagerModal({
                 setActiveTab('newEvent');
                 setMessage(null);
               }}
-              className={`flex items-center gap-2 px-6 py-3 text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer ${
+              className={`flex items-center gap-2 px-5 py-3 text-xs font-bold uppercase tracking-wider transition border-b-2 cursor-pointer shrink-0 ${
                 activeTab === 'newEvent'
                   ? 'border-[#001558] text-[#001558] bg-white'
                   : 'border-transparent text-slate-500 hover:text-[#001558]'
@@ -768,6 +890,236 @@ export function EventManagerModal({
                   </form>
                 </div>
               )}
+            </div>
+          )}
+
+          {activeTab === 'fields' && canManageFields && activeEvent && (
+            <div className="space-y-5">
+              <div className="bg-[#FFFBF0] border border-[#FEB135]/40 border-l-4 border-l-[#FEB135] p-4 rounded-xl text-xs text-[#001558] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <strong className="block mb-0.5">
+                    Esquema configurable para {activeEvent.shortName || activeEvent.name}
+                  </strong>
+                  <span className="text-slate-600">
+                    Define los campos JSON específicos de este evento (se almacenan en <code className="font-mono text-[#001558]">Participant.eventData</code>). Cada evento tiene su propio esquema independiente.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSchemaFields(
+                      WSJ_2027_CUSTOM_FIELDS_SCHEMA.map((f) => ({ ...f }))
+                    );
+                    toast.success('Plantilla WSJ (24 campos) cargada. Presiona Guardar para aplicar.');
+                  }}
+                  className="px-3 py-2 rounded-lg bg-white hover:bg-[#EEF2FF] border border-[#001558]/25 text-[#001558] text-[11px] font-bold shrink-0 cursor-pointer"
+                >
+                  Cargar plantilla WSJ (24 campos)
+                </button>
+              </div>
+
+              {/* Lista de campos */}
+              <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
+                <div className="px-4 py-3 bg-[#F5F6F8] border-b border-slate-200 flex items-center justify-between gap-2">
+                  <span className="text-xs font-extrabold text-[#001558] uppercase tracking-wider">
+                    Campos configurados ({schemaFields.length})
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleSaveSchema()}
+                    disabled={savingSchema}
+                    className="px-4 py-1.5 rounded-lg bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    {savingSchema ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    ) : (
+                      <Save className="w-3.5 h-3.5 text-[#FEB135]" />
+                    )}
+                    Guardar Esquema del Evento
+                  </button>
+                </div>
+
+                {schemaFields.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-500">
+                    Este evento aún no tiene campos JSON configurados. Agrega campos abajo o carga la plantilla WSJ.
+                  </div>
+                ) : (
+                  <div className="divide-y divide-slate-200 max-h-80 overflow-y-auto">
+                    {schemaFields.map((field, idx) => (
+                      <div
+                        key={field.key}
+                        className="px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 hover:bg-[#FFFBF0]/40 text-xs"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-[#001558]">
+                              {field.label}
+                            </span>
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">
+                              {field.key}
+                            </span>
+                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#EEF2FF] text-[#001558] border border-[#001558]/15">
+                              {field.type}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex flex-wrap items-center gap-2">
+                            <span>Sección: {field.section}</span>
+                            {field.options && field.options.length > 0 && (
+                              <span>• Opciones: {field.options.join(', ')}</span>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer mr-1">
+                            <input
+                              type="checkbox"
+                              checked={field.portalEditable !== false}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setSchemaFields((prev) =>
+                                  prev.map((f, i) =>
+                                    i === idx ? { ...f, portalEditable: checked } : f
+                                  )
+                                );
+                              }}
+                            />
+                            Portal
+                          </label>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveSchemaField(idx, -1)}
+                            disabled={idx === 0}
+                            title="Subir"
+                            className="p-1 rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleMoveSchemaField(idx, 1)}
+                            disabled={idx === schemaFields.length - 1}
+                            title="Bajar"
+                            className="p-1 rounded text-slate-500 hover:bg-slate-100 disabled:opacity-30 cursor-pointer"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSchemaFields((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            title="Eliminar campo"
+                            className="p-1 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Agregar nuevo campo */}
+              <div className="bg-[#F5F6F8] border border-slate-200 p-4 rounded-xl space-y-3">
+                <div className="text-xs font-extrabold text-[#001558] uppercase tracking-wider">
+                  Agregar Nuevo Campo JSON
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  <div>
+                    <label htmlFor="em-field-key" className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Clave técnica * (camelCase)
+                    </label>
+                    <input
+                      id="em-field-key"
+                      type="text"
+                      value={newFieldKey}
+                      onChange={(e) => setNewFieldKey(e.target.value)}
+                      placeholder="Ej: visaStatus"
+                      className={`${INPUT_CLASS} font-mono`}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="em-field-label" className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Etiqueta visible *
+                    </label>
+                    <input
+                      id="em-field-label"
+                      type="text"
+                      value={newFieldLabel}
+                      onChange={(e) => setNewFieldLabel(e.target.value)}
+                      placeholder="Ej: Estado de Visa"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="em-field-section" className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Sección
+                    </label>
+                    <input
+                      id="em-field-section"
+                      type="text"
+                      value={newFieldSection}
+                      onChange={(e) => setNewFieldSection(e.target.value)}
+                      placeholder="Datos del Evento"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="em-field-type" className="block text-[11px] font-bold text-slate-700 mb-1">
+                      Tipo de dato
+                    </label>
+                    <select
+                      id="em-field-type"
+                      value={newFieldType}
+                      onChange={(e) => setNewFieldType(e.target.value as EventCustomFieldType)}
+                      className={INPUT_CLASS}
+                    >
+                      <option value="text">Texto corto</option>
+                      <option value="textarea">Texto largo</option>
+                      <option value="select">Lista desplegable</option>
+                      <option value="email">Correo electrónico</option>
+                      <option value="date">Fecha</option>
+                      <option value="boolean">Sí / No</option>
+                      <option value="language_matrix">Matriz idioma MCER (4 habilidades)</option>
+                    </select>
+                  </div>
+                  {newFieldType === 'select' && (
+                    <div className="sm:col-span-2">
+                      <label htmlFor="em-field-opts" className="block text-[11px] font-bold text-slate-700 mb-1">
+                        Opciones (separadas por coma)
+                      </label>
+                      <input
+                        id="em-field-opts"
+                        type="text"
+                        value={newFieldOptions}
+                        onChange={(e) => setNewFieldOptions(e.target.value)}
+                        placeholder="Opción 1, Opción 2, Otro"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  )}
+                  <div className="flex items-end justify-between gap-2">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 pb-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={newFieldPortalEditable}
+                        onChange={(e) => setNewFieldPortalEditable(e.target.checked)}
+                      />
+                      Editable en Portal
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleAddSchemaField}
+                      className="px-4 py-2 rounded-lg bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+                    >
+                      <PlusCircle className="w-3.5 h-3.5 text-[#FEB135]" />
+                      Agregar
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
 

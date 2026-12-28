@@ -34,12 +34,15 @@ Sistema web administrativo y financiero diseñado para el Equipo de Gestión del
   * 🔴 **En mora**: Alerta con monto adeudado y cantidad de cuotas vencidas impagas.
   * 🔵 **Pagado 100%**: Cuota de participación completada.
 
-### 3. 📊 Carga Masiva y Exportación
-* **Importación desde Excel / CSV**:
+### 3. 📊 Carga Masiva, Campos por Evento y Exportación
+* **Campos Configurables por Evento (`JSONB`)**: Cada evento define su propio esquema de campos adicionales (`Event.customFieldsSchema`) almacenados en `Participant.eventData` (índice GIN), incluyendo matrices de idioma MCER y secciones condicionales (ej. Schengen/Visa en `WSJ-2027`).
+* **Importación desde Excel / CSV y Google Forms**:
   * Carga masiva de participantes arrastrando la planilla.
   * Descarga directa de la plantilla oficial de columnas (`.xlsx`).
-  * Mapeo tolerante y actualización automática si el RUT ya existe.
-* **Exportación Dinámica**: Descarga en Excel (`.xlsx`) respetando los filtros activos (búsqueda, rol, estado, situación financiera).
+  * Mapeo tolerante, webhook de Google Forms (`/api/webhooks/google-forms`) y actualización automática si el RUT ya existe.
+* **Exportación Dinámica y Bulk Polonia**:
+  * Descarga en Excel (`.xlsx`) respetando filtros activos e incluyendo columnas dinámicas desde `eventData`.
+  * Script SQL [`scripts/wsj_poland_bulk_export.sql`](scripts/wsj_poland_bulk_export.sql) para extraer desde Supabase las 197 columnas exactas de la plantilla `Template-WSJ2026-pax.XLSX`.
 
 ### 4. 🔐 Seguridad y Acceso
 * Autenticación interna con credenciales seguras (bcrypt + JWT HTTP-only cookies).
@@ -52,20 +55,21 @@ Sistema web administrativo y financiero diseñado para el Equipo de Gestión del
 ### Prerrequisitos
 * Node.js v20+ o v22+
 * npm
+* Instancia PostgreSQL (Supabase en producción)
 
 ### 1. Instalación de dependencias
 ```bash
 npm install
 ```
 
-### 2. Base de datos y datos iniciales
-El proyecto usa SQLite local mediante Prisma ORM (sin requerir servidores externos ni Docker):
+### 2. Base de datos y Prisma Client
+Configura `DATABASE_URL` y `DIRECT_URL` en tu `.env` apuntando a PostgreSQL / Supabase:
 ```bash
-# Aplica el esquema a la base de datos SQLite
-npx prisma db push
+# Valida y genera Prisma Client
+npx prisma validate && npx prisma generate
 
-# Carga los planes de pago y participantes de prueba
-npm run seed
+# Aplica cambios de esquema a PostgreSQL / Supabase
+npx prisma db push
 ```
 
 ### 3. Iniciar en desarrollo
@@ -93,8 +97,10 @@ npm start
 
 ## 🧪 Pruebas y Verificación
 
-Para ejecutar la suite de validación lógica (RUTs chilenos, cálculo de mora, planes y exportación Excel):
+Para ejecutar las verificaciones de tipos, lint y suite lógica:
 ```bash
+npx tsc --noEmit
+npm run lint
 npm run test:verify
 ```
 
@@ -103,6 +109,6 @@ npm run test:verify
 ## 🛠️ Stack Tecnológico
 * **Framework:** Next.js (App Router, React 19, TypeScript)
 * **Estilos:** Tailwind CSS 4 + Lucide React
-* **Base de datos & ORM:** SQLite + Prisma ORM 6
-* **Planillas & Reportes:** XLSX (SheetJS)
+* **Base de datos & ORM:** PostgreSQL (Supabase) + Prisma ORM 6
+* **Planillas & Reportes:** XLSX (SheetJS) + PDF (`pdf-lib`)
 * **Autenticación:** Jose (JWT) + Bcryptjs

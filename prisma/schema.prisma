@@ -43,6 +43,8 @@ model Event {
   contactPhone          String?
   officialWebsiteUrl    String?
   highlightsJson        String?
+  // Definición de campos JSON específicos del evento (esquema configurable por evento)
+  customFieldsSchema    Json?
 
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
@@ -289,6 +291,29 @@ model Participant {
   timestamp            DateTime?
 
   notes                String?
+
+  // Datos personales extendidos, filiación y documento de viaje
+  birthCountry               String?   // País de nacimiento (Actualización col. H)
+  birthPlace                 String?   // Lugar de nacimiento ciudad/comuna (Actualización col. DY)
+  religion                   String?   // Religión (Actualización col. J)
+  motherFirstName            String?   // Nombre de pila madre (Actualización col. DV)
+  fatherFirstName            String?   // Nombre de pila padre (Actualización col. DW)
+  motherLastName             String?   // Apellido madre (Actualización col. DX)
+
+  // Postulación, grupo "Otro" y consentimientos de inscripción / GDPR
+  otherScoutGroup            String?   // Especificar Grupo si indicó Otro (Inscripción col. AL)
+  requestedRole              String?   // Rol postulado inicialmente (Inscripción col. Q)
+  participationAuthorization String?   // Autorización participación apoderado / mayor de edad (Inscripción col. AG)
+  acceptedPublishedInfo      Boolean   @default(false) // Aceptación información publicada/futura (Inscripción col. W)
+  acceptedPersonalDataUse    Boolean   @default(false) // Uso de información personal (Inscripción col. AE)
+  acceptedCodeOfConduct      Boolean   @default(false) // Compromiso de conducta (Inscripción col. AF)
+  acceptedTravelRules        Boolean   @default(false) // Normas de viaje y responsabilidad (Inscripción col. AJ)
+  consentSignatureName       String?   // Consentimiento firma nombre (Inscripción col. AH)
+  gdprAccepted               Boolean   @default(false) // Aceptación GDPR UE (Actualización col. M)
+
+  // Datos específicos del evento en JSONB (estructura gobernada por Event.customFieldsSchema)
+  eventData                  Json?
+
   createdAt            DateTime      @default(now())
   updatedAt            DateTime      @updatedAt
 
@@ -300,6 +325,7 @@ model Participant {
   @@index([scoutZoneId])
   @@index([scoutDistrictId])
   @@index([scoutGroupId])
+  @@index([eventData], type: Gin)
 }
 
 // -------------------------------------------------------------

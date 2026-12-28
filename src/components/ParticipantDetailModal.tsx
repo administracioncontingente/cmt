@@ -48,6 +48,7 @@ import {
   parseFoodAllergiesJson,
 } from '@/lib/medicalCatalog';
 import { normalizeRoleKey } from '@/lib/roles';
+import { EventDataViewer } from '@/components/EventDataFields';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 import type {
@@ -1596,6 +1597,44 @@ export function ParticipantDetailModal({
                     <span className="text-slate-500 block text-[11px]">Nacionalidad</span>
                     <span className="text-slate-700 font-medium">{data.nationality || 'Chilena'}</span>
                   </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Segunda Nacionalidad</span>
+                    <span className="text-slate-700 font-medium">{data.secondNationality || 'No registrada'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">País de Nacimiento</span>
+                    <span className="text-slate-700 font-medium">{data.birthCountry || 'No registrado'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Lugar de Nacimiento</span>
+                    <span className="text-slate-700 font-medium">{data.birthPlace || 'No registrado'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Religión</span>
+                    <span className="text-slate-700 font-medium">{data.religion || 'No registrada'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Nombre de Pila Madre</span>
+                    <span className="text-slate-700 font-medium">{data.motherFirstName || 'No registrado'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Nombre de Pila Padre</span>
+                    <span className="text-slate-700 font-medium">{data.fatherFirstName || 'No registrado'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Apellido Madre</span>
+                    <span className="text-slate-700 font-medium">{data.motherLastName || 'No registrado'}</span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Rol Postulado (Inscripción)</span>
+                    <span className="text-slate-700 font-medium">{data.requestedRole || 'No registrado'}</span>
+                  </div>
+                  {data.otherScoutGroup && (
+                    <div>
+                      <span className="text-slate-500 block text-[11px]">Grupo Scout (Otro)</span>
+                      <span className="text-slate-700 font-medium">{data.otherScoutGroup}</span>
+                    </div>
+                  )}
                   {(data.status === 'RETIRADO' || data.withdrawnAt) && (
                     <div>
                       <span className="text-slate-500 block text-[11px]">Fecha de Baja</span>
@@ -1678,17 +1717,65 @@ export function ParticipantDetailModal({
                 )}
               </div>
 
+              {/* Authorizations & Consents */}
+              <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
+                <h3 className="text-xs font-bold text-[#001558] uppercase tracking-wider mb-3 pb-2 border-b border-slate-200 flex items-center gap-2">
+                  <Shield className="w-4 h-4 text-[#FEB135]" />
+                  Autorizaciones y Consentimientos
+                </h3>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                  <div className="sm:col-span-2 lg:col-span-3">
+                    <span className="text-slate-500 block text-[11px]">Autorización de Participación</span>
+                    <span className="text-slate-800 font-medium">
+                      {data.participationAuthorization || 'No registrada'}
+                    </span>
+                  </div>
+                  {[
+                    { label: 'Información Publicada y Futura', ok: Boolean(data.acceptedPublishedInfo) },
+                    { label: 'Uso de Información Personal', ok: Boolean(data.acceptedPersonalDataUse) },
+                    { label: 'Compromiso de Conducta', ok: Boolean(data.acceptedCodeOfConduct) },
+                    { label: 'Normas de Viaje y Responsabilidad', ok: Boolean(data.acceptedTravelRules) },
+                    { label: 'Tratamiento de Datos GDPR (UE)', ok: Boolean(data.gdprAccepted) },
+                  ].map((item) => (
+                    <div key={item.label} className="flex items-center justify-between gap-2 bg-[#F5F6F8] border border-slate-200 rounded-lg px-3 py-2">
+                      <span className="text-slate-700 font-medium">{item.label}</span>
+                      <span
+                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0 ${
+                          item.ok
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : 'bg-amber-50 text-amber-800 border-amber-200'
+                        }`}
+                      >
+                        {item.ok ? 'Aceptado' : 'Pendiente'}
+                      </span>
+                    </div>
+                  ))}
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Firma de Consentimiento</span>
+                    <span className="text-[#001558] font-semibold">
+                      {data.consentSignatureName || 'No registrada'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               {/* Guardian Info */}
               <div className="bg-white border border-slate-200 rounded-xl p-4 shadow-xs">
                 <h3 className="text-xs font-bold text-[#001558] uppercase tracking-wider mb-3 pb-2 border-b border-slate-200 flex items-center gap-2">
                   <Phone className="w-4 h-4 text-[#FEB135]" />
                   Apoderado / Contacto de Emergencia
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   <div>
                     <span className="text-slate-500 block text-[11px]">Nombre del Apoderado</span>
                     <span className="text-[#001558] font-bold">
                       {data.guardianName || 'No registrado'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-slate-500 block text-[11px]">Parentesco</span>
+                    <span className="text-slate-700 font-medium">
+                      {data.guardianRelationship || 'No registrado'}
                     </span>
                   </div>
                   <div>
@@ -1705,6 +1792,13 @@ export function ParticipantDetailModal({
                   </div>
                 </div>
               </div>
+
+              {/* Event-specific JSONB fields */}
+              <EventDataViewer
+                schema={data.event?.customFieldsSchema}
+                data={data.eventData}
+                eventName={data.event?.shortName || data.event?.name}
+              />
 
               {/* Latest Geolocation (if authorized and recorded) */}
               {permissions?.canGeolocateParticipants &&

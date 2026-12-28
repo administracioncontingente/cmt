@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
 import {
@@ -20,8 +21,22 @@ import {
 } from '@/lib/territorial';
 import { parsePassportFieldsFromBody } from '@/lib/passport';
 import { parseHomeCoordinatesFromBody } from '@/lib/homeCoordinates';
+import {
+  extractEnglishReadingFromEventData,
+  parseCustomFieldsSchema,
+  sanitizeParticipantEventData,
+} from '@/lib/eventData';
 
 const participantDetailInclude = {
+  event: {
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      shortName: true,
+      customFieldsSchema: true,
+    },
+  },
   medicalRecord: true,
   plan: {
     include: {
@@ -132,7 +147,14 @@ export async function PUT(
   const { id } = await params;
 
   try {
-    const existing = await prisma.participant.findUnique({ where: { id } });
+    const existing = await prisma.participant.findUnique({
+      where: { id },
+      include: {
+        event: {
+          select: { customFieldsSchema: true },
+        },
+      },
+    });
     if (!existing) {
       return NextResponse.json(
         { error: 'Participante no encontrado' },
@@ -334,6 +356,19 @@ export async function PUT(
       );
     }
 
+    const eventSchema = parseCustomFieldsSchema(existing.event?.customFieldsSchema);
+    const hasEventDataUpdate = body.eventData !== undefined;
+    const sanitizedEventData = hasEventDataUpdate
+      ? sanitizeParticipantEventData(body.eventData, eventSchema)
+      : undefined;
+
+    const nextEnglishFluency =
+      body.englishFluency !== undefined
+        ? optUpdate(body.englishFluency, existing.englishFluency)
+        : hasEventDataUpdate
+          ? extractEnglishReadingFromEventData(sanitizedEventData) ?? existing.englishFluency
+          : existing.englishFluency;
+
     const { finalParticipant, sync } = await prisma.$transaction(async (tx) => {
       const updated = await tx.participant.update({
         where: { id },
@@ -354,9 +389,14 @@ export async function PUT(
           ...coordsResult.data,
           nationality: optUpdate(body.nationality, existing.nationality),
           ...passportResult.data,
+          secondNationality: optUpdate(body.secondNationality, existing.secondNationality),
+          englishFluency: nextEnglishFluency,
+          idCardUrl: optUpdate(body.idCardUrl, existing.idCardUrl),
+          previousEvents: optUpdate(body.previousEvents, existing.previousEvents),
           dietaryRestrictions: optUpdate(body.dietaryRestrictions, existing.dietaryRestrictions),
           medicalNotes: optUpdate(body.medicalNotes, existing.medicalNotes),
           guardianName: optUpdate(body.guardianName, existing.guardianName),
+          guardianRelationship: optUpdate(body.guardianRelationship, existing.guardianRelationship),
           guardianPhone: optUpdate(body.guardianPhone, existing.guardianPhone),
           guardianEmail: optUpdate(body.guardianEmail, existing.guardianEmail),
           scoutZone: territorialUpdate.scoutZone,
@@ -387,6 +427,43 @@ export async function PUT(
           targetFeeUSD: nextTargetFee,
           ...planUpdateData,
           notes: optUpdate(body.notes, existing.notes),
+          birthCountry: optUpdate(body.birthCountry, existing.birthCountry),
+          birthPlace: optUpdate(body.birthPlace, existing.birthPlace),
+          religion: optUpdate(body.religion, existing.religion),
+          motherFirstName: optUpdate(body.motherFirstName, existing.motherFirstName),
+          fatherFirstName: optUpdate(body.fatherFirstName, existing.fatherFirstName),
+          motherLastName: optUpdate(body.motherLastName, existing.motherLastName),
+          otherScoutGroup: optUpdate(body.otherScoutGroup, existing.otherScoutGroup),
+          requestedRole: optUpdate(body.requestedRole, existing.requestedRole),
+          participationAuthorization: optUpdate(body.participationAuthorization, existing.participationAuthorization),
+          acceptedPublishedInfo:
+            typeof body.acceptedPublishedInfo === 'boolean'
+              ? body.acceptedPublishedInfo
+              : existing.acceptedPublishedInfo,
+          acceptedPersonalDataUse:
+            typeof body.acceptedPersonalDataUse === 'boolean'
+              ? body.acceptedPersonalDataUse
+              : existing.acceptedPersonalDataUse,
+          acceptedCodeOfConduct:
+            typeof body.acceptedCodeOfConduct === 'boolean'
+              ? body.acceptedCodeOfConduct
+              : existing.acceptedCodeOfConduct,
+          acceptedTravelRules:
+            typeof body.acceptedTravelRules === 'boolean'
+              ? body.acceptedTravelRules
+              : existing.acceptedTravelRules,
+          consentSignatureName: optUpdate(body.consentSignatureName, existing.consentSignatureName),
+          gdprAccepted:
+            typeof body.gdprAccepted === 'boolean'
+              ? body.gdprAccepted
+              : existing.gdprAccepted,
+          ...(hasEventDataUpdate
+            ? {
+                eventData: sanitizedEventData
+                  ? (sanitizedEventData as unknown as Prisma.InputJsonValue)
+                  : Prisma.JsonNull,
+              }
+            : {}),
         },
         include: participantDetailInclude,
       });

@@ -1,13 +1,16 @@
 -- ============================================================================
 -- Exportación Bulk para Plataforma WSJ Polonia 2027 (Template-WSJ2026-pax.XLSX)
 -- Ejecutar directamente en Supabase SQL Editor (luego "Download CSV")
--- Genera las 197 columnas de la hoja "Import Data" para el evento WSJ-2027
+-- Genera las 197 columnas exactas de la hoja "Import Data" para WSJ-2027
 -- (excluye participantes en estado 'RETIRADO').
+-- Incluye los 18 campos directos nuevos y los datos dinámicos de eventData.
 -- ============================================================================
 
 WITH base AS (
   SELECT
     p.*,
+    COALESCE(p."eventData", '{}'::jsonb) AS event_data,
+    '{"No tiene conocimientos":"NONE","Básico":"Basic","Conversacional":"Conversational","Competente":"Proficient","Fluido":"Fluent","Nativo":"Native"}'::jsonb AS mcer_map,
     m."bloodType",
     m."emergencyContactName",
     m."emergencyContactPhone",
@@ -91,6 +94,47 @@ WITH base AS (
   LEFT JOIN "ParticipantLogistics" l ON l."participantId" = p."id"
   WHERE e."code" = 'WSJ-2027'
     AND p."status" <> 'RETIRADO'
+),
+norm AS (
+  SELECT
+    b.*,
+    CASE LOWER(TRIM(COALESCE(b."birthCountry", '')))
+      WHEN '' THEN 'Chile'
+      WHEN 'chile' THEN 'Chile'
+      WHEN 'cl' THEN 'Chile'
+      WHEN 'alemania' THEN 'Germany'
+      WHEN 'argentina' THEN 'Argentina'
+      WHEN 'bolivia' THEN 'Bolivia'
+      WHEN 'brasil' THEN 'Brazil'
+      WHEN 'brazil' THEN 'Brazil'
+      WHEN 'colombia' THEN 'Colombia'
+      WHEN 'el salvador' THEN 'El Salvador'
+      WHEN 'españa' THEN 'Spain'
+      WHEN 'espana' THEN 'Spain'
+      WHEN 'estados unidos' THEN 'United States'
+      WHEN 'méxico' THEN 'Mexico'
+      WHEN 'mexico' THEN 'Mexico'
+      WHEN 'perú' THEN 'Peru'
+      WHEN 'peru' THEN 'Peru'
+      WHEN 'reino unido (uk)' THEN 'United Kingdom'
+      WHEN 'reino unido' THEN 'United Kingdom'
+      WHEN 'suiza' THEN 'Switzerland'
+      WHEN 'uruguay' THEN 'Uruguay'
+      WHEN 'venezuela' THEN 'Venezuela'
+      ELSE TRIM(b."birthCountry")
+    END AS birth_country_en,
+    NULLIF(TRIM(COALESCE(b.event_data ->> 'guardianCommune', '')), '') AS gc_raw,
+    NULLIF(TRIM(COALESCE(b."passportType", '')), '') AS td_raw,
+    LOWER(TRIM(COALESCE(b.event_data ->> 'travelDocumentGender', ''))) AS td_gender_raw,
+    NULLIF(TRIM(COALESCE(b.event_data ->> 'civilStatus', '')), '') AS civil_raw,
+    NULLIF(TRIM(COALESCE(b.event_data ->> 'nationalityAtBirth', '')), '') AS nat_birth_raw,
+    NULLIF(TRIM(COALESCE(b.event_data ->> 'otherNationalities', '')), '') AS other_nat_raw,
+    NULLIF(TRIM(COALESCE(b.event_data ->> 'euFamilyMemberDetails', '')), '') AS eu_fam_raw,
+    NULLIF(TRIM(COALESCE(b.event_data ->> 'euFamilyRelationship', '')), '') AS eu_rel_raw,
+    NULLIF(TRIM(COALESCE(b.event_data ->> 'residencePermitDetails', '')), '') AS res_permit_raw,
+    NULLIF(TRIM(COALESCE(b.event_data ->> 'schengenFirstEntryCountry', '')), '') AS schengen_entry_raw,
+    NULLIF(TRIM(COALESCE(b.event_data ->> 'previousVisaStickerDetails', '')), '') AS visa_sticker_raw
+  FROM base b
 )
 SELECT
   -- 1. Sub Category (RegistrationSubType)
@@ -101,7 +145,7 @@ SELECT
     ELSE 'Youth Participants'
   END AS "Sub Category",
   -- 2. GDPR
-  'Yes' AS "Please agree to the GDPR agreement",
+  CASE WHEN COALESCE(b."gdprAccepted", false) THEN 'Yes' ELSE 'No' END AS "Please agree to the GDPR agreement",
   -- 3-5. Contingent & Patrol
   'Chile' AS "Contingent Country  Name",
   'Chile - Asociación de Guías y Scouts de Chile' AS "Contingent NSO Name",
@@ -110,14 +154,14 @@ SELECT
   TRIM(b."firstName") AS "First Name",
   TRIM(CONCAT_WS(' ', NULLIF(TRIM(b."lastName"), ''), NULLIF(TRIM(b."secondLastName"), ''))) AS "Last Name",
   '' AS "Surname at birth (former family name(s))",
-  TRIM(b."firstName") AS "Known as name",
-  '' AS "Mother's First Name",
-  '' AS "Father's First Name",
-  '' AS "Mother's surname at birth",
+  COALESCE(NULLIF(TRIM(b."chosenName"), ''), TRIM(b."firstName")) AS "Known as name",
+  COALESCE(NULLIF(TRIM(b."motherFirstName"), ''), '') AS "Mother's First Name",
+  COALESCE(NULLIF(TRIM(b."fatherFirstName"), ''), '') AS "Father's First Name",
+  COALESCE(NULLIF(TRIM(b."motherLastName"), ''), '') AS "Mother's surname at birth",
   -- 13-19. Nacimiento, género, nacionalidad, RUT
   COALESCE(TO_CHAR(b."birthDate", 'DD/MM/YYYY'), '') AS "Date of Birth (dd.mm.yyy) [dd/MM/yyyy]",
-  COALESCE(b."city", '') AS "Place of Birth",
-  'Chile' AS "Country of birth",
+  COALESCE(NULLIF(TRIM(b."birthPlace"), ''), NULLIF(TRIM(b.event_data ->> 'visaBirthPlace'), ''), NULLIF(TRIM(b."city"), ''), '') AS "Place of Birth",
+  b.birth_country_en AS "Country of birth",
   CASE
     WHEN LOWER(COALESCE(b."gender", '')) LIKE 'femenin%' THEN 'Female'
     WHEN LOWER(COALESCE(b."gender", '')) LIKE 'masculin%' THEN 'Male'
@@ -125,7 +169,25 @@ SELECT
     WHEN LOWER(COALESCE(b."gender", '')) LIKE '%no especificar%' THEN 'Prefer not to say'
     ELSE ''
   END AS "Gender (please select)",
-  '' AS "Religion(s)",
+  CASE
+    WHEN NULLIF(TRIM(COALESCE(b."religion", '')), '') IS NULL THEN ''
+    WHEN LOWER(TRIM(b."religion")) LIKE 'católic%' OR LOWER(TRIM(b."religion")) LIKE 'catolic%' THEN 'Catholic'
+    WHEN LOWER(TRIM(b."religion")) = 'cristiana' THEN 'Christian'
+    WHEN LOWER(TRIM(b."religion")) LIKE 'evang%' THEN 'Evangelical'
+    WHEN LOWER(TRIM(b."religion")) LIKE 'jud%' THEN 'Jewish'
+    WHEN LOWER(TRIM(b."religion")) LIKE 'musulm%' THEN 'Muslim'
+    WHEN LOWER(TRIM(b."religion")) LIKE 'budist%' THEN 'Buddhist'
+    WHEN LOWER(TRIM(b."religion")) LIKE 'agnóst%' OR LOWER(TRIM(b."religion")) LIKE 'agnost%' THEN 'Agnostic'
+    WHEN LOWER(TRIM(b."religion")) = 'ateo' THEN 'Atheist'
+    WHEN LOWER(TRIM(b."religion")) = 'ninguna' THEN 'None'
+    WHEN LOWER(TRIM(b."religion")) LIKE 'noáj%' OR LOWER(TRIM(b."religion")) LIKE 'noaj%' THEN 'Noahide'
+    WHEN LOWER(TRIM(b."religion")) = 'rastafari' THEN 'Rastafari'
+    WHEN LOWER(TRIM(b."religion")) = 'libre pensador' THEN 'Free thinker'
+    WHEN LOWER(TRIM(b."religion")) = 'teísta gnóstico' THEN 'Gnostic theist'
+    WHEN LOWER(TRIM(b."religion")) IN ('teista', 'teísta') THEN 'Theist'
+    WHEN LOWER(TRIM(b."religion")) = 'creyente en jesús' THEN 'Christian'
+    ELSE TRIM(b."religion")
+  END AS "Religion(s)",
   CASE
     WHEN COALESCE(TRIM(b."nationality"), '') = '' OR LOWER(b."nationality") LIKE 'chilen%' OR LOWER(b."nationality") = 'chile' THEN 'Chile'
     ELSE TRIM(b."nationality")
@@ -151,56 +213,72 @@ SELECT
   '' AS "AC - First name(s)",
   '' AS "AC - Surname",
   '' AS "AC - Email address",
-  -- 32-48. Idiomas (Nativo, Inglés, Francés, Español, Árabe)
+  -- 32-48. Idiomas (Nativo, Inglés, Francés, Español, Árabe) desde eventData (con fallback)
   'Spanish' AS "What is your native language?",
-  CASE b."englishFluency"
-    WHEN 'No tiene conocimientos' THEN 'Not reading'
-    WHEN 'Básico' THEN 'Basic'
-    WHEN 'Conversacional' THEN 'Conversational'
-    WHEN 'Competente' THEN 'Proficient'
-    WHEN 'Fluido' THEN 'Fluent'
-    WHEN 'Nativo' THEN 'Native'
-    ELSE ''
+  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'reading'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+    WHEN 'NONE' THEN 'Not reading'
+    ELSE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'reading'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
   END AS "English reading proficiency",
-  CASE b."englishFluency"
-    WHEN 'No tiene conocimientos' THEN 'Not writing'
-    WHEN 'Básico' THEN 'Basic'
-    WHEN 'Conversacional' THEN 'Conversational'
-    WHEN 'Competente' THEN 'Proficient'
-    WHEN 'Fluido' THEN 'Fluent'
-    WHEN 'Nativo' THEN 'Native'
-    ELSE ''
+  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'writing'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+    WHEN 'NONE' THEN 'Not writing'
+    ELSE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'writing'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
   END AS "English writing proficiency",
-  CASE b."englishFluency"
-    WHEN 'No tiene conocimientos' THEN 'Not speaking'
-    WHEN 'Básico' THEN 'Basic'
-    WHEN 'Conversacional' THEN 'Conversational'
-    WHEN 'Competente' THEN 'Proficient'
-    WHEN 'Fluido' THEN 'Fluent'
-    WHEN 'Nativo' THEN 'Native'
-    ELSE ''
+  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'speaking'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+    WHEN 'NONE' THEN 'Not speaking'
+    ELSE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'speaking'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
   END AS "English speaking proficiency",
-  CASE b."englishFluency"
-    WHEN 'No tiene conocimientos' THEN 'Not Listening'
-    WHEN 'Básico' THEN 'Basic'
-    WHEN 'Conversacional' THEN 'Conversational'
-    WHEN 'Competente' THEN 'Proficient'
-    WHEN 'Fluido' THEN 'Fluent'
-    WHEN 'Nativo' THEN 'Native'
-    ELSE ''
+  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'listening'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+    WHEN 'NONE' THEN 'Not Listening'
+    ELSE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'listening'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
   END AS "English listening proficiency",
-  'Not reading' AS "French reading proficiency",
-  'Not writing' AS "French writing proficiency",
-  'Not speaking' AS "French speaking proficiency",
-  'Not listening' AS "French listening proficiency",
-  'Native' AS "Spanish reading proficiency",
-  'Native' AS "Spanish writing proficiency",
-  'Native' AS "Spanish speaking proficiency",
-  'Native' AS "Spanish listening proficiency",
-  'Not reading' AS "Arabic reading proficiency",
-  'Not writing' AS "Arabic writing proficiency",
-  'Not speaking' AS "Arabic speaking proficiency",
-  'Not listening' AS "Arabic listening proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'frenchProficiency' ->> 'reading'), ''), 'NONE')
+    WHEN 'NONE' THEN 'Not reading'
+    ELSE b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'frenchProficiency' ->> 'reading'), '')
+  END AS "French reading proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'frenchProficiency' ->> 'writing'), ''), 'NONE')
+    WHEN 'NONE' THEN 'Not writing'
+    ELSE b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'frenchProficiency' ->> 'writing'), '')
+  END AS "French writing proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'frenchProficiency' ->> 'speaking'), ''), 'NONE')
+    WHEN 'NONE' THEN 'Not speaking'
+    ELSE b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'frenchProficiency' ->> 'speaking'), '')
+  END AS "French speaking proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'frenchProficiency' ->> 'listening'), ''), 'NONE')
+    WHEN 'NONE' THEN 'Not listening'
+    ELSE b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'frenchProficiency' ->> 'listening'), '')
+  END AS "French listening proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'spanishProficiency' ->> 'reading'), ''), 'Native')
+    WHEN 'NONE' THEN 'Not reading'
+    ELSE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'spanishProficiency' ->> 'reading'), ''), 'Native')
+  END AS "Spanish reading proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'spanishProficiency' ->> 'writing'), ''), 'Native')
+    WHEN 'NONE' THEN 'Not writing'
+    ELSE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'spanishProficiency' ->> 'writing'), ''), 'Native')
+  END AS "Spanish writing proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'spanishProficiency' ->> 'speaking'), ''), 'Native')
+    WHEN 'NONE' THEN 'Not speaking'
+    ELSE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'spanishProficiency' ->> 'speaking'), ''), 'Native')
+  END AS "Spanish speaking proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'spanishProficiency' ->> 'listening'), ''), 'Native')
+    WHEN 'NONE' THEN 'Not listening'
+    ELSE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'spanishProficiency' ->> 'listening'), ''), 'Native')
+  END AS "Spanish listening proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'arabicProficiency' ->> 'reading'), ''), 'NONE')
+    WHEN 'NONE' THEN 'Not reading'
+    ELSE b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'arabicProficiency' ->> 'reading'), '')
+  END AS "Arabic reading proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'arabicProficiency' ->> 'writing'), ''), 'NONE')
+    WHEN 'NONE' THEN 'Not writing'
+    ELSE b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'arabicProficiency' ->> 'writing'), '')
+  END AS "Arabic writing proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'arabicProficiency' ->> 'speaking'), ''), 'NONE')
+    WHEN 'NONE' THEN 'Not speaking'
+    ELSE b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'arabicProficiency' ->> 'speaking'), '')
+  END AS "Arabic speaking proficiency",
+  CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'arabicProficiency' ->> 'listening'), ''), 'NONE')
+    WHEN 'NONE' THEN 'Not listening'
+    ELSE b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'arabicProficiency' ->> 'listening'), '')
+  END AS "Arabic listening proficiency",
   -- 49-55. Confort en actividades y sensorial
   CASE
     WHEN b.comfort_json ? 'onWater' THEN CASE WHEN (b.comfort_json ->> 'onWater')::boolean THEN 'I do feel comfortable' ELSE 'I do not feel comfortable' END
@@ -246,7 +324,7 @@ SELECT
   'No' AS "Pre-selected IST for Contingent Pavilions",
   'No' AS "Pre-selected IST for Food Houses",
   '' AS "Car registration number (number plate)",
-  -- 61-74. Apoderado / Tutor Legal
+  -- 61-74. Apoderado / Tutor Legal (enriquecido con eventData)
   COALESCE(NULLIF(SPLIT_PART(TRIM(COALESCE(b."guardianName", '')), ' ', 1), ''), '') AS "Guardian - Given name",
   COALESCE(NULLIF(TRIM(SUBSTRING(TRIM(COALESCE(b."guardianName", '')) FROM POSITION(' ' IN TRIM(COALESCE(b."guardianName", ''))) + 1)), ''), '') AS "Guardian - Surname",
   CASE
@@ -258,7 +336,23 @@ SELECT
     WHEN LOWER(COALESCE(b."guardianRelationship", '')) ~ '(madre|padre|mamá|papá|mama|papa|parent)' THEN ''
     ELSE COALESCE(b."guardianRelationship", '')
   END AS "Parent/Guardian Other",
-  CASE WHEN NULLIF(TRIM(COALESCE(b."guardianName", '')), '') IS NOT NULL THEN 'Chile' ELSE '' END AS "Guardian - Nationality",
+  CASE LOWER(TRIM(COALESCE(b.event_data ->> 'guardianNationality', '')))
+    WHEN 'chilena' THEN 'Chile'
+    WHEN 'chile' THEN 'Chile'
+    WHEN 'alemana' THEN 'Germany'
+    WHEN 'argentina' THEN 'Argentina'
+    WHEN 'boliviana' THEN 'Bolivia'
+    WHEN 'boliviano' THEN 'Bolivia'
+    WHEN 'chilena y española' THEN 'Chile / Spain'
+    WHEN 'colombiana' THEN 'Colombia'
+    WHEN 'ecuatoriana' THEN 'Ecuador'
+    WHEN 'española' THEN 'Spain'
+    WHEN 'italiana' THEN 'Italy'
+    WHEN 'peruana' THEN 'Peru'
+    WHEN 'venezolana' THEN 'Venezuela'
+    WHEN '' THEN CASE WHEN NULLIF(TRIM(COALESCE(b."guardianName", '')), '') IS NOT NULL THEN 'Chile' ELSE '' END
+    ELSE TRIM(b.event_data ->> 'guardianNationality')
+  END AS "Guardian - Nationality",
   COALESCE(b."guardianEmail", '') AS "Guardian - Email address",
   CASE
     WHEN NULLIF(TRIM(COALESCE(b."guardianPhone", '')), '') IS NULL THEN ''
@@ -267,51 +361,174 @@ SELECT
     WHEN LENGTH(REGEXP_REPLACE(b."guardianPhone", '[^0-9]', '', 'g')) = 9 THEN '+56' || REGEXP_REPLACE(b."guardianPhone", '[^0-9]', '', 'g')
     ELSE '+' || REGEXP_REPLACE(b."guardianPhone", '[^0-9]', '', 'g')
   END AS "Guardian - Phone number",
-  CASE WHEN NULLIF(TRIM(COALESCE(b."guardianName", '')), '') IS NOT NULL THEN 'Spanish' ELSE '' END AS "Guardian - Language",
-  COALESCE(b."address", '') AS "Guardian - Home address 1",
+  CASE
+    WHEN LOWER(TRIM(COALESCE(b.event_data ->> 'guardianLanguage', ''))) IN ('español', 'espanol', 'spanish') THEN 'Spanish'
+    WHEN LOWER(TRIM(COALESCE(b.event_data ->> 'guardianLanguage', ''))) IN ('inglés', 'ingles', 'english') THEN 'English'
+    WHEN LOWER(TRIM(COALESCE(b.event_data ->> 'guardianLanguage', ''))) LIKE '%ingl%' AND LOWER(TRIM(COALESCE(b.event_data ->> 'guardianLanguage', ''))) LIKE '%espa%' THEN 'Spanish'
+    WHEN LOWER(TRIM(COALESCE(b.event_data ->> 'guardianLanguage', ''))) LIKE 'me es indiferente%' THEN 'Spanish'
+    WHEN NULLIF(TRIM(COALESCE(b.event_data ->> 'guardianLanguage', '')), '') IS NOT NULL THEN TRIM(b.event_data ->> 'guardianLanguage')
+    WHEN NULLIF(TRIM(COALESCE(b."guardianName", '')), '') IS NOT NULL THEN 'Spanish'
+    ELSE ''
+  END AS "Guardian - Language",
+  COALESCE(NULLIF(TRIM(b.event_data ->> 'guardianAddress'), ''), NULLIF(TRIM(b."address"), ''), '') AS "Guardian - Home address 1",
   '' AS "Guardian - Home address 2",
-  COALESCE(b."city", b."commune", '') AS "Guardian - City",
-  COALESCE(b."commune", b."scoutZone", '') AS "Guardian - State",
+  COALESCE(
+    NULLIF(TRIM(SPLIT_PART(b.gc_raw, ' - ', 1)), ''),
+    NULLIF(TRIM(b."city"), ''),
+    NULLIF(TRIM(b."commune"), ''),
+    ''
+  ) AS "Guardian - City",
+  COALESCE(
+    NULLIF(TRIM(SPLIT_PART(b.gc_raw, ' - ', 3)), ''),
+    NULLIF(TRIM(SPLIT_PART(b.gc_raw, ' - ', 2)), ''),
+    NULLIF(TRIM(b."commune"), ''),
+    NULLIF(TRIM(b."scoutZone"), ''),
+    ''
+  ) AS "Guardian - State",
   '' AS "Guardian - Postcode",
   CASE WHEN NULLIF(TRIM(COALESCE(b."guardianName", '')), '') IS NOT NULL THEN 'Chile' ELSE '' END AS "Guardian - Country",
   -- 75-81. Documento de viaje y Visa
-  CASE WHEN NULLIF(TRIM(COALESCE(b."passportNumber", '')), '') IS NOT NULL THEN 'Ordinary passport' ELSE '' END AS "Travel Document Type",
-  '' AS "Travel Doc Other",
-  COALESCE(b."passportNumber", '') AS "Travel Document Number",
-  '' AS "Travel Document Date of Issue",
-  COALESCE(TO_CHAR(b."passportExpiresAt", 'DD/MM/YYYY'), '') AS "Travel Document Expiration Date",
-  COALESCE(NULLIF(TRIM(b."passportCountry"), ''), CASE WHEN NULLIF(TRIM(COALESCE(b."passportNumber", '')), '') IS NOT NULL THEN 'Chile' ELSE '' END) AS "Travel Document Issued By (Country)",
-  'No, I do not need a visa' AS "Do you need a Visa to enter Poland?",
-  -- 82-105. Visa Information (no requerida para pasaporte chileno < 90 días)
-  '' AS "Visa Information",
-  COALESCE(b."city", '') AS "Place of Birth (town/city)",
-  'Chile' AS "Country of Birth",
-  '' AS "Nationality at birth if different",
-  COALESCE(b."secondNationality", '') AS "Other / Further nationalities",
   CASE
+    WHEN b.td_raw IN ('Ordinario', 'Pasaporte ordinario') THEN 'Ordinary passport'
+    WHEN b.td_raw IN ('Diplomático', 'Pasaporte diplomático') THEN 'Diplomatic passport'
+    WHEN b.td_raw IN ('Servicio', 'Pasaporte de servicio') THEN 'Service passport'
+    WHEN b.td_raw IN ('Oficial', 'Pasaporte oficial') THEN 'Official passport'
+    WHEN b.td_raw = 'Pasaporte especial' THEN 'Special passport'
+    WHEN b.td_raw IN ('Emergencia', 'Otro', 'Cédula de identidad') THEN 'Other'
+    WHEN b.td_raw IS NOT NULL AND LOWER(b.td_raw) ~ '(no tengo|a[uú]n no|todav[ií]a no|tr[aá]mite|pendiente|omitir|no lo tengo)'
+      THEN CASE
+        WHEN NULLIF(TRIM(COALESCE(b."passportNumber", '')), '') IS NOT NULL
+             AND LOWER(TRIM(b."passportNumber")) !~ '(no lo tiene|no tengo|en tramite|en trámite|pendiente)'
+          THEN 'Ordinary passport'
+        ELSE ''
+      END
+    WHEN b.td_raw IS NOT NULL THEN 'Other'
+    WHEN NULLIF(TRIM(COALESCE(b."passportNumber", '')), '') IS NOT NULL
+         AND LOWER(TRIM(b."passportNumber")) !~ '(no lo tiene|no tengo|en tramite|en trámite|pendiente)'
+      THEN 'Ordinary passport'
+    ELSE ''
+  END AS "Travel Document Type",
+  CASE
+    WHEN b.td_raw = 'Emergencia' THEN 'Emergency passport'
+    WHEN b.td_raw = 'Cédula de identidad' THEN 'National ID card (Cédula de identidad)'
+    WHEN b.td_raw IS NOT NULL
+         AND b.td_raw NOT IN ('Ordinario', 'Diplomático', 'Servicio', 'Oficial', 'Emergencia', 'Otro', 'Pasaporte ordinario', 'Pasaporte diplomático', 'Pasaporte de servicio', 'Pasaporte oficial', 'Pasaporte especial')
+         AND LOWER(b.td_raw) !~ '(no tengo|a[uú]n no|todav[ií]a no|tr[aá]mite|pendiente|omitir|no lo tengo)'
+      THEN b.td_raw
+    ELSE ''
+  END AS "Travel Doc Other",
+  COALESCE(b."passportNumber", '') AS "Travel Document Number",
+  COALESCE(TO_CHAR(b."passportIssuedAt", 'DD/MM/YYYY'), '') AS "Travel Document Date of Issue",
+  COALESCE(TO_CHAR(b."passportExpiresAt", 'DD/MM/YYYY'), '') AS "Travel Document Expiration Date",
+  COALESCE(
+    NULLIF(TRIM(b."passportCountry"), ''),
+    CASE
+      WHEN NULLIF(TRIM(COALESCE(b."passportNumber", '')), '') IS NOT NULL
+           AND LOWER(TRIM(b."passportNumber")) !~ '(no lo tiene|no tengo|en tramite|en trámite|pendiente)'
+        THEN 'Chile'
+      ELSE ''
+    END
+  ) AS "Travel Document Issued By (Country)",
+  CASE COALESCE(b.event_data ->> 'schengenAuthorization', '')
+    WHEN 'Necesito solicitar una visa Schengen' THEN 'Yes, I need a visa'
+    WHEN 'Ya cuento con una visa Schengen vigente' THEN 'No, I already have a valid visa'
+    ELSE 'No, I do not need a visa'
+  END AS "Do you need a Visa to enter Poland?",
+  -- 82-105. Visa Information (eventData para solicitantes/titulares de visa + datos base)
+  '' AS "Visa Information",
+  COALESCE(NULLIF(TRIM(b.event_data ->> 'visaBirthPlace'), ''), NULLIF(TRIM(b."birthPlace"), ''), NULLIF(TRIM(b."city"), ''), '') AS "Place of Birth (town/city)",
+  b.birth_country_en AS "Country of Birth",
+  CASE
+    WHEN b.nat_birth_raw IS NULL OR LOWER(b.nat_birth_raw) ~ '^(no|na|n/a|lo mismo)$' THEN ''
+    WHEN LOWER(b.nat_birth_raw) IN ('chile', 'chilena') THEN 'Chile'
+    WHEN LOWER(b.nat_birth_raw) IN ('bolivia', 'boliviano', 'boliviana') THEN 'Bolivia'
+    WHEN LOWER(b.nat_birth_raw) IN ('venezuela', 'venezolano', 'venezolana') THEN 'Venezuela'
+    ELSE b.nat_birth_raw
+  END AS "Nationality at birth if different",
+  COALESCE(
+    NULLIF(TRIM(b."secondNationality"), ''),
+    CASE
+      WHEN b.other_nat_raw IS NULL OR LOWER(b.other_nat_raw) ~ '^(no|na|n/a)$' THEN NULL
+      ELSE b.other_nat_raw
+    END,
+    ''
+  ) AS "Other / Further nationalities",
+  CASE
+    WHEN b.td_gender_raw LIKE 'femenin%' THEN 'Female'
+    WHEN b.td_gender_raw LIKE 'masculin%' THEN 'Male'
+    WHEN b.td_gender_raw = 'x' THEN 'X'
     WHEN LOWER(COALESCE(b."gender", '')) LIKE 'femenin%' THEN 'Female'
     WHEN LOWER(COALESCE(b."gender", '')) LIKE 'masculin%' THEN 'Male'
     WHEN LOWER(COALESCE(b."gender", '')) LIKE '%binario%' THEN 'X'
     ELSE ''
   END AS "Gender as in the travel document",
-  '' AS "Civil Status",
-  '' AS "Civil Status Other",
-  '' AS "Current student status",
-  '' AS "Family member CH or EU/EEA?",
-  '' AS "Employer/School info",
+  CASE
+    WHEN b.civil_raw IS NULL THEN ''
+    WHEN LOWER(b.civil_raw) LIKE 'solter%' THEN 'Single'
+    WHEN LOWER(b.civil_raw) LIKE 'casad%' THEN 'Married'
+    WHEN LOWER(b.civil_raw) LIKE 'divorciad%' THEN 'Divorced'
+    WHEN LOWER(b.civil_raw) LIKE 'viud%' THEN 'Widowed'
+    WHEN LOWER(b.civil_raw) LIKE 'unión civil%' OR LOWER(b.civil_raw) LIKE 'union civil%' THEN 'Civil union'
+    ELSE 'Other'
+  END AS "Civil Status",
+  CASE
+    WHEN b.civil_raw IS NULL THEN ''
+    WHEN LOWER(b.civil_raw) ~ '^(solter|casad|divorciad|viud|uni[oó]n civil)' THEN ''
+    ELSE b.civil_raw
+  END AS "Civil Status Other",
+  CASE LOWER(TRIM(COALESCE(b.event_data ->> 'isCurrentStudent', '')))
+    WHEN 'sí' THEN 'Yes'
+    WHEN 'si' THEN 'Yes'
+    WHEN 'yes' THEN 'Yes'
+    WHEN 'no' THEN 'No'
+    ELSE ''
+  END AS "Current student status",
+  CASE
+    WHEN b.eu_fam_raw IS NULL THEN ''
+    WHEN LOWER(b.eu_fam_raw) ~ '^(no|na|n/a)$' THEN 'No'
+    ELSE b.eu_fam_raw
+  END AS "Family member CH or EU/EEA?",
+  COALESCE(NULLIF(TRIM(b.event_data ->> 'employerOrSchoolInfo'), ''), '') AS "Employer/School info",
   '' AS "Employer/School address 1",
   '' AS "Employer/School address 2",
   '' AS "Employer/School City",
   '' AS "Employer/School Postcode",
   '' AS "Employer/School State",
   '' AS "Employer/School Country",
-  '' AS "Family relationship EU/EEA/CH (II)",
+  CASE
+    WHEN b.eu_rel_raw IS NULL OR LOWER(b.eu_rel_raw) LIKE 'no tengo%' THEN ''
+    ELSE b.eu_rel_raw
+  END AS "Family relationship EU/EEA/CH (II)",
   '' AS "Family relationship EU/EEA/CH (III)",
-  '' AS "Residence other than nationality",
-  '' AS "If residence other than nationality",
-  '' AS "Schengen Member State of first entry",
-  '' AS "Fingerprints collected previously?",
-  '' AS "Fingerprints date & visa sticker",
+  CASE LOWER(TRIM(COALESCE(b.event_data ->> 'residesOutsideNationality', '')))
+    WHEN 'sí' THEN 'Yes'
+    WHEN 'si' THEN 'Yes'
+    WHEN 'yes' THEN 'Yes'
+    WHEN 'no' THEN 'No'
+    ELSE ''
+  END AS "Residence other than nationality",
+  CASE
+    WHEN b.res_permit_raw IS NULL OR LOWER(b.res_permit_raw) ~ '^(no|na|n/a)$' THEN ''
+    ELSE b.res_permit_raw
+  END AS "If residence other than nationality",
+  CASE
+    WHEN b.schengen_entry_raw IS NULL OR LOWER(b.schengen_entry_raw) ~ '^(no|na|n/a|chile)$' THEN ''
+    WHEN LOWER(b.schengen_entry_raw) IN ('españa', 'espana') THEN 'Spain'
+    WHEN LOWER(b.schengen_entry_raw) = 'francia' THEN 'France'
+    WHEN LOWER(b.schengen_entry_raw) = 'polonia' THEN 'Poland'
+    ELSE b.schengen_entry_raw
+  END AS "Schengen Member State of first entry",
+  CASE LOWER(TRIM(COALESCE(b.event_data ->> 'previousSchengenFingerprints', '')))
+    WHEN 'sí' THEN 'Yes'
+    WHEN 'si' THEN 'Yes'
+    WHEN 'yes' THEN 'Yes'
+    WHEN 'no' THEN 'No'
+    ELSE ''
+  END AS "Fingerprints collected previously?",
+  CASE
+    WHEN b.visa_sticker_raw IS NULL OR LOWER(b.visa_sticker_raw) ~ '^(no|na|n/a)$' THEN ''
+    ELSE b.visa_sticker_raw
+  END AS "Fingerprints date & visa sticker",
   -- 106-118. Llegada y Salida (ParticipantLogistics)
   '' AS "Arrival and Departure Information",
   '' AS "Arrival",
@@ -486,7 +703,7 @@ SELECT
     ELSE 'No'
   END AS "Other non-visible disability?",
   COALESCE(b."disabilityAdaptationsNote", '') AS "Specify disability & adaptations needed"
-FROM base b
+FROM norm b
 ORDER BY
   CASE
     WHEN b."contingentRole" IN ('CMT', 'RESPONSABLE', 'Responsable de Patrulla') THEN 1

@@ -34,7 +34,7 @@ import { formatParticipantDisplayName } from '@/lib/participantName';
 import { formatPassportDate } from '@/lib/passport';
 import type { ParticipantDTO, MedicalRecordDTO } from '@/types/domain';
 
-interface EmergencyParticipantDTO extends ParticipantDTO {
+interface EmergencyParticipantDTO extends Omit<ParticipantDTO, 'event'> {
   event?: {
     name?: string | null;
     shortName?: string | null;

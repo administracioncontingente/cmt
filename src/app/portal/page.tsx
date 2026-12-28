@@ -3641,6 +3641,7 @@ function PortalParticipanteContent() {
           <ParticipantProfileForm
             key={participant.id}
             participant={participant}
+            event={event}
             onSaved={refreshPortalMe}
           />
         )}

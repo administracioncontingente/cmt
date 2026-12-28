@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   FileText,
+  Globe,
   Info,
   Loader2,
   Lock,
@@ -18,12 +19,20 @@ import { getRoleBadgeInfo } from '@/lib/roles';
 import { STANDARD_GENDER_OPTIONS, isStandardGenderOption } from '@/lib/gender';
 import { toPassportDateInputValue } from '@/lib/passport';
 import { toCoordinateInputValue } from '@/lib/homeCoordinates';
+import {
+  RELIGION_OPTIONS,
+  parseCustomFieldsSchema,
+  parseParticipantEventData,
+  type ParticipantEventData,
+} from '@/lib/eventData';
+import { EventDataEditor } from '@/components/EventDataFields';
 import { TerritorialCascadeFields } from '@/components/TerritorialCascadeFields';
 import { PassportFields } from '@/components/PassportFields';
-import type { ParticipantDTO } from '@/types/domain';
+import type { ParticipantDTO, PublicEventDTO } from '@/types/domain';
 
 export interface ParticipantProfileFormProps {
   participant: ParticipantDTO;
+  event?: PublicEventDTO | null;
   onSaved: () => Promise<void> | void;
 }
 
@@ -45,6 +54,12 @@ interface ProfileFormState {
   passportExpiresAt: string;
   passportCountry: string;
   passportImageUrl: string;
+  birthCountry: string;
+  birthPlace: string;
+  religion: string;
+  motherFirstName: string;
+  fatherFirstName: string;
+  motherLastName: string;
   guardianName: string;
   guardianRelationship: string;
   guardianPhone: string;
@@ -55,6 +70,7 @@ interface ProfileFormState {
   scoutDistrictId: string;
   scoutGroup: string;
   scoutGroupId: string;
+  otherScoutGroup: string;
   groupLeaderName: string;
   groupLeaderEmail: string;
   groupLeaderPhone: string;
@@ -95,6 +111,12 @@ function buildFormState(p: ParticipantDTO): ProfileFormState {
     passportExpiresAt: toPassportDateInputValue(p.passportExpiresAt),
     passportCountry: p.passportCountry || '',
     passportImageUrl: p.passportImageUrl || '',
+    birthCountry: p.birthCountry || '',
+    birthPlace: p.birthPlace || '',
+    religion: p.religion || '',
+    motherFirstName: p.motherFirstName || '',
+    fatherFirstName: p.fatherFirstName || '',
+    motherLastName: p.motherLastName || '',
     guardianName: p.guardianName || '',
     guardianRelationship: p.guardianRelationship || '',
     guardianPhone: p.guardianPhone || '',
@@ -105,6 +127,7 @@ function buildFormState(p: ParticipantDTO): ProfileFormState {
     scoutDistrictId: p.scoutDistrictId || '',
     scoutGroup: p.scoutGroup || '',
     scoutGroupId: p.scoutGroupId || '',
+    otherScoutGroup: p.otherScoutGroup || '',
     groupLeaderName: p.groupLeaderName || '',
     groupLeaderEmail: p.groupLeaderEmail || '',
     groupLeaderPhone: p.groupLeaderPhone || '',
@@ -130,15 +153,24 @@ function getStatusLabel(status?: string | null): string {
 
 export function ParticipantProfileForm({
   participant,
+  event,
   onSaved,
 }: ParticipantProfileFormProps) {
   const { toast } = useToast();
   const [form, setForm] = useState<ProfileFormState>(() =>
     buildFormState(participant)
   );
+  const [eventData, setEventData] = useState<ParticipantEventData>(() =>
+    parseParticipantEventData(participant.eventData)
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedBanner, setSavedBanner] = useState(false);
+
+  const eventSchema = parseCustomFieldsSchema(
+    event?.customFieldsSchema ?? participant.event?.customFieldsSchema
+  );
+  const hasPortalEventFields = eventSchema.some((f) => f.portalEditable !== false);
 
   useEffect(() => {
     let cancelled = false;
@@ -146,6 +178,7 @@ export function ParticipantProfileForm({
       await Promise.resolve();
       if (cancelled) return;
       setForm(buildFormState(participant));
+      setEventData(parseParticipantEventData(participant.eventData));
       setError(null);
     }
     void syncParticipant();
@@ -204,6 +237,12 @@ export function ParticipantProfileForm({
           passportExpiresAt: form.passportExpiresAt || null,
           passportCountry: form.passportCountry.trim() || null,
           passportImageUrl: form.passportImageUrl.trim() || null,
+          birthCountry: form.birthCountry.trim() || null,
+          birthPlace: form.birthPlace.trim() || null,
+          religion: form.religion.trim() || null,
+          motherFirstName: form.motherFirstName.trim() || null,
+          fatherFirstName: form.fatherFirstName.trim() || null,
+          motherLastName: form.motherLastName.trim() || null,
           guardianName: form.guardianName.trim() || null,
           guardianRelationship: form.guardianRelationship.trim() || null,
           guardianPhone: form.guardianPhone.trim() || null,
@@ -214,11 +253,13 @@ export function ParticipantProfileForm({
           scoutDistrictId: form.scoutDistrictId.trim() || null,
           scoutGroup: form.scoutGroup.trim() || null,
           scoutGroupId: form.scoutGroupId.trim() || null,
+          otherScoutGroup: form.otherScoutGroup.trim() || null,
           groupLeaderName: form.groupLeaderName.trim() || null,
           groupLeaderEmail: form.groupLeaderEmail.trim() || null,
           groupLeaderPhone: form.groupLeaderPhone.trim() || null,
           dietaryRestrictions: form.dietaryRestrictions.trim() || null,
           medicalNotes: form.medicalNotes.trim() || null,
+          ...(hasPortalEventFields ? { eventData } : {}),
         }),
       });
 
@@ -321,6 +362,27 @@ export function ParticipantProfileForm({
               {getStatusLabel(participant.status)}
             </span>
           </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2 text-[11px]">
+          {[
+            { label: 'GDPR UE', ok: Boolean(participant.gdprAccepted) },
+            { label: 'Info publicada', ok: Boolean(participant.acceptedPublishedInfo) },
+            { label: 'Uso de datos', ok: Boolean(participant.acceptedPersonalDataUse) },
+            { label: 'Conducta', ok: Boolean(participant.acceptedCodeOfConduct) },
+            { label: 'Normas viaje', ok: Boolean(participant.acceptedTravelRules) },
+          ].map((c) => (
+            <span
+              key={c.label}
+              className={`px-2.5 py-0.5 rounded-full font-bold border ${
+                c.ok
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                  : 'bg-amber-50 text-amber-800 border-amber-200'
+              }`}
+            >
+              {c.label}: {c.ok ? 'Aceptado' : 'Pendiente'}
+            </span>
+          ))}
         </div>
 
         <div className="flex items-start gap-2 bg-[#FFFBF0] border border-[#FEB135]/50 border-l-4 border-l-[#FEB135] rounded-2xl px-4 py-3 text-xs text-[#001558]">
@@ -563,15 +625,123 @@ export function ParticipantProfileForm({
                 className={INPUT_CLASS}
               />
             </div>
+
+            <div>
+              <label
+                htmlFor="profile-birth-country"
+                className="block font-bold text-slate-700 mb-1"
+              >
+                País de Nacimiento
+              </label>
+              <input
+                id="profile-birth-country"
+                type="text"
+                value={form.birthCountry}
+                onChange={(e) => updateField('birthCountry', e.target.value)}
+                placeholder="Ej: Chile"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-birth-place"
+                className="block font-bold text-slate-700 mb-1"
+              >
+                Lugar de Nacimiento
+              </label>
+              <input
+                id="profile-birth-place"
+                type="text"
+                value={form.birthPlace}
+                onChange={(e) => updateField('birthPlace', e.target.value)}
+                placeholder="Ciudad o comuna según documento"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-religion"
+                className="block font-bold text-slate-700 mb-1"
+              >
+                Religión
+              </label>
+              <select
+                id="profile-religion"
+                value={form.religion}
+                onChange={(e) => updateField('religion', e.target.value)}
+                className={INPUT_CLASS}
+              >
+                <option value="">Sin especificar</option>
+                {RELIGION_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+                {form.religion &&
+                  !(RELIGION_OPTIONS as readonly string[]).includes(form.religion) && (
+                    <option value={form.religion}>{form.religion}</option>
+                  )}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-mother-first-name"
+                className="block font-bold text-slate-700 mb-1"
+              >
+                Nombre de Pila Madre
+              </label>
+              <input
+                id="profile-mother-first-name"
+                type="text"
+                value={form.motherFirstName}
+                onChange={(e) => updateField('motherFirstName', e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-father-first-name"
+                className="block font-bold text-slate-700 mb-1"
+              >
+                Nombre de Pila Padre
+              </label>
+              <input
+                id="profile-father-first-name"
+                type="text"
+                value={form.fatherFirstName}
+                onChange={(e) => updateField('fatherFirstName', e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-mother-last-name"
+                className="block font-bold text-slate-700 mb-1"
+              >
+                Apellido Madre
+              </label>
+              <input
+                id="profile-mother-last-name"
+                type="text"
+                value={form.motherLastName}
+                onChange={(e) => updateField('motherLastName', e.target.value)}
+                className={INPUT_CLASS}
+              />
+            </div>
           </div>
         </section>
 
-        {/* Bloque 1b: Pasaporte */}
+        {/* Bloque 2: Pasaporte */}
         <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center gap-2 pb-2.5 border-b border-slate-200">
             <FileText className="w-4 h-4 text-[#FEB135]" />
             <h3 className="text-xs font-black text-[#001558] uppercase tracking-wider">
-              Pasaporte (Opcional)
+              2. Pasaporte (Opcional)
             </h3>
           </div>
           <PassportFields
@@ -594,12 +764,12 @@ export function ParticipantProfileForm({
           />
         </section>
 
-        {/* Bloque 2: Apoderado / Contacto de Emergencia */}
+        {/* Bloque 3: Apoderado / Contacto de Emergencia */}
         <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center gap-2 pb-2.5 border-b border-slate-200">
             <Users className="w-4 h-4 text-[#FEB135]" />
             <h3 className="text-xs font-black text-[#001558] uppercase tracking-wider">
-              2. Apoderado / Contacto de Emergencia
+              3. Apoderado / Contacto de Emergencia
             </h3>
           </div>
 
@@ -676,12 +846,12 @@ export function ParticipantProfileForm({
           </div>
         </section>
 
-        {/* Bloque 3: Afiliación Scout y Alimentación */}
+        {/* Bloque 4: Afiliación Scout y Alimentación */}
         <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
           <div className="flex items-center gap-2 pb-2.5 border-b border-slate-200">
             <Shield className="w-4 h-4 text-[#FEB135]" />
             <h3 className="text-xs font-black text-[#001558] uppercase tracking-wider">
-              3. Afiliación Scout y Alimentación
+              4. Afiliación Scout y Alimentación
             </h3>
           </div>
 
@@ -704,6 +874,23 @@ export function ParticipantProfileForm({
               inputClassName={INPUT_CLASS}
               labelClassName="block font-bold text-slate-700 mb-1"
             />
+
+            <div>
+              <label
+                htmlFor="profile-other-group"
+                className="block font-bold text-slate-700 mb-1"
+              >
+                Grupo Scout (si indicó Otro)
+              </label>
+              <input
+                id="profile-other-group"
+                type="text"
+                value={form.otherScoutGroup}
+                onChange={(e) => updateField('otherScoutGroup', e.target.value)}
+                placeholder="Solo si tu grupo no está en la lista"
+                className={INPUT_CLASS}
+              />
+            </div>
 
             <div>
               <label
@@ -797,6 +984,30 @@ export function ParticipantProfileForm({
             </div>
           </div>
         </section>
+
+        {/* Bloque 5: Datos Específicos del Evento */}
+        {hasPortalEventFields && (
+          <section className="bg-white border border-slate-200 rounded-3xl p-5 sm:p-6 shadow-xs space-y-4">
+            <div className="flex items-center gap-2 pb-2.5 border-b border-slate-200">
+              <Globe className="w-4 h-4 text-[#FEB135]" />
+              <h3 className="text-xs font-black text-[#001558] uppercase tracking-wider">
+                5. Datos Específicos del Evento ({event?.shortName || event?.name || participant.event?.shortName || 'Evento'})
+              </h3>
+            </div>
+            <EventDataEditor
+              schema={eventSchema}
+              value={eventData}
+              onChange={(next) => {
+                setEventData(next);
+                setSavedBanner(false);
+                setError(null);
+              }}
+              portalMode
+              inputClassName={INPUT_CLASS}
+              idPrefix="profile-ed"
+            />
+          </section>
+        )}
 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white border border-slate-200 rounded-2xl p-4 shadow-xs">
           <p className="text-[11px] text-slate-600">

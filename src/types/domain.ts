@@ -1,4 +1,23 @@
 import type { FinancialSummary } from '@/lib/finance';
+import type {
+  EventCustomFieldCondition,
+  EventCustomFieldDefinition,
+  EventCustomFieldType,
+  LanguageProficiencyMatrix,
+  LanguageSkillKey,
+  ParticipantEventData,
+  ParticipantEventDataValue,
+} from '@/lib/eventData';
+
+export type {
+  EventCustomFieldCondition,
+  EventCustomFieldDefinition,
+  EventCustomFieldType,
+  LanguageProficiencyMatrix,
+  LanguageSkillKey,
+  ParticipantEventData,
+  ParticipantEventDataValue,
+};
 
 export type EventRole = 'EVENT_ADMIN' | 'TREASURER' | 'COORDINATOR' | 'MEDICAL_STAFF' | 'VIEWER';
 export type GlobalRole = 'SUPER_ADMIN' | 'ADMIN' | 'USER';
@@ -65,6 +84,7 @@ export interface EventSummary {
   contactPhone?: string | null;
   officialWebsiteUrl?: string | null;
   highlightsJson?: string | null;
+  customFieldsSchema?: EventCustomFieldDefinition[] | null;
   userRole?: string;
   userTitle?: string;
   isActiveSelection?: boolean;
@@ -430,6 +450,29 @@ export interface ParticipantDTO {
   activeDeviceCount?: number;
   locationSharingEnabled?: boolean;
   notes?: string | null;
+  birthCountry?: string | null;
+  birthPlace?: string | null;
+  religion?: string | null;
+  motherFirstName?: string | null;
+  fatherFirstName?: string | null;
+  motherLastName?: string | null;
+  otherScoutGroup?: string | null;
+  requestedRole?: string | null;
+  participationAuthorization?: string | null;
+  acceptedPublishedInfo?: boolean;
+  acceptedPersonalDataUse?: boolean;
+  acceptedCodeOfConduct?: boolean;
+  acceptedTravelRules?: boolean;
+  consentSignatureName?: string | null;
+  gdprAccepted?: boolean;
+  eventData?: ParticipantEventData | null;
+  event?: {
+    id: string;
+    code: string;
+    name: string;
+    shortName?: string | null;
+    customFieldsSchema?: EventCustomFieldDefinition[] | null;
+  } | null;
   createdAt?: string | Date;
   updatedAt?: string | Date;
 }
@@ -518,6 +561,7 @@ export interface PublicEventDTO {
   country?: string | null;
   city?: string | null;
   isDefault?: boolean;
+  customFieldsSchema?: EventCustomFieldDefinition[] | null;
 }
 
 export interface PublicParticipantLookupDTO {
