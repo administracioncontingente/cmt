@@ -188,6 +188,8 @@ model Participant {
   address              String?       // Dirección
   commune              String?       // Comuna
   city                 String?       // Ciudad
+  homeLatitude         Float?        // Latitud (domicilio)
+  homeLongitude        Float?        // Longitud (domicilio)
   nationality          String?       // Nacionalidad
   secondNationality    String?       // Segunda nacionalidad
   passportType         String?       // Tipo de pasaporte (Ordinario, Oficial, Diplomático, etc.)

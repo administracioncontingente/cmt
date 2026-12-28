@@ -117,6 +117,8 @@ export function PublicRegistrationClient() {
   const [address, setAddress] = useState('');
   const [commune, setCommune] = useState('');
   const [city, setCity] = useState('');
+  const [homeLatitude, setHomeLatitude] = useState('');
+  const [homeLongitude, setHomeLongitude] = useState('');
   const [passport, setPassport] = useState<PassportFormValue>({
     passportType: '',
     passportNumber: '',
@@ -270,6 +272,8 @@ export function PublicRegistrationClient() {
           address,
           commune,
           city,
+          homeLatitude: homeLatitude.trim() || null,
+          homeLongitude: homeLongitude.trim() || null,
           passportType: passport.passportType.trim() || null,
           passportNumber: passport.passportNumber.trim().toUpperCase() || null,
           passportIssuedAt: passport.passportIssuedAt || null,
@@ -809,6 +813,42 @@ export function PublicRegistrationClient() {
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="pub-reg-home-lat"
+                    className="block font-bold text-slate-700 mb-1"
+                  >
+                    Latitud (domicilio)
+                  </label>
+                  <input
+                    id="pub-reg-home-lat"
+                    type="text"
+                    inputMode="decimal"
+                    value={homeLatitude}
+                    onChange={(e) => setHomeLatitude(e.target.value)}
+                    placeholder="Ej: -33.4489"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label
+                    htmlFor="pub-reg-home-lon"
+                    className="block font-bold text-slate-700 mb-1"
+                  >
+                    Longitud (domicilio)
+                  </label>
+                  <input
+                    id="pub-reg-home-lon"
+                    type="text"
+                    inputMode="decimal"
+                    value={homeLongitude}
+                    onChange={(e) => setHomeLongitude(e.target.value)}
+                    placeholder="Ej: -70.6693"
                     className={INPUT_CLASS}
                   />
                 </div>

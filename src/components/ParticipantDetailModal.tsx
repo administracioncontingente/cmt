@@ -1567,6 +1567,32 @@ export function ParticipantDetailModal({
                     </span>
                   </div>
                   <div>
+                    <span className="text-slate-500 block text-[11px]">Latitud / Longitud (domicilio)</span>
+                    {data.homeLatitude !== null &&
+                    data.homeLatitude !== undefined &&
+                    data.homeLongitude !== null &&
+                    data.homeLongitude !== undefined ? (
+                      <a
+                        href={`https://www.google.com/maps?q=${data.homeLatitude},${data.homeLongitude}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-blue-700 hover:underline font-medium font-mono text-[11px]"
+                      >
+                        {data.homeLatitude}, {data.homeLongitude}
+                      </a>
+                    ) : data.homeLatitude !== null && data.homeLatitude !== undefined ? (
+                      <span className="text-slate-700 font-medium font-mono text-[11px]">
+                        Lat: {data.homeLatitude} (sin longitud)
+                      </span>
+                    ) : data.homeLongitude !== null && data.homeLongitude !== undefined ? (
+                      <span className="text-slate-700 font-medium font-mono text-[11px]">
+                        Lon: {data.homeLongitude} (sin latitud)
+                      </span>
+                    ) : (
+                      <span className="text-slate-700 font-medium">No registradas</span>
+                    )}
+                  </div>
+                  <div>
                     <span className="text-slate-500 block text-[11px]">Nacionalidad</span>
                     <span className="text-slate-700 font-medium">{data.nationality || 'Chilena'}</span>
                   </div>

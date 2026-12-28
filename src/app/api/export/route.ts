@@ -129,6 +129,8 @@ export async function GET(req: NextRequest) {
         'Teléfono': p.phone || '',
         'Comuna': p.commune || '',
         'Ciudad': p.city || '',
+        'Latitud (Domicilio)': p.homeLatitude ?? '',
+        'Longitud (Domicilio)': p.homeLongitude ?? '',
         'Zona Scout': p.scoutZone || '',
         'Distrito Scout': p.scoutDistrict || '',
         'Grupo Scout': p.scoutGroup || '',

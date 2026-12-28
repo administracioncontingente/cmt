@@ -12,6 +12,7 @@ import {
 import { formatRut, cleanRut } from '@/lib/rut';
 import { normalizeRoleKey } from '@/lib/roles';
 import { parsePassportFieldsFromBody } from '@/lib/passport';
+import { parseHomeCoordinatesFromBody } from '@/lib/homeCoordinates';
 import {
   buildParticipantBaseWhere,
   matchesMedicalFilter,
@@ -374,6 +375,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const coordsResult = parseHomeCoordinatesFromBody(body);
+    if (!coordsResult.ok) {
+      return NextResponse.json(
+        { error: coordsResult.error },
+        { status: 400 }
+      );
+    }
+
     const newParticipant = await prisma.participant.create({
       data: {
         id: `p_${cleanedRut.toLowerCase()}_${Date.now()}`,
@@ -391,6 +400,7 @@ export async function POST(req: NextRequest) {
         address: optStr(body.address),
         commune: optStr(body.commune),
         city: optStr(body.city),
+        ...coordsResult.data,
         nationality: optStr(body.nationality),
         ...passportResult.data,
         dietaryRestrictions: optStr(body.dietaryRestrictions),

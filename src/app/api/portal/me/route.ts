@@ -15,6 +15,7 @@ import {
 } from '@/lib/patrolMedical';
 import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
 import { parsePassportFieldsFromBody } from '@/lib/passport';
+import { parseHomeCoordinatesFromBody } from '@/lib/homeCoordinates';
 import {
   hasTerritorialInput,
   resolveTerritorialSelection,
@@ -403,6 +404,15 @@ export async function PUT(req: NextRequest) {
       );
     }
     Object.assign(updateData, passportResult.data);
+
+    const coordsResult = parseHomeCoordinatesFromBody(body);
+    if (!coordsResult.ok) {
+      return NextResponse.json(
+        { error: coordsResult.error },
+        { status: 400 }
+      );
+    }
+    Object.assign(updateData, coordsResult.data);
 
     const updated = await prisma.participant.update({
       where: { id: session.participantId },

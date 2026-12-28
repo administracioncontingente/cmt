@@ -359,6 +359,8 @@ export interface ParticipantDTO {
   address?: string | null;
   commune?: string | null;
   city?: string | null;
+  homeLatitude?: number | null;
+  homeLongitude?: number | null;
   nationality?: string | null;
   secondNationality?: string | null;
   passportType?: string | null;

@@ -17,6 +17,7 @@ import { useToast } from '@/components/ui/ToastProvider';
 import { getRoleBadgeInfo } from '@/lib/roles';
 import { STANDARD_GENDER_OPTIONS, isStandardGenderOption } from '@/lib/gender';
 import { toPassportDateInputValue } from '@/lib/passport';
+import { toCoordinateInputValue } from '@/lib/homeCoordinates';
 import { TerritorialCascadeFields } from '@/components/TerritorialCascadeFields';
 import { PassportFields } from '@/components/PassportFields';
 import type { ParticipantDTO } from '@/types/domain';
@@ -34,6 +35,8 @@ interface ProfileFormState {
   address: string;
   commune: string;
   city: string;
+  homeLatitude: string;
+  homeLongitude: string;
   nationality: string;
   secondNationality: string;
   passportType: string;
@@ -82,6 +85,8 @@ function buildFormState(p: ParticipantDTO): ProfileFormState {
     address: p.address || '',
     commune: p.commune || '',
     city: p.city || '',
+    homeLatitude: toCoordinateInputValue(p.homeLatitude),
+    homeLongitude: toCoordinateInputValue(p.homeLongitude),
     nationality: p.nationality || '',
     secondNationality: p.secondNationality || '',
     passportType: p.passportType || '',
@@ -189,6 +194,8 @@ export function ParticipantProfileForm({
           address: form.address.trim() || null,
           commune: form.commune.trim() || null,
           city: form.city.trim() || null,
+          homeLatitude: form.homeLatitude.trim() || null,
+          homeLongitude: form.homeLongitude.trim() || null,
           nationality: form.nationality.trim() || null,
           secondNationality: form.secondNationality.trim() || null,
           passportType: form.passportType.trim() || null,
@@ -481,6 +488,42 @@ export function ParticipantProfileForm({
                 value={form.city}
                 onChange={(e) => updateField('city', e.target.value)}
                 placeholder="Ej: Santiago"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-home-lat"
+                className="block font-bold text-slate-700 mb-1"
+              >
+                Latitud (domicilio)
+              </label>
+              <input
+                id="profile-home-lat"
+                type="text"
+                inputMode="decimal"
+                value={form.homeLatitude}
+                onChange={(e) => updateField('homeLatitude', e.target.value)}
+                placeholder="Ej: -33.4489"
+                className={INPUT_CLASS}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="profile-home-lon"
+                className="block font-bold text-slate-700 mb-1"
+              >
+                Longitud (domicilio)
+              </label>
+              <input
+                id="profile-home-lon"
+                type="text"
+                inputMode="decimal"
+                value={form.homeLongitude}
+                onChange={(e) => updateField('homeLongitude', e.target.value)}
+                placeholder="Ej: -70.6693"
                 className={INPUT_CLASS}
               />
             </div>

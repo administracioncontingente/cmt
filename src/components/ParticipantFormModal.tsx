@@ -17,6 +17,7 @@ import {
   type PassportFormValue,
 } from '@/components/PassportFields';
 import { toPassportDateInputValue } from '@/lib/passport';
+import { toCoordinateInputValue } from '@/lib/homeCoordinates';
 import type { EventSummary, ParticipantDTO, PaymentPlanDTO } from '@/types/domain';
 
 export interface ParticipantFormModalProps {
@@ -143,6 +144,12 @@ export function ParticipantFormModal({
   const [address, setAddress] = useState(initialData?.address || '');
   const [commune, setCommune] = useState(initialData?.commune || '');
   const [city, setCity] = useState(initialData?.city || '');
+  const [homeLatitude, setHomeLatitude] = useState(
+    toCoordinateInputValue(initialData?.homeLatitude)
+  );
+  const [homeLongitude, setHomeLongitude] = useState(
+    toCoordinateInputValue(initialData?.homeLongitude)
+  );
 
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -281,6 +288,8 @@ export function ParticipantFormModal({
         address,
         commune,
         city,
+        homeLatitude: homeLatitude.trim() || null,
+        homeLongitude: homeLongitude.trim() || null,
         passportType: passport.passportType.trim() || null,
         passportNumber: passport.passportNumber.trim().toUpperCase() || null,
         passportIssuedAt: passport.passportIssuedAt || null,
@@ -830,6 +839,42 @@ export function ParticipantFormModal({
                   value={city}
                   onChange={(e) => setCity(e.target.value)}
                   placeholder="Ej: Santiago"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-home-lat"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Latitud (domicilio)
+                </label>
+                <input
+                  id="pf-home-lat"
+                  type="text"
+                  inputMode="decimal"
+                  value={homeLatitude}
+                  onChange={(e) => setHomeLatitude(e.target.value)}
+                  placeholder="Ej: -33.4489"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="pf-home-lon"
+                  className="block text-slate-700 mb-1 font-semibold"
+                >
+                  Longitud (domicilio)
+                </label>
+                <input
+                  id="pf-home-lon"
+                  type="text"
+                  inputMode="decimal"
+                  value={homeLongitude}
+                  onChange={(e) => setHomeLongitude(e.target.value)}
+                  placeholder="Ej: -70.6693"
                   className={INPUT_CLASS}
                 />
               </div>

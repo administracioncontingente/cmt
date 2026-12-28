@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { apiErrorResponse, parseOptionalDate } from '@/lib/apiUtils';
 import { parsePassportFieldsFromBody } from '@/lib/passport';
+import { parseHomeCoordinatesFromBody } from '@/lib/homeCoordinates';
 import { cleanRut, formatRut, validateRut } from '@/lib/rut';
 import { normalizeRoleKey } from '@/lib/roles';
 import { resolveTerritorialSelection } from '@/lib/territorial';
@@ -150,6 +151,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const coordsResult = parseHomeCoordinatesFromBody(body);
+    if (!coordsResult.ok) {
+      return NextResponse.json(
+        { error: coordsResult.error },
+        { status: 400 }
+      );
+    }
+
     const created = await prisma.participant.create({
       data: {
         id: `p_${cleanedRut.toLowerCase()}_${Date.now()}`,
@@ -166,6 +175,7 @@ export async function POST(req: NextRequest) {
         address: optStr(body.address),
         commune: optStr(body.commune),
         city: optStr(body.city),
+        ...coordsResult.data,
         nationality: optStr(body.nationality) || 'Chilena',
         ...passportResult.data,
         dietaryRestrictions: optStr(body.dietaryRestrictions),
