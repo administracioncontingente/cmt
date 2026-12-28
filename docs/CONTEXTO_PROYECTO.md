@@ -139,8 +139,10 @@ La carga desde la planilla oficial de Google Sheets (`Registro Actualización Co
 
 ### 6.3 Limpieza y Normalización de Datos Detectada en BD (No Ejecutada)
 - **Nombres/apellidos ambiguos pendientes de confirmación:** los `383` casos de tildes inequívocas ya fueron corregidos; quedan pendientes de decisión del usuario los casos de posibles typos, capitalización, nombres inusuales y **apellidos duplicados** en `firstName`.
-- **Roles `IST` mal etiquetados como `Responsable de Patrulla`:** `7` participantes activos asignados a `unitName = 'IST'` y `patrolName = 'N/A'` tienen `contingentRole = 'Responsable de Patrulla'` (corregir a `IST` en `/nomina`; el endpoint `/api/portal/patrol-medical-pdf` ya rechaza `IST`/`N/A`). Además coexisten dos etiquetas para el mismo rol (`'Responsable de Patrulla'` y `'RESPONSABLE'`).
-- **Flag booleano `isPatrolLeaderAdult` y `isUnitLeader` desalineados:** mayoría de adultos responsables con `isPatrolLeaderAdult = false` y unidades sin `isUnitLeader = true`. Normalizar ambos flags en `/unidades`.
+- **Roles `IST` mal etiquetados como `Responsable de Patrulla` — CORREGIDO:** Actualmente hay **`0`** participantes activos con `unit = 'IST'` y `contingentRole = 'Responsable de Patrulla'` (antes `7`). Siguen coexistiendo dos etiquetas para APL (`86` como `'Responsable de Patrulla'` y `2` como `'RESPONSABLE'`).
+- **Patrullas sin adulto responsable y sobrecupo `11D` — CORREGIDO:** Las **`76` patrullas activas** (`01A`–`19D`) tienen ahora al menos 1 APL (`66` con `1` APL, `10` con `2` APL, **`0` sin responsable**; sobrecupo `11D` resuelto, solo resta `08D` con `11/10`).
+- **Consolidaciones de grupos ya reflejadas en BD:** *Kitshi-Manetou* (`03C`), *Pedro De Valdivia* (`03B`), *Repudauken* (`16C`/`16D`), *Santa Ines* (`15B`/`15D`) y asignación de *Equipo Zona De Los Rios* en `15D` (pendiente solo etiqueta `territorium: 'NAC' → 'EX SUR'`).
+- **Flag booleano `isPatrolLeaderAdult` y `isUnitLeader` desalineados (parcial):** `20` APL activos tienen `isPatrolLeaderAdult = true` (restan `68` por alinear) y `18` de `19` unidades aún no tienen `isUnitLeader = true`. Normalizar ambos flags en `/unidades`.
 - **RUTs con dígito verificador inválido (Módulo 11):** `3` participantes en BD (`1` `CONFIRMADO` activo y `2` `RETIRADO`).
 - **Usuario `USER` sin membresía de evento:** `1` cuenta con `role = 'USER'` y `0` registros en `EventMembership`.
 
@@ -159,7 +161,7 @@ La carga desde la planilla oficial de Google Sheets (`Registro Actualización Co
 - **Pagos históricos (`Payment` — 6.345 registros):** revisar envíos multipersona previos de Fillout no registrados vía webhook y verificar comprobantes `APPROVED` históricos.
 - **Correos e Incidencias (`EmailMessage` / `Incident`):** alinear los `36` cruces de `participantId` entre correos y tickets (`notifications@fillout.com` y correos familiares compartidos), resincronizar correos que solo tienen `snippet` y gestionar tickets abiertos / sin participante.
 - **Kit (`EventKitItem` / `ParticipantKitSize`):** limpiar talla `"37"` en `POLERA`, revisar selecciones en `RETIRADO` y regularizar activos con `uniformSize` legacy pero sin filas en `ParticipantKitSize`.
-- **Unidades, Patrullas y Módulos sin carga:** `0` registros en `EventUnit` / `EventPatrol` (las asignaciones viven en `Participant.unitName` / `patrolName`), `0` en `EventInsurancePolicy` / `ParticipantInsurance` (`/seguros`), `0` en `ParticipantLogistics` (`/logistica`).
+- **Unidades, Patrullas y Módulos sin carga:** `0` registros en `EventUnit` / `EventPatrol` (las asignaciones viven en `Participant.unitName` / `patrolName`: `19` unidades, `76` patrullas activas, `751` participantes [`665` PAX + `86` APL], `0` patrullas sin responsable y `1` sobrecupo pendiente en `08D`: `11/10`), `0` en `EventInsurancePolicy` / `ParticipantInsurance` (`/seguros`), `0` en `ParticipantLogistics` (`/logistica`).
 
 ### 6.6 Tareas Operativas, Formularios e Infraestructura Pendientes
 - **Backfill de `withdrawnAt`:** cargar fechas históricas de baja vía Excel (`Fecha Baja (AAAA-MM-DD)`) o script.
@@ -168,7 +170,7 @@ La carga desde la planilla oficial de Google Sheets (`Registro Actualización Co
 - **CRM — Corregir cruces `EmailMessage` ↔ `Incident` y atender tickets abiertos.**
 - **Activar Webhook en subformulario Fillout (`nmU7huGUkvus`):** el formulario principal (`1qPV7xVVsjus`) ya está conectado y validado contra Vercel; falta activar el webhook en el subformulario multipersona y registrar envíos previos.
 - **Activar Google Apps Script en los Google Forms reales:** pegar y activar el trigger `onFormSubmit` (`scripts/google_forms_webhook.gs`) en cada planilla de respuestas (Inscripción y Devoluciones) usando `GOOGLE_FORMS_WEBHOOK_SECRET`.
-- **Poblar Unidades y Patrullas en `/unidades` (`EventUnit`/`EventPatrol`),** asignar adultos a patrullas sin responsable y normalizar `isPatrolLeaderAdult` / `isUnitLeader`.
+- **Poblar Unidades y Patrullas en `/unidades` (`EventUnit`/`EventPatrol`)** y normalizar `isPatrolLeaderAdult` / `isUnitLeader`.
 - **Cargar Seguros (`/seguros`) y Logística (`/logistica`),** limpiar talla `"37"` en `POLERA`, corregir RUT inválido activo y asignar/eliminar cuenta `USER` sin membresía.
 - **Infraestructura (opcional — migración desde Vercel a VPS):** considerar VPS con Node 22 + Docker/Coolify o PM2 + Nginx/Caddy (no viable en hosting compartido PHP/MariaDB sin reescritura).
 
@@ -183,6 +185,13 @@ La carga desde la planilla oficial de Google Sheets (`Registro Actualización Co
 - **Correos `.con`:** `0` restantes en todas las tablas verificadas.
 - **Domicilios y coordenadas (28-12-2026):** `991 / 991` `CONFIRMADO` con `address`, `commune`, `homeLatitude` y `homeLongitude` poblados; GPS on-demand (`lat`/`lon`) preservado intacto (`1` registro).
 - **Pasaportes verificados (28-12-2026):** `474 / 474` imágenes revisadas; `37` participantes corregidos atómicamente (`0` errores post-update, `0` fechas invertidas).
+
+### 6.9 Propuesta de Reorganización de Patrullas y Unidades (`reorganiza` — Corte 28-12-2026, Pendiente de Aplicar)
+- **Skill creada:** `reorganiza` (para ejecutar auditorías y propuestas recurrentes sin modificar la BD).
+- **Planilla de propuesta (5 pestañas):** [Propuesta Reordenamiento WSJ 2027 — Corte 28-12-2026](https://docs.google.com/spreadsheets/d/1HFkidttW5rwURpg_cAr-OM4kca4PSd64Lo5k-xBB-Kk/edit) (`Resumen`, `Movimientos Propuestos`, `Estado por Patrulla`, `Pendientes y Sin Tocar` y `Confirmados (Resultado)` con los `991` registros `CONFIRMADO`).
+- **Resumen de la propuesta (NO aplicada en BD):** `19` acciones físicas (`15` reubicaciones: `6` cambio de unidad / `9` solo patrulla + `4` nuevas asignaciones de `CHL00` de *Universidad Austral De Chile*) y `3` correcciones solo de etiqueta `territorium = 'NAC'` (`1` en `15D` con alertas de accesibilidad que NO se mueve físicamente, `1` en `07D`, `1` en `08D`).
+- **Restricciones cumplidas:** `0` patrullas >10 (resuelve `08D`), `0` APL/IST/CMT movidos, `0` PAX con alertas médicas/accesibilidad movidos, `0` hermanos separados, `0` PAX activos en `NAC` o sin patrulla (excluyendo `2` `BAJA`). Quedan documentados aparte `2` APL en `unit = 'CAMBIO'`, `10` `IST/CMT` en `NAC` y `1` diferencia de texto de zona en *Mallinckrodt* `13B` (`De Los Lagos` vs. `Reloncavi`).
+- **Mejora de cohesión:** pares mismo distrito `2.099/5.467 → 2.116/5.498` (patrulla/unidad), pares misma zona `2.205/6.382 → 2.222/6.416`, patrullas extra `9 → 7`, PAX aislados `10 → 7`.
 
 ---
 
