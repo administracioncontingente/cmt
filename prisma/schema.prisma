@@ -70,6 +70,7 @@ model Event {
   units                 EventUnit[]
   refundRequests        RefundRequest[]
   locationRequests      LocationRequest[]
+  idCards               ParticipantIdCard[]
 }
 
 model EventMembership {
@@ -284,6 +285,7 @@ model Participant {
   insurance              ParticipantInsurance?
   logistics              ParticipantLogistics?
   refundRequests         RefundRequest[]
+  idCard                 ParticipantIdCard?
 
   // Geolocalización On-Demand (última ubicación compartida)
   lat                  Float?
@@ -515,6 +517,21 @@ model PaymentReceipt {
   sizeBytes Int
   content   Bytes
   createdAt DateTime @default(now())
+
+  @@index([eventId])
+}
+
+model ParticipantIdCard {
+  id            String      @id @default(cuid())
+  eventId       String
+  event         Event       @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  participantId String      @unique
+  participant   Participant @relation(fields: [participantId], references: [id], onDelete: Cascade)
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  content       Bytes
+  createdAt     DateTime    @default(now())
 
   @@index([eventId])
 }

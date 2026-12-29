@@ -97,7 +97,8 @@ export async function proxy(req: NextRequest) {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith('/api/receipts')) {
+  const isIdCardPath = /^\/api\/participants\/[^/]+\/id-card\/?$/.test(pathname);
+  if (pathname.startsWith('/api/receipts') || isIdCardPath) {
     if (await isAuthorizedForReceipt(req)) {
       return NextResponse.next();
     }
