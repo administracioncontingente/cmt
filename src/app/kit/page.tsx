@@ -19,11 +19,13 @@ import {
   RefreshCw,
   Search,
   Shirt,
+  Trash2,
   Users,
   X,
 } from 'lucide-react';
 import { AppShell, useAppShell } from '@/components/AppShell';
 import { ParticipantDetailModal } from '@/components/ParticipantDetailModal';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { useToast } from '@/components/ui/ToastProvider';
 import { formatParticipantDisplayName } from '@/lib/participantName';
 import type {
@@ -236,11 +238,17 @@ function KitWorkspace() {
   const [formSortOrder, setFormSortOrder] = useState('1');
   const [savingItem, setSavingItem] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{
+    item: EventKitItemDTO;
+    activeSelectionsCount: number;
+  } | null>(null);
+  const [deletingItem, setDeletingItem] = useState(false);
   const itemDialogRef = useRef<HTMLDivElement>(null);
 
   const canManageKit = Boolean(
     permissions?.isEventAdmin || permissions?.canEditParticipants
   );
+  const canDeleteKit = Boolean(permissions?.isEventAdmin);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -299,17 +307,17 @@ function KitWorkspace() {
   }, [eventVersion, reloadTick, includeInactive]);
 
   const handleCloseModal = useCallback(() => {
-    if (savingItem) return;
+    if (savingItem || deletingItem) return;
     setModalOpen(false);
     setEditingItem(null);
     setModalError(null);
-  }, [savingItem]);
+  }, [savingItem, deletingItem]);
 
   useDialogA11y({
     isOpen: modalOpen,
     onClose: handleCloseModal,
     containerRef: itemDialogRef,
-    disabled: savingItem,
+    disabled: savingItem || deletingItem || Boolean(deleteTarget),
   });
 
   const handleReload = useCallback(() => {
@@ -458,6 +466,61 @@ function KitWorkspace() {
       setSavingItem(false);
     }
   };
+
+  const openDeleteConfirm = useCallback(
+    (item: EventKitItemDTO, activeSelectionsCount: number) => {
+      setDeleteTarget({ item, activeSelectionsCount });
+    },
+    []
+  );
+
+  const handleConfirmDelete = useCallback(async () => {
+    if (!deleteTarget) return;
+    const { item } = deleteTarget;
+    setDeletingItem(true);
+    try {
+      const res = await fetch(
+        `/api/kit?id=${encodeURIComponent(item.id)}`,
+        { method: 'DELETE' }
+      );
+      const body = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        removedSelectionsCount?: number;
+      };
+      if (!res.ok) {
+        throw new Error(
+          body.error || 'No se pudo eliminar la prenda del kit'
+        );
+      }
+
+      const removed = body.removedSelectionsCount ?? 0;
+      const detail =
+        removed > 0
+          ? ` Se eliminaron ${removed} ${removed === 1 ? 'selección de talla asociada' : 'selecciones de talla asociadas'}.`
+          : '';
+      toast.success(
+        `Prenda "${item.name}" eliminada del catálogo.${detail}`,
+        'Prenda eliminada'
+      );
+
+      setDeleteTarget(null);
+      if (editingItem?.id === item.id) {
+        setModalOpen(false);
+        setEditingItem(null);
+        setModalError(null);
+      }
+      setReloadTick((t) => t + 1);
+      void refreshStats();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Error al eliminar la prenda del kit';
+      toast.error(msg, 'Error al eliminar');
+    } finally {
+      setDeletingItem(false);
+    }
+  }, [deleteTarget, editingItem, refreshStats, toast]);
 
   const supplierItems = useMemo<KitItemSummaryDTO[]>(() => {
     const byId = new Map<string, KitItemSummaryDTO>();
@@ -1026,15 +1089,35 @@ function KitWorkspace() {
                             )}
                           </div>
 
-                          {canManageKit && (
-                            <button
-                              type="button"
-                              onClick={() => openEditModal(item)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#EEF2FF] hover:bg-[#001558] text-[#001558] hover:text-white border border-[#001558]/20 text-[11px] font-bold transition-colors shrink-0 cursor-pointer"
-                            >
-                              <Pencil className="w-3 h-3" />
-                              <span>Editar prenda</span>
-                            </button>
+                          {(canManageKit || canDeleteKit) && (
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              {canManageKit && (
+                                <button
+                                  type="button"
+                                  onClick={() => openEditModal(item)}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#EEF2FF] hover:bg-[#001558] text-[#001558] hover:text-white border border-[#001558]/20 text-[11px] font-bold transition-colors cursor-pointer"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                  <span>Editar prenda</span>
+                                </button>
+                              )}
+                              {canDeleteKit && (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openDeleteConfirm(
+                                      item,
+                                      entry.totalConfirmedParticipants
+                                    )
+                                  }
+                                  aria-label={`Eliminar prenda ${item.name}`}
+                                  title="Eliminar prenda"
+                                  className="inline-flex items-center justify-center p-1.5 rounded-xl bg-white hover:bg-red-50 text-red-600 hover:text-red-700 border border-red-200 transition-colors cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              )}
+                            </div>
                           )}
                         </div>
 
@@ -1412,7 +1495,7 @@ function KitWorkspace() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#001558]/40 backdrop-blur-xs"
           onClick={(e) => {
-            if (e.target === e.currentTarget && !savingItem) {
+            if (e.target === e.currentTarget && !savingItem && !deletingItem) {
               handleCloseModal();
             }
           }}
@@ -1444,7 +1527,7 @@ function KitWorkspace() {
               <button
                 type="button"
                 onClick={handleCloseModal}
-                disabled={savingItem}
+                disabled={savingItem || deletingItem}
                 aria-label="Cerrar modal"
                 className="p-2 rounded-lg text-white/75 hover:text-white hover:bg-white/10 transition-colors disabled:opacity-50 cursor-pointer"
               >
@@ -1641,30 +1724,77 @@ function KitWorkspace() {
                 </label>
               </div>
 
-              <div className="pt-4 border-t border-slate-200 flex items-center justify-end gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleCloseModal}
-                  disabled={savingItem}
-                  className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
-                >
-                  Cancelar
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingItem}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-extrabold transition-colors shadow-xs disabled:opacity-60 cursor-pointer"
-                >
-                  {savingItem && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>
-                    {editingItem ? 'Guardar Cambios' : 'Crear Prenda'}
-                  </span>
-                </button>
+              <div className="pt-4 border-t border-slate-200 flex items-center justify-between gap-2.5">
+                <div>
+                  {canDeleteKit && editingItem && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const activeCount =
+                          supplierItems.find(
+                            (e) => e.item.id === editingItem.id
+                          )?.totalConfirmedParticipants ?? 0;
+                        openDeleteConfirm(editingItem, activeCount);
+                      }}
+                      disabled={savingItem || deletingItem}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Eliminar</span>
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={handleCloseModal}
+                    disabled={savingItem || deletingItem}
+                    className="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={savingItem || deletingItem}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#001558] hover:bg-[#0b2370] text-white text-xs font-extrabold transition-colors shadow-xs disabled:opacity-60 cursor-pointer"
+                  >
+                    {savingItem && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>
+                      {editingItem ? 'Guardar Cambios' : 'Crear Prenda'}
+                    </span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>
         </div>
       )}
+
+      {/* Confirmation Dialog: Delete Kit Item */}
+      <ConfirmDialog
+        isOpen={deleteTarget !== null}
+        title="Eliminar prenda del kit"
+        description={
+          deleteTarget
+            ? deleteTarget.activeSelectionsCount > 0
+              ? `¿Estás seguro de eliminar permanentemente la prenda "${deleteTarget.item.name}" (${deleteTarget.item.code})? Se eliminarán las tallas registradas de ${deleteTarget.activeSelectionsCount} ${
+                  deleteTarget.activeSelectionsCount === 1
+                    ? 'participante activo'
+                    : 'participantes activos'
+                } (y también las de participantes retirados, si existen). Si solo quieres ocultarla del portal sin perder datos, desactiva «Prenda activa en el evento» al editarla.`
+              : `¿Estás seguro de eliminar permanentemente la prenda "${deleteTarget.item.name}" (${deleteTarget.item.code})? No tiene tallas registradas por participantes activos (si existen selecciones de participantes retirados, también se eliminarán). Esta acción no se puede deshacer.`
+            : ''
+        }
+        confirmLabel="Sí, eliminar"
+        cancelLabel="Cancelar"
+        variant="danger"
+        loading={deletingItem}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (!deletingItem) setDeleteTarget(null);
+        }}
+      />
 
       {/* Participant Detail Modal (opens directly in Logistics tab) */}
       {selectedParticipantId && (
