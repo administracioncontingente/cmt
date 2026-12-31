@@ -155,12 +155,12 @@ SELECT
   TRIM(CONCAT_WS(' ', NULLIF(TRIM(b."lastName"), ''), NULLIF(TRIM(b."secondLastName"), ''))) AS "Last Name",
   '' AS "Surname at birth (former family name(s))",
   COALESCE(NULLIF(TRIM(b."chosenName"), ''), TRIM(b."firstName")) AS "Known as name",
-  COALESCE(NULLIF(TRIM(b."motherFirstName"), ''), '') AS "Mother's First Name",
-  COALESCE(NULLIF(TRIM(b."fatherFirstName"), ''), '') AS "Father's First Name",
-  COALESCE(NULLIF(TRIM(b."motherLastName"), ''), '') AS "Mother's surname at birth",
+  COALESCE(NULLIF(TRIM(b."motherFirstName"), ''), 'N/A') AS "Mother's First Name",
+  COALESCE(NULLIF(TRIM(b."fatherFirstName"), ''), 'N/A') AS "Father's First Name",
+  COALESCE(NULLIF(TRIM(b."motherLastName"), ''), NULLIF(TRIM(b."secondLastName"), ''), 'N/A') AS "Mother's surname at birth",
   -- 13-19. Nacimiento, género, nacionalidad, RUT
   COALESCE(TO_CHAR(b."birthDate", 'DD/MM/YYYY'), '') AS "Date of Birth (dd.mm.yyy) [dd/MM/yyyy]",
-  COALESCE(NULLIF(TRIM(b."birthPlace"), ''), NULLIF(TRIM(b.event_data ->> 'visaBirthPlace'), ''), NULLIF(TRIM(b."city"), ''), '') AS "Place of Birth",
+  COALESCE(NULLIF(TRIM(b."birthPlace"), ''), NULLIF(TRIM(b.event_data ->> 'visaBirthPlace'), ''), NULLIF(TRIM(b."city"), ''), NULLIF(TRIM(b."commune"), ''), 'Santiago') AS "Place of Birth",
   b.birth_country_en AS "Country of birth",
   CASE
     WHEN LOWER(COALESCE(b."gender", '')) LIKE 'femenin%' THEN 'Female'
@@ -215,21 +215,21 @@ SELECT
   '' AS "AC - Email address",
   -- 32-48. Idiomas (Nativo, Inglés, Francés, Español, Árabe) desde eventData (con fallback)
   'Spanish' AS "What is your native language?",
-  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'reading'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'reading'), ''), NULLIF(TRIM(b."englishFluency"), '')), 'NONE')
     WHEN 'NONE' THEN 'Not reading'
-    ELSE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'reading'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+    ELSE b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'reading'), ''), NULLIF(TRIM(b."englishFluency"), ''))
   END AS "English reading proficiency",
-  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'writing'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'writing'), ''), NULLIF(TRIM(b."englishFluency"), '')), 'NONE')
     WHEN 'NONE' THEN 'Not writing'
-    ELSE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'writing'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+    ELSE b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'writing'), ''), NULLIF(TRIM(b."englishFluency"), ''))
   END AS "English writing proficiency",
-  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'speaking'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'speaking'), ''), NULLIF(TRIM(b."englishFluency"), '')), 'NONE')
     WHEN 'NONE' THEN 'Not speaking'
-    ELSE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'speaking'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+    ELSE b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'speaking'), ''), NULLIF(TRIM(b."englishFluency"), ''))
   END AS "English speaking proficiency",
-  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'listening'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+  CASE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'listening'), ''), NULLIF(TRIM(b."englishFluency"), '')), 'NONE')
     WHEN 'NONE' THEN 'Not Listening'
-    ELSE COALESCE(b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'listening'), ''), NULLIF(TRIM(b."englishFluency"), '')), '')
+    ELSE b.mcer_map ->> COALESCE(NULLIF(TRIM(b.event_data -> 'englishProficiency' ->> 'listening'), ''), NULLIF(TRIM(b."englishFluency"), ''))
   END AS "English listening proficiency",
   CASE COALESCE(b.mcer_map ->> NULLIF(TRIM(b.event_data -> 'frenchProficiency' ->> 'reading'), ''), 'NONE')
     WHEN 'NONE' THEN 'Not reading'
@@ -440,7 +440,7 @@ SELECT
   END AS "Do you need a Visa to enter Poland?",
   -- 82-105. Visa Information (eventData para solicitantes/titulares de visa + datos base)
   '' AS "Visa Information",
-  COALESCE(NULLIF(TRIM(b.event_data ->> 'visaBirthPlace'), ''), NULLIF(TRIM(b."birthPlace"), ''), NULLIF(TRIM(b."city"), ''), '') AS "Place of Birth (town/city)",
+  COALESCE(NULLIF(TRIM(b.event_data ->> 'visaBirthPlace'), ''), NULLIF(TRIM(b."birthPlace"), ''), NULLIF(TRIM(b."city"), ''), NULLIF(TRIM(b."commune"), ''), 'Santiago') AS "Place of Birth (town/city)",
   b.birth_country_en AS "Country of Birth",
   CASE
     WHEN b.nat_birth_raw IS NULL OR LOWER(b.nat_birth_raw) ~ '^(no|na|n/a|lo mismo)$' THEN ''
