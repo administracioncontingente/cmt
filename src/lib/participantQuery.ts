@@ -7,6 +7,13 @@ import {
 } from '@/lib/finance';
 import { buildRoleWhereClause } from '@/lib/roles';
 import { cleanRut } from '@/lib/rut';
+import {
+  PARTICIPANT_SEARCH_SELECT,
+  looksLikeRutQuery,
+  matchesPreparedParticipantSearch,
+  prepareParticipantSearch,
+  tokenizeSearchQuery,
+} from '@/lib/participantSearch';
 
 export interface ParticipantMedicalFilterFlags {
   completionStatus?: string | null;
@@ -74,9 +81,8 @@ export function matchesMedicalFilter(
   }
 }
 
-export function buildParticipantBaseWhere(params: {
+function buildNonSearchWhere(params: {
   eventId: string;
-  search?: string;
   role?: string;
   status?: string;
 }): Prisma.ParticipantWhereInput {
@@ -95,30 +101,94 @@ export function buildParticipantBaseWhere(params: {
     where.status = status;
   }
 
+  return where;
+}
+
+export function buildParticipantBaseWhere(params: {
+  eventId: string;
+  search?: string;
+  role?: string;
+  status?: string;
+}): Prisma.ParticipantWhereInput {
+  const where = buildNonSearchWhere(params);
+
   const search = params.search?.trim() || '';
   if (search) {
-    const looksLikeRut = /\d/.test(search) && /^[0-9.\-\skK]+$/.test(search);
-    const rutSearchTerm = looksLikeRut ? cleanRut(search) : search;
-    where.OR = [
-      { firstName: { contains: search, mode: 'insensitive' } },
-      { lastName: { contains: search, mode: 'insensitive' } },
-      { secondLastName: { contains: search, mode: 'insensitive' } },
-      { chosenName: { contains: search, mode: 'insensitive' } },
-      { rut: { contains: search, mode: 'insensitive' } },
-      { rutClean: { contains: rutSearchTerm || search, mode: 'insensitive' } },
-      { scoutGroup: { contains: search, mode: 'insensitive' } },
-      { scoutZone: { contains: search, mode: 'insensitive' } },
-      { scoutDistrict: { contains: search, mode: 'insensitive' } },
-      { email: { contains: search, mode: 'insensitive' } },
-      { cupoCode: { contains: search, mode: 'insensitive' } },
-      { unitName: { contains: search, mode: 'insensitive' } },
-      { patrolName: { contains: search, mode: 'insensitive' } },
-      { city: { contains: search, mode: 'insensitive' } },
-      { commune: { contains: search, mode: 'insensitive' } },
-    ];
+    const parsedTokens = tokenizeSearchQuery(search);
+    const tokens = parsedTokens.length > 0 ? parsedTokens : [search];
+    where.AND = tokens.map((token) => {
+      const orClauses: Prisma.ParticipantWhereInput[] = [
+        { firstName: { contains: token, mode: 'insensitive' } },
+        { lastName: { contains: token, mode: 'insensitive' } },
+        { secondLastName: { contains: token, mode: 'insensitive' } },
+        { chosenName: { contains: token, mode: 'insensitive' } },
+        { scoutGroup: { contains: token, mode: 'insensitive' } },
+        { otherScoutGroup: { contains: token, mode: 'insensitive' } },
+        { scoutZone: { contains: token, mode: 'insensitive' } },
+        { scoutDistrict: { contains: token, mode: 'insensitive' } },
+        { email: { contains: token, mode: 'insensitive' } },
+        { passportNumber: { contains: token, mode: 'insensitive' } },
+        { cupoCode: { contains: token, mode: 'insensitive' } },
+        { unit: { contains: token, mode: 'insensitive' } },
+        { unitName: { contains: token, mode: 'insensitive' } },
+        { patrol: { contains: token, mode: 'insensitive' } },
+        { patrolName: { contains: token, mode: 'insensitive' } },
+        { patrolCode: { contains: token, mode: 'insensitive' } },
+        { unitOrPatrol: { contains: token, mode: 'insensitive' } },
+        { territorium: { contains: token, mode: 'insensitive' } },
+        { city: { contains: token, mode: 'insensitive' } },
+        { commune: { contains: token, mode: 'insensitive' } },
+      ];
+      if (looksLikeRutQuery(token)) {
+        const rutSearchTerm = cleanRut(token);
+        orClauses.push({ rut: { contains: token, mode: 'insensitive' } });
+        if (rutSearchTerm) {
+          orClauses.push({ rutClean: { contains: rutSearchTerm, mode: 'insensitive' } });
+        }
+      }
+      return { OR: orClauses };
+    });
   }
 
   return where;
+}
+
+export async function resolveParticipantWhere(params: {
+  eventId: string;
+  search?: string;
+  role?: string;
+  status?: string;
+}): Promise<{ where: Prisma.ParticipantWhereInput; isEmpty: boolean }> {
+  const baseWhere = buildNonSearchWhere(params);
+  const prepared = prepareParticipantSearch(params.search || '');
+  if (!prepared) {
+    return { where: baseWhere, isEmpty: false };
+  }
+
+  const candidates = await prisma.participant.findMany({
+    where: baseWhere,
+    select: PARTICIPANT_SEARCH_SELECT,
+  });
+
+  const matchedIds = candidates
+    .filter((candidate) => matchesPreparedParticipantSearch(candidate, prepared))
+    .map((candidate) => candidate.id);
+
+  if (matchedIds.length === 0) {
+    return { where: baseWhere, isEmpty: true };
+  }
+
+  if (matchedIds.length === candidates.length) {
+    return { where: baseWhere, isEmpty: false };
+  }
+
+  return {
+    where: {
+      ...baseWhere,
+      id: { in: matchedIds },
+    },
+    isEmpty: false,
+  };
 }
 
 /**
@@ -128,7 +198,10 @@ export function buildParticipantBaseWhere(params: {
 export async function queryFilteredParticipantsForGeolocation(
   query: ParticipantFilterQuery
 ) {
-  const where = buildParticipantBaseWhere(query);
+  const { where, isEmpty } = await resolveParticipantWhere(query);
+  if (isEmpty) {
+    return [];
+  }
 
   const participants = await prisma.participant.findMany({
     where,

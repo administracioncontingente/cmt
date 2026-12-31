@@ -317,7 +317,8 @@ export function ParticipantTable({
 
   const handleExport = () => {
     const params = new URLSearchParams();
-    if (searchTerm) params.append('search', searchTerm);
+    const trimmedSearch = searchTerm.trim();
+    if (trimmedSearch) params.append('search', trimmedSearch);
     if (roleFilter !== 'ALL') params.append('role', roleFilter);
     if (statusFilter !== 'ALL') params.append('status', statusFilter);
     if (healthFilter !== 'ALL') params.append('health', healthFilter);

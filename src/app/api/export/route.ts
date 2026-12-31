@@ -7,8 +7,8 @@ import {
   matchesHealthFilter,
 } from '@/lib/finance';
 import {
-  buildParticipantBaseWhere,
   matchesMedicalFilter,
+  resolveParticipantWhere,
 } from '@/lib/participantQuery';
 import { apiErrorResponse } from '@/lib/apiUtils';
 import {
@@ -64,42 +64,44 @@ export async function GET(req: NextRequest) {
     const health = searchParams.get('health')?.trim() || '';
     const medical = searchParams.get('medical')?.trim().toUpperCase() || '';
 
-    const where = buildParticipantBaseWhere({
+    const { where, isEmpty } = await resolveParticipantWhere({
       eventId: activeEventId,
       search,
       role,
       status,
     });
 
-    const participants = await prisma.participant.findMany({
-      where,
-      include: {
-        medicalRecord: {
-          select: {
-            completionStatus: true,
-            hasDrugAllergies: true,
-            hasSevereAllergies: true,
-            carriesEpiPen: true,
-            requiresColdChainMedication: true,
-            requiresBatteryCharging: true,
-            requiresPermanentPower: true,
-            requiresGenderNeutralBathrooms: true,
-            requiresLargerTent: true,
-            hasMobilityLimitations: true,
-            hasVisibleDisability: true,
-            hasNonVisibleDisability: true,
-            requiresPersonalCaregiver: true,
-          },
-        },
-        plan: {
+    const participants = isEmpty
+      ? []
+      : await prisma.participant.findMany({
+          where,
           include: {
-            installments: { orderBy: { installmentNumber: 'asc' } },
+            medicalRecord: {
+              select: {
+                completionStatus: true,
+                hasDrugAllergies: true,
+                hasSevereAllergies: true,
+                carriesEpiPen: true,
+                requiresColdChainMedication: true,
+                requiresBatteryCharging: true,
+                requiresPermanentPower: true,
+                requiresGenderNeutralBathrooms: true,
+                requiresLargerTent: true,
+                hasMobilityLimitations: true,
+                hasVisibleDisability: true,
+                hasNonVisibleDisability: true,
+                requiresPersonalCaregiver: true,
+              },
+            },
+            plan: {
+              include: {
+                installments: { orderBy: { installmentNumber: 'asc' } },
+              },
+            },
+            payments: true,
           },
-        },
-        payments: true,
-      },
-      orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
-    });
+          orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }],
+        });
 
     const enriched = participants.map((p) => {
       const totalAmount = resolveParticipantTargetAmount(p.targetFeeUSD, p.plan?.totalAmount);

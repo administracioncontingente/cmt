@@ -15,8 +15,8 @@ import { normalizeRoleKey } from '@/lib/roles';
 import { parsePassportFieldsFromBody } from '@/lib/passport';
 import { parseHomeCoordinatesFromBody } from '@/lib/homeCoordinates';
 import {
-  buildParticipantBaseWhere,
   matchesMedicalFilter,
+  resolveParticipantWhere,
 } from '@/lib/participantQuery';
 import {
   apiErrorResponse,
@@ -94,12 +94,23 @@ export async function GET(req: NextRequest) {
     const sortBy = parseSortField(searchParams.get('sortBy')?.trim() || null);
     const sortDir = parseSortDirection(searchParams.get('sortDir')?.trim() || null);
 
-    const where = buildParticipantBaseWhere({
+    const { where, isEmpty } = await resolveParticipantWhere({
       eventId: activeEventId,
       search,
       role,
       status,
     });
+
+    if (isEmpty) {
+      return NextResponse.json({
+        participants: [],
+        count: 0,
+        totalCount: 0,
+        page,
+        limit,
+        totalPages: 1,
+      });
+    }
 
     const participants = await prisma.participant.findMany({
       where,
