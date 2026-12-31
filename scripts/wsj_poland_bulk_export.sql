@@ -319,7 +319,11 @@ SELECT
     WHEN 'XXL' THEN 'XXL (120-128cm)'
     WHEN '2XL' THEN 'XXL (120-128cm)'
     WHEN '3XL' THEN '3XL (128-136cm)'
-    ELSE ''
+    ELSE
+      CASE
+        WHEN LOWER(COALESCE(b."gender", '')) LIKE 'femenin%' THEN 'M (96-104cm)'
+        ELSE 'L (104-112cm)'
+      END
   END AS "T-Shirt Size WSJ",
   'No' AS "Pre-selected IST for Contingent Pavilions",
   'No' AS "Pre-selected IST for Food Houses",
