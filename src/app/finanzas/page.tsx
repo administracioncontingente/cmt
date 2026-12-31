@@ -434,6 +434,29 @@ function FinanzasWorkspace() {
     void refreshStats();
   }, [refreshStats]);
 
+  const [showRecalcConfirm, setShowRecalcConfirm] = useState(false);
+  const [recalculating, setRecalculating] = useState(false);
+
+  const handleConfirmRecalculate = useCallback(async () => {
+    setRecalculating(true);
+    try {
+      const res = await fetch('/api/finanzas/recalcular', { method: 'POST' });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || 'No se pudo recalcular');
+      }
+      toast.success(
+        `Recálculo completado: ${data.updated} actualizados de ${data.checked} participantes.`
+      );
+      setShowRecalcConfirm(false);
+      handleReload();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'Error al recalcular');
+    } finally {
+      setRecalculating(false);
+    }
+  }, [toast, handleReload]);
+
   const handleConfirmVerify = useCallback(
     async (
       paymentId: string,
@@ -545,6 +568,18 @@ function FinanzasWorkspace() {
               >
                 <PlusCircle className="w-3.5 h-3.5" aria-hidden="true" />
                 <span>Registrar Pago / Grupal</span>
+              </button>
+            )}
+
+            {Boolean(permissions?.canManageFinance || permissions?.isEventAdmin) && (
+              <button
+                type="button"
+                onClick={() => setShowRecalcConfirm(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white hover:bg-[#FFFBF0] border border-slate-200 hover:border-[#FEB135] text-xs font-bold text-[#001558] transition-colors cursor-pointer"
+                title="Recalcular deuda, sobrepago y estado financiero de todos los participantes"
+              >
+                <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Recalcular pagos</span>
               </button>
             )}
 
@@ -1437,6 +1472,20 @@ function FinanzasWorkspace() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        isOpen={showRecalcConfirm}
+        title="Recalcular pagos"
+        description="Se recalcularán total pagado, deuda, sobrepago y estado financiero de todos los participantes activos a partir de sus pagos. Es idempotente y equivale al proceso diario automático."
+        confirmLabel="Sí, recalcular"
+        cancelLabel="Cancelar"
+        variant="primary"
+        loading={recalculating}
+        onConfirm={handleConfirmRecalculate}
+        onCancel={() => {
+          if (!recalculating) setShowRecalcConfirm(false);
+        }}
+      />
 
       {/* Approve Payment Confirm Dialog */}
       <ConfirmDialog
