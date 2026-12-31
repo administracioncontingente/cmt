@@ -90,6 +90,13 @@ export async function GET(req: NextRequest) {
           isUnitLeader: true,
           scoutGroup: true,
           scoutDistrict: true,
+          scoutDistrictRef: { select: { name: true } },
+          scoutGroupRef: {
+            select: {
+              name: true,
+              district: { select: { name: true } },
+            },
+          },
         },
       }),
     ]);
@@ -172,6 +179,14 @@ export async function GET(req: NextRequest) {
       }
       const uBucket = unitMap.get(uName)!;
 
+      const resolvedDistrict =
+        p.scoutDistrictRef?.name?.trim() ||
+        p.scoutGroupRef?.district?.name?.trim() ||
+        p.scoutDistrict?.trim() ||
+        null;
+      const resolvedGroup =
+        p.scoutGroupRef?.name?.trim() || p.scoutGroup?.trim() || null;
+
       const memberObj: MemberItem = {
         id: p.id,
         rut: p.rut,
@@ -183,8 +198,8 @@ export async function GET(req: NextRequest) {
         isUnitLeader: p.isUnitLeader,
         email: p.email,
         phone: p.phone,
-        scoutGroup: p.scoutGroup?.trim() || null,
-        scoutDistrict: p.scoutDistrict?.trim() || null,
+        scoutGroup: resolvedGroup,
+        scoutDistrict: resolvedDistrict,
       };
       uBucket.members.push(memberObj);
 
@@ -303,7 +318,12 @@ export async function GET(req: NextRequest) {
         rut: p.rut,
         fullName: formatParticipantDisplayName(p),
         contingentRole: p.contingentRole,
-        scoutGroup: p.scoutGroup?.trim() || null,
+        scoutGroup: p.scoutGroupRef?.name?.trim() || p.scoutGroup?.trim() || null,
+        scoutDistrict:
+          p.scoutDistrictRef?.name?.trim() ||
+          p.scoutGroupRef?.district?.name?.trim() ||
+          p.scoutDistrict?.trim() ||
+          null,
         unitName: p.unitName || p.unit || null,
         patrolName: p.patrolName || p.patrol || null,
         isUnitLeader: p.isUnitLeader,

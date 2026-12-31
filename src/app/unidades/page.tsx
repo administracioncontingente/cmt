@@ -40,26 +40,42 @@ interface UnitMemberDTO {
 interface PatrolGroupBucket {
   groupKey: string;
   groupName: string;
+  districtName: string | null;
+  displayName: string;
   members: UnitMemberDTO[];
   adultCount: number;
   hasUnitLeader: boolean;
   hasPatrolLeaderAdult: boolean;
 }
 
+function formatDistrictGroup(
+  scoutDistrict: string | null | undefined,
+  scoutGroup: string | null | undefined
+): string {
+  const district = scoutDistrict?.trim() || '';
+  const group = scoutGroup?.trim() || 'Sin Grupo';
+  return district ? `${district} - ${group}` : group;
+}
+
 function groupPatrolMembers(members: UnitMemberDTO[]): PatrolGroupBucket[] {
   const map = new Map<string, PatrolGroupBucket>();
   for (const m of members) {
+    const districtName = m.scoutDistrict?.trim() || null;
     const groupName = m.scoutGroup?.trim() || 'Sin Grupo';
-    const existing = map.get(groupName);
+    const displayName = formatDistrictGroup(districtName, groupName);
+    const groupKey = `${districtName || ''}::${groupName}`;
+    const existing = map.get(groupKey);
     if (existing) {
       existing.members.push(m);
       if (m.isAdult) existing.adultCount++;
       if (m.isUnitLeader) existing.hasUnitLeader = true;
       if (m.isPatrolLeaderAdult) existing.hasPatrolLeaderAdult = true;
     } else {
-      map.set(groupName, {
-        groupKey: groupName,
+      map.set(groupKey, {
+        groupKey,
         groupName,
+        districtName,
+        displayName,
         members: [m],
         adultCount: m.isAdult ? 1 : 0,
         hasUnitLeader: m.isUnitLeader,
@@ -72,7 +88,7 @@ function groupPatrolMembers(members: UnitMemberDTO[]): PatrolGroupBucket[] {
     const bIsNone = b.groupName === 'Sin Grupo';
     if (aIsNone && !bIsNone) return 1;
     if (!aIsNone && bIsNone) return -1;
-    return a.groupName.localeCompare(b.groupName, 'es', { sensitivity: 'base' });
+    return a.displayName.localeCompare(b.displayName, 'es', { sensitivity: 'base' });
   });
 }
 
@@ -138,6 +154,7 @@ interface UnitsResponse {
     fullName: string;
     contingentRole: string;
     scoutGroup: string | null;
+    scoutDistrict: string | null;
     unitName: string | null;
     patrolName: string | null;
     isUnitLeader: boolean;
@@ -235,6 +252,12 @@ function UnidadesContent() {
   const [expandedGroups, setExpandedGroups] = useState<Record<string, boolean>>({});
   const toggleGroup = (key: string, currentlyExpanded: boolean) => {
     setExpandedGroups((prev) => ({ ...prev, [key]: !currentlyExpanded }));
+  };
+
+  // Collapsed full units
+  const [collapsedUnits, setCollapsedUnits] = useState<Record<string, boolean>>({});
+  const toggleUnit = (unitName: string) => {
+    setCollapsedUnits((prev) => ({ ...prev, [unitName]: !prev[unitName] }));
   };
 
   // Move member / group / swap modal
@@ -476,7 +499,7 @@ function UnidadesContent() {
   ) => {
     setMoveModal({
       mode: 'group',
-      groupName: group.groupName,
+      groupName: group.displayName,
       members: group.members,
       currentUnitName,
       currentPatrolName,
@@ -513,6 +536,10 @@ function UnidadesContent() {
           normalizeSearchText(m.fullName).includes(q) ||
           normalizeSearchText(m.rut).includes(q) ||
           normalizeSearchText(m.scoutGroup || '').includes(q) ||
+          normalizeSearchText(m.scoutDistrict || '').includes(q) ||
+          normalizeSearchText(
+            formatDistrictGroup(m.scoutDistrict, m.scoutGroup)
+          ).includes(q) ||
           normalizeSearchText(m.unitName || '').includes(q) ||
           normalizeSearchText(m.patrolName || '').includes(q)
         );
@@ -666,7 +693,10 @@ function UnidadesContent() {
                 m.fullName.toLowerCase().includes(q) ||
                 m.rut.toLowerCase().includes(q) ||
                 (m.scoutGroup || '').toLowerCase().includes(q) ||
-                (m.scoutDistrict || '').toLowerCase().includes(q)
+                (m.scoutDistrict || '').toLowerCase().includes(q) ||
+                formatDistrictGroup(m.scoutDistrict, m.scoutGroup)
+                  .toLowerCase()
+                  .includes(q)
             )
         )
       );
@@ -679,6 +709,22 @@ function UnidadesContent() {
         ? prev.filter((name) => name !== unitName)
         : [...prev, unitName]
     );
+  };
+
+  const allUnitsCollapsed = useMemo(() => {
+    if (filteredUnits.length === 0) return false;
+    return filteredUnits.every((u) => Boolean(collapsedUnits[u.unitName]));
+  }, [filteredUnits, collapsedUnits]);
+
+  const handleToggleAllUnits = () => {
+    const nextCollapsed = !allUnitsCollapsed;
+    setCollapsedUnits((prev) => {
+      const next = { ...prev };
+      for (const u of filteredUnits) {
+        next[u.unitName] = nextCollapsed;
+      }
+      return next;
+    });
   };
 
   const visibleGroupKeys = useMemo(() => {
@@ -972,6 +1018,32 @@ function UnidadesContent() {
             )}
           </div>
 
+          {/* Interruptor Expandir / Contraer Unidades */}
+          <button
+            type="button"
+            role="switch"
+            aria-checked={!allUnitsCollapsed}
+            disabled={filteredUnits.length === 0}
+            onClick={handleToggleAllUnits}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer disabled:opacity-50 transition-colors"
+          >
+            <span
+              aria-hidden="true"
+              className={`relative inline-flex h-4 w-7 shrink-0 items-center rounded-full transition-colors ${
+                !allUnitsCollapsed ? 'bg-[#001558]' : 'bg-slate-300'
+              }`}
+            >
+              <span
+                className={`inline-block h-3 w-3 transform rounded-full bg-white shadow-xs transition-transform ${
+                  !allUnitsCollapsed ? 'translate-x-3.5' : 'translate-x-0.5'
+                }`}
+              />
+            </span>
+            <span>
+              {allUnitsCollapsed ? 'Expandir unidades' : 'Contraer unidades'}
+            </span>
+          </button>
+
           {/* Interruptor Expandir / Contraer Participantes */}
           <button
             type="button"
@@ -1030,6 +1102,7 @@ function UnidadesContent() {
             filterMode === 'UNASSIGNED'
               ? unit.patrols.filter((p) => !p.isAssignedPatrol && p.memberCount > 0)
               : unit.patrols;
+          const isUnitCollapsed = Boolean(collapsedUnits[unit.unitName]);
 
           return (
           <div
@@ -1039,45 +1112,70 @@ function UnidadesContent() {
             }`}
           >
             <div
-              className={`p-4 border-b flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 ${
+              className={`p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 ${
+                isUnitCollapsed ? '' : 'border-b'
+              } ${
                 !unit.isAssignedUnit
                   ? 'bg-amber-50/70 border-amber-200'
                   : 'bg-[#001558]/[0.03] border-slate-200'
               }`}
             >
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-base font-black text-[#001558]">
-                    {unit.code ? `${unit.code} — ` : ''}
-                    {unit.unitName}
-                  </h2>
-                  {unit.territorium && (
-                    <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EEF2FF] text-[#001558]">
-                      {unit.territorium}
+              <button
+                type="button"
+                onClick={() => toggleUnit(unit.unitName)}
+                aria-expanded={!isUnitCollapsed}
+                aria-label={`${isUnitCollapsed ? 'Expandir' : 'Contraer'} unidad ${unit.unitName}`}
+                className="flex items-start gap-2 min-w-0 flex-1 text-left cursor-pointer group"
+              >
+                {isUnitCollapsed ? (
+                  <ChevronRight className="w-5 h-5 text-slate-500 group-hover:text-[#001558] shrink-0 mt-0.5 transition-colors" />
+                ) : (
+                  <ChevronDown className="w-5 h-5 text-slate-500 group-hover:text-[#001558] shrink-0 mt-0.5 transition-colors" />
+                )}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span
+                      role="heading"
+                      aria-level={2}
+                      className="text-base font-black text-[#001558] group-hover:underline"
+                    >
+                      {unit.code ? `${unit.code} — ` : ''}
+                      {unit.unitName}
                     </span>
-                  )}
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
-                    {unit.memberCount} integrantes ({unit.adultCount} adultos)
-                  </span>
-                  {!unit.isAssignedUnit && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
-                      Pendiente de asignar unidad
+                    {unit.territorium && (
+                      <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-[#EEF2FF] text-[#001558]">
+                        {unit.territorium}
+                      </span>
+                    )}
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
+                      {unit.memberCount} integrantes ({unit.adultCount} adultos)
                     </span>
-                  )}
-                  {unit.isAssignedUnit && !unit.unitLeader && (
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
-                      Sin Responsable de Unidad
-                    </span>
+                    {isUnitCollapsed && (
+                      <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-white border border-slate-200 text-slate-600">
+                        {patrolsToRender.length}{' '}
+                        {patrolsToRender.length === 1 ? 'patrulla' : 'patrullas'}
+                      </span>
+                    )}
+                    {!unit.isAssignedUnit && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
+                        Pendiente de asignar unidad
+                      </span>
+                    )}
+                    {unit.isAssignedUnit && !unit.unitLeader && (
+                      <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 border border-amber-200">
+                        Sin Responsable de Unidad
+                      </span>
+                    )}
+                  </div>
+                  {unit.unitLeader && (
+                    <p className="text-xs text-emerald-800 font-semibold mt-1 flex items-center gap-1">
+                      <Shield className="w-3.5 h-3.5" />
+                      Responsable de Unidad: <strong>{unit.unitLeader.fullName}</strong> (
+                      {unit.unitLeader.rut})
+                    </p>
                   )}
                 </div>
-                {unit.unitLeader && (
-                  <p className="text-xs text-emerald-800 font-semibold mt-1 flex items-center gap-1">
-                    <Shield className="w-3.5 h-3.5" />
-                    Responsable de Unidad: <strong>{unit.unitLeader.fullName}</strong> (
-                    {unit.unitLeader.rut})
-                  </p>
-                )}
-              </div>
+              </button>
 
               {canManage && unit.isAssignedUnit && (
                 <div className="flex flex-wrap items-center gap-2">
@@ -1167,6 +1265,7 @@ function UnidadesContent() {
               )}
             </div>
 
+            {!isUnitCollapsed && (
             <div className="p-4 space-y-3">
               {patrolsToRender.length === 0 ? (
                 <p className="text-xs text-slate-500">
@@ -1343,7 +1442,7 @@ function UnidadesContent() {
                                   <ChevronRight className="w-3.5 h-3.5 text-slate-500 shrink-0" />
                                 )}
                                 <span className="font-bold text-[#001558] truncate">
-                                  {group.groupName}
+                                  {group.displayName}
                                 </span>
                                 <span className="px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-semibold shrink-0">
                                   {count} {count === 1 ? 'participante' : 'participantes'}
@@ -1371,8 +1470,8 @@ function UnidadesContent() {
                                       pt.patrolName
                                     )
                                   }
-                                  title={`Mover a todos los integrantes del grupo ${group.groupName} (${count}) a otra unidad/patrulla`}
-                                  aria-label={`Mover grupo ${group.groupName} (${count} integrantes) a otra unidad o patrulla`}
+                                  title={`Mover a todos los integrantes del grupo ${group.displayName} (${count}) a otra unidad/patrulla`}
+                                  aria-label={`Mover grupo ${group.displayName} (${count} integrantes) a otra unidad o patrulla`}
                                   className="p-1 rounded hover:bg-[#EEF2FF] text-slate-500 hover:text-[#001558] cursor-pointer transition-colors shrink-0"
                                 >
                                   <ArrowRightLeft className="w-3.5 h-3.5" />
@@ -1434,6 +1533,7 @@ function UnidadesContent() {
                 ))
               )}
             </div>
+            )}
           </div>
           );
         })}
@@ -1837,7 +1937,9 @@ function UnidadesContent() {
                               </p>
                               <p className="text-[11px] text-slate-500 truncate">
                                 {c.rut}
-                                {c.scoutGroup ? ` · ${c.scoutGroup}` : ''}
+                                {c.scoutGroup || c.scoutDistrict
+                                  ? ` · ${formatDistrictGroup(c.scoutDistrict, c.scoutGroup)}`
+                                  : ''}
                               </p>
                               <p className="text-[11px] font-medium text-slate-600 truncate">
                                 {cUnit} • {cPatrol}
