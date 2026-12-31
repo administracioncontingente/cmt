@@ -198,7 +198,7 @@ SELECT
   '' AS "Address 2",
   COALESCE(b."city", b."commune", '') AS "City",
   COALESCE(b."commune", b."scoutZone", '') AS "State County",
-  '' AS "Postcode",
+  COALESCE(b."postcode", '') AS "Postcode",
   'Chile' AS "Country",
   COALESCE(b."email", '') AS "Email Address / Adresse e-mail",
   CASE
