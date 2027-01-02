@@ -453,6 +453,12 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Abre Chromium visible para iniciar sesión en vivo (conserva sessionStorage y evita errores de sesión ASP.NET).",
     )
+    parser.add_argument(
+        "--cdp-url",
+        type=str,
+        default=None,
+        help="Conecta a un Chrome real ya abierto con depuración remota (ej: http://127.0.0.1:9222).",
+    )
     return parser.parse_args()
 
 
@@ -461,10 +467,10 @@ def main() -> int:
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    if not args.interactive_login and not AUTH_STATE_PATH.exists():
+    if not args.interactive_login and not args.cdp_url and not AUTH_STATE_PATH.exists():
         print(
             f"[ERROR] No se encontró {AUTH_STATE_PATH}.\n"
-            "Ejecuta primero: python web_sync/01_save_session.py (o usa --interactive-login).",
+            "Ejecuta primero: python web_sync/01_save_session.py (o usa --interactive-login / --cdp-url).",
             file=sys.stderr,
         )
         return 1
@@ -523,30 +529,50 @@ def main() -> int:
     with sync_playwright() as p:
         use_headed = args.headed or args.interactive_login
         active_team_url = TEAM_SEARCH_URL
-        browser = p.chromium.launch(headless=not use_headed)
-        if args.interactive_login:
-            context = browser.new_context()
-            page = context.new_page()
-            page.set_default_timeout(ACTION_TIMEOUT_MS)
-            page.goto(LOGIN_URL, wait_until="domcontentloaded")
-            print("\nInicia sesión en Chromium y navega hasta ver el buscador de participantes:")
-            print(f"  {TEAM_SEARCH_URL}")
-            input(">>> Cuando ya veas la lista/buscador sin errores, presiona ENTER para continuar... ")
-            print("[DEBUG] Pestañas abiertas:", [pg.url for pg in context.pages])
-            for pg in reversed(context.pages):
-                if "/registration/team" in pg.url.lower():
-                    page = pg
-                    page.set_default_timeout(ACTION_TIMEOUT_MS)
-                    active_team_url = page.url
-                    print(f"[INFO] Reutilizando pestaña activa del buscador: {active_team_url}")
-                    break
+        owns_browser = not bool(args.cdp_url)
+
+        if args.cdp_url:
+            print(f"[INFO] Conectando a Chrome real vía CDP: {args.cdp_url}")
+            browser = p.chromium.connect_over_cdp(args.cdp_url)
+            all_pages = [pg for ctx in browser.contexts for pg in ctx.pages]
+            if not all_pages:
+                context = browser.contexts[0] if browser.contexts else browser.new_context()
+                page = context.new_page()
             else:
-                print(f"[DEBUG] URL activa al presionar ENTER: {page.url}")
-            context.storage_state(path=str(AUTH_STATE_PATH))
-        else:
-            context = browser.new_context(storage_state=str(AUTH_STATE_PATH))
-            page = context.new_page()
+                page = all_pages[-1]
+                for pg in reversed(all_pages):
+                    if "/registration/team" in pg.url.lower():
+                        page = pg
+                        active_team_url = page.url
+                        break
             page.set_default_timeout(ACTION_TIMEOUT_MS)
+            print(f"[INFO] Pestañas detectadas: {[pg.url for pg in all_pages]}")
+            print(f"[INFO] Usando pestaña: {page.url}")
+        else:
+            browser = p.chromium.launch(headless=not use_headed)
+            if args.interactive_login:
+                context = browser.new_context()
+                page = context.new_page()
+                page.set_default_timeout(ACTION_TIMEOUT_MS)
+                page.goto(LOGIN_URL, wait_until="domcontentloaded")
+                print("\nInicia sesión en Chromium y navega hasta ver el buscador de participantes:")
+                print(f"  {TEAM_SEARCH_URL}")
+                input(">>> Cuando ya veas la lista/buscador sin errores, presiona ENTER para continuar... ")
+                print("[DEBUG] Pestañas abiertas:", [pg.url for pg in context.pages])
+                for pg in reversed(context.pages):
+                    if "/registration/team" in pg.url.lower():
+                        page = pg
+                        page.set_default_timeout(ACTION_TIMEOUT_MS)
+                        active_team_url = page.url
+                        print(f"[INFO] Reutilizando pestaña activa del buscador: {active_team_url}")
+                        break
+                else:
+                    print(f"[DEBUG] URL activa al presionar ENTER: {page.url}")
+                context.storage_state(path=str(AUTH_STATE_PATH))
+            else:
+                context = browser.new_context(storage_state=str(AUTH_STATE_PATH))
+                page = context.new_page()
+                page.set_default_timeout(ACTION_TIMEOUT_MS)
 
         try:
             for idx, item in enumerate(pending, start=1):
@@ -582,7 +608,8 @@ def main() -> int:
                 if idx < len(pending):
                     time.sleep(DELAY_BETWEEN_RECORDS_SEC)
         finally:
-            browser.close()
+            if owns_browser:
+                browser.close()
 
     print("\n=== Resumen Final (03_sync_web.py) ===")
     for key, val in counts.items():
