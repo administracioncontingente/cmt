@@ -39,6 +39,7 @@ LOGS_DIR = BASE_DIR / "logs"
 SCREENSHOTS_DIR = LOGS_DIR / "screenshots"
 OUTPUT_PATH = BASE_DIR / "data_to_sync.json"
 SKIPPED_CSV_PATH = LOGS_DIR / "skipped_validation.csv"
+EXTRACT_LOG_PATH = LOGS_DIR / "extract_log.csv"
 LAST_HASHES_PATH = LOGS_DIR / "last_synced_hashes.json"
 BASE_SQL_PATH = REPO_ROOT / "scripts" / "wsj_poland_bulk_export.sql"
 
