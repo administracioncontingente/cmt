@@ -62,28 +62,31 @@ ACTION_TIMEOUT_MS = 15_000
 #   {"by": "testid", "value": "..."}
 #   {"by": "css", "value": "..."}
 SELECTORS: dict[str, dict[str, Any]] = {
-    # Buscador de participantes (/Registration/Team)
-    "search_input": {},        # TODO: Ej: {"by": "placeholder", "value": "Search"}
-    "search_button": {},       # TODO (opcional): Ej: {"by": "role", "role": "button", "name": "Search"}
-    "edit_row_button": {},     # TODO: Botón/enlace para abrir la ficha VisitorReg del resultado
+    # Buscador de participantes (/Registration/Team) - verificado con codegen
+    "search_input": {"by": "role", "role": "spinbutton", "name": "Registration Number"},
+    "search_button": {"by": "role", "role": "button", "name": "Search"},
+    "edit_row_button": {"by": "role", "role": "link", "name": "View/Edit"},
 
-    # Ficha del participante (/Registration/Home/VisitorReg)
-    "form_ready_marker": {},   # TODO: Selector visible cuando la ficha terminó de cargar
-    "save_button": {},         # TODO: Ej: {"by": "role", "role": "button", "name": "Save"}
+    # Ficha del participante (/Registration/Home/VisitorReg) - verificado con codegen
+    "form_ready_marker": {"by": "testid", "value": "visitorreg-patrol id-textbox"},
+    "next_button": {"by": "role", "role": "button", "name": "Next "},
+    "save_button": {},         # TODO: Botón final de guardado (Submit / Save) en el último paso del wizard
     "success_indicator": {},   # TODO: Toast, alerta o mensaje de éxito tras guardar
 }
 
 # Mapeo de campos: clave en payload (columna de wsj_poland_bulk_export.sql) -> config en UI
 # Tipos soportados: "text", "select", "checkbox"
-# Ejemplo:
-#   {
-#       "payload_key": "Patrol ID",
-#       "type": "text",
-#       "selector": {"by": "label", "value": "Patrol ID"},
-#   }
 FIELD_MAPPINGS: list[dict[str, Any]] = [
-    # TODO: Agregar aquí los campos confirmados a sincronizar en la ficha VisitorReg
+    {
+        "payload_key": "Patrol ID",
+        "type": "text",
+        "selector": {"by": "testid", "value": "visitorreg-patrol id-textbox"},
+    },
+    # TODO: Agregar aquí otros campos confirmados con sus data-testid / labels de VisitorReg
 ]
+
+# Clave de búsqueda numérica en /Registration/Team (spinbutton "Registration Number")
+SEARCH_NUMBER_KEY = "Registration Number"
 
 # Clave opcional dentro de `payload` si el registro ya trae `registrationIdentifier`
 # para navegar directo a VISITOR_REG_URL_TEMPLATE sin pasar por el buscador.
@@ -225,7 +228,7 @@ def _open_participant_form(page: Page, record_id: str, payload: dict[str, Any]) 
 
         search_input = _resolve_locator(page, SELECTORS["search_input"])
         search_input.wait_for(state="visible", timeout=ACTION_TIMEOUT_MS)
-        search_term = str(payload.get("Email Address / Adresse e-mail") or record_id).strip()
+        search_term = str(payload.get(SEARCH_NUMBER_KEY) or record_id).strip()
         search_input.fill(search_term)
 
         if SELECTORS.get("search_button"):
