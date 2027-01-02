@@ -55,6 +55,12 @@ VISITOR_REG_URL_TEMPLATE = (
 TOTAL_WIZARD_TABS = 5  # Tabs 0..4
 DELAY_BETWEEN_RECORDS_SEC = 1.5
 ACTION_TIMEOUT_MS = 15_000
+REQUIRED_AUTH_COOKIE = ".Accredit"
+ASPNET_ERROR_MARKERS = (
+    "server error in '/'",
+    "object reference not set",
+    "nullreferenceexception",
+)
 
 # =============================================================================
 # SELECTORES VERIFICADOS CON `playwright codegen`
@@ -270,6 +276,32 @@ def _apply_field_value(locator: Locator, field_type: str, target_value: str) -> 
         locator.fill(target_value)
 
 
+def _has_required_auth_cookie(auth_state_path: Path) -> tuple[bool, list[str]]:
+    """Verifica que auth_state.json incluya la cookie .Accredit sin exponer valores."""
+    if not auth_state_path.exists():
+        return False, []
+    with auth_state_path.open("r", encoding="utf-8") as fh:
+        data = json.load(fh)
+    cookies = data.get("cookies", []) if isinstance(data, dict) else []
+    names = sorted({str(c.get("name")) for c in cookies if isinstance(c, dict) and c.get("name")})
+    return REQUIRED_AUTH_COOKIE in names, names
+
+
+def _assert_no_aspnet_error(page: Page) -> None:
+    """Detecta páginas de error ASP.NET (YSOD) por título o cuerpo."""
+    title_lower = (page.title() or "").lower()
+    body_lower = ""
+    try:
+        body_lower = (page.locator("body").inner_text(timeout=2_000) or "").lower()
+    except Exception:
+        pass
+    combined = f"{title_lower}\n{body_lower}"
+    if any(marker in combined for marker in ASPNET_ERROR_MARKERS):
+        raise RuntimeError(
+            f"El servidor de Accredit Solutions devolvió Server Error en: {page.url}"
+        )
+
+
 def _open_participant_form(
     page: Page,
     record_id: str,
@@ -291,10 +323,7 @@ def _open_participant_form(
                 "La sesión expiró y redirigió al login. "
                 "Vuelve a ejecutar: python web_sync/01_save_session.py"
             )
-        if "server error" in (page.title() or "").lower():
-            raise RuntimeError(
-                f"El servidor de Accredit Solutions devolvió Server Error en: {page.url}"
-            )
+        _assert_no_aspnet_error(page)
 
         search_input = _resolve_locator(page, SELECTORS["search_input"])
         search_input.wait_for(state="visible", timeout=ACTION_TIMEOUT_MS)
@@ -316,6 +345,7 @@ def _open_participant_form(
             "La sesión expiró y redirigió al login. "
             "Vuelve a ejecutar: python web_sync/01_save_session.py"
         )
+    _assert_no_aspnet_error(page)
 
     if SELECTORS.get("form_ready_marker"):
         _resolve_locator(page, SELECTORS["form_ready_marker"]).wait_for(
@@ -467,13 +497,24 @@ def main() -> int:
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    if not args.interactive_login and not args.cdp_url and not AUTH_STATE_PATH.exists():
-        print(
-            f"[ERROR] No se encontró {AUTH_STATE_PATH}.\n"
-            "Ejecuta primero: python web_sync/01_save_session.py (o usa --interactive-login / --cdp-url).",
-            file=sys.stderr,
-        )
-        return 1
+    if not args.interactive_login and not args.cdp_url:
+        if not AUTH_STATE_PATH.exists():
+            print(
+                f"[ERROR] No se encontró {AUTH_STATE_PATH}.\n"
+                "Ejecuta primero: python web_sync/01_save_session.py (o usa --interactive-login / --cdp-url).",
+                file=sys.stderr,
+            )
+            return 1
+        has_auth_cookie, cookie_names = _has_required_auth_cookie(AUTH_STATE_PATH)
+        if not has_auth_cookie:
+            print(
+                f"[ERROR] Falta la cookie de autenticación '{REQUIRED_AUTH_COOKIE}' en {AUTH_STATE_PATH}.\n"
+                f"Cookies encontradas (solo nombres): {cookie_names}\n"
+                "Importa tus cookies desde Chrome con:\n"
+                "  python web_sync/01_save_session.py --import-cookies",
+                file=sys.stderr,
+            )
+            return 1
 
     records = _load_records()
     missing_cfg = _check_configuration(records)
@@ -505,12 +546,21 @@ def main() -> int:
     if args.limit is not None:
         pending = pending[: max(0, args.limit)]
 
+    if args.cdp_url:
+        browser_mode = "Chrome real (--cdp-url)"
+    elif args.interactive_login:
+        browser_mode = "visible (--interactive-login)"
+    elif args.headed:
+        browser_mode = "visible (--headed)"
+    else:
+        browser_mode = "headless"
+
     print("=== Plan de Sincronización (03_sync_web.py) ===")
     print(f"Total en data_to_sync.json:    {len(records)}")
     print(f"Omitidos (ya sincronizados):   {skipped_already_synced}")
     print(f"A procesar en esta corrida:    {len(pending)}")
     print(f"Modo:                          {'DRY-RUN (sin guardar)' if args.dry_run else 'ESCRITURA REAL'}")
-    print(f"Navegador:                     {'visible (--headed)' if args.headed else 'headless'}")
+    print(f"Navegador:                     {browser_mode}")
 
     if not pending:
         print("No hay registros pendientes por sincronizar.")
@@ -568,7 +618,16 @@ def main() -> int:
                         break
                 else:
                     print(f"[DEBUG] URL activa al presionar ENTER: {page.url}")
-                context.storage_state(path=str(AUTH_STATE_PATH))
+                live_cookie_names = sorted(
+                    {str(c.get("name")) for c in context.cookies() if c.get("name")}
+                )
+                if REQUIRED_AUTH_COOKIE in live_cookie_names:
+                    context.storage_state(path=str(AUTH_STATE_PATH))
+                else:
+                    print(
+                        f"[AVISO] No se encontró '{REQUIRED_AUTH_COOKIE}'; "
+                        "no se sobrescribió auth_state.json."
+                    )
             else:
                 context = browser.new_context(storage_state=str(AUTH_STATE_PATH))
                 page = context.new_page()
