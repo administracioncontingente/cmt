@@ -27,7 +27,7 @@ load_dotenv(REPO_ROOT / ".env")
 
 # URL del portal WSJ 2027 Accredit Solutions (puede sobreescribirse vía .env)
 DEFAULT_LOGIN_URL = "https://wsj2027.accredit-solutions.com/Registration/Account#"
-DEFAULT_TARGET_URL = "https://wsj2027.accredit-solutions.com/Registration/Team"
+DEFAULT_TARGET_URL = "https://wsj2027.accredit-solutions.com/Registration/Team?tenantIdentifier=_vkn3-9B5EOKrDGsHJL5pQ"
 
 
 def main() -> int:

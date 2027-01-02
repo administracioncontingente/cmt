@@ -46,7 +46,7 @@ LAST_HASHES_PATH = LOGS_DIR / "last_synced_hashes.json"
 # URLS Y PARÁMETROS DEL PORTAL DESTINO
 # =============================================================================
 LOGIN_URL = "https://wsj2027.accredit-solutions.com/Registration/Account#"
-TEAM_SEARCH_URL = "https://wsj2027.accredit-solutions.com/Registration/Team"
+TEAM_SEARCH_URL = "https://wsj2027.accredit-solutions.com/Registration/Team?tenantIdentifier=_vkn3-9B5EOKrDGsHJL5pQ"
 VISITOR_REG_URL_TEMPLATE = (
     "https://wsj2027.accredit-solutions.com/Registration/Home/VisitorReg"
     "?registrationIdentifier={registration_identifier}&IsFromPrevReg=1"
