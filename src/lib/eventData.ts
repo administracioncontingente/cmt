@@ -339,6 +339,15 @@ export const WSJ_2027_CUSTOM_FIELDS_SCHEMA: EventCustomFieldDefinition[] = [
     showWhen: SCHENGEN_VISA_CONDITION,
     portalEditable: false,
   },
+  {
+    key: 'registrationNumber',
+    label: 'Registration Number',
+    section: 'Registro del Evento',
+    type: 'text',
+    placeholder: 'Ej: 12345',
+    helpText: 'Número de registro asignado en la plataforma oficial de WSJ Polonia 2027.',
+    portalEditable: false,
+  },
 ];
 
 export function isLanguageMatrixValue(
