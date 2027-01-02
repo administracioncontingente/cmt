@@ -8,6 +8,7 @@ import {
 import { apiErrorResponse } from '@/lib/apiUtils';
 import { getRequestMeta, logAudit } from '@/lib/auditLog';
 import { formatParticipantDisplayName } from '@/lib/participantName';
+import { normalizeRoleKey } from '@/lib/roles';
 
 function isAdultMember(p: {
   contingentRole: string;
@@ -68,7 +69,11 @@ export async function GET(req: NextRequest) {
         },
       }),
       prisma.participant.findMany({
-        where: { eventId, status: { not: 'RETIRADO' } },
+        where: {
+          eventId,
+          status: { not: 'RETIRADO' },
+          contingentRole: { notIn: ['IST', 'CMT'] },
+        },
         orderBy: [{ unitName: 'asc' }, { patrolName: 'asc' }, { lastName: 'asc' }],
         select: {
           id: true,
@@ -101,6 +106,18 @@ export async function GET(req: NextRequest) {
         },
       }),
     ]);
+
+    const visibleEventUnits = eventUnits.filter((eu) => {
+      const name = (eu.name || '').trim().toUpperCase();
+      return name !== 'IST' && name !== 'CMT';
+    });
+
+    const visibleParticipants = participants.filter((p) => {
+      const roleKey = normalizeRoleKey(p.contingentRole);
+      if (roleKey === 'IST' || roleKey === 'CMT') return false;
+      const unitVal = (p.unitName || p.unit || '').trim().toUpperCase();
+      return unitVal !== 'IST' && unitVal !== 'CMT';
+    });
 
     interface MemberItem {
       id: string;
@@ -139,7 +156,7 @@ export async function GET(req: NextRequest) {
     const unitMap = new Map<string, UnitBucket>();
 
     // 1. Seed from EventUnit & EventPatrol catalog first (so empty units/patrols appear too)
-    for (const eu of eventUnits) {
+    for (const eu of visibleEventUnits) {
       const patrolMap = new Map<string, PatrolBucket>();
       for (const ep of eu.patrols) {
         patrolMap.set(ep.name, {
@@ -163,7 +180,7 @@ export async function GET(req: NextRequest) {
     }
 
     // 2. Merge active participants
-    for (const p of participants) {
+    for (const p of visibleParticipants) {
       const uName = p.unitName?.trim() || p.unit?.trim() || 'Sin Unidad Asignada';
       const pName = p.patrolName?.trim() || p.patrol?.trim() || 'Sin Patrulla';
 
@@ -314,7 +331,7 @@ export async function GET(req: NextRequest) {
         unassignedMembers,
       },
       units,
-      allMembers: participants.map((p) => ({
+      allMembers: visibleParticipants.map((p) => ({
         id: p.id,
         rut: p.rut,
         fullName: formatParticipantDisplayName(p),
