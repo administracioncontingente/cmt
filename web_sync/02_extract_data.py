@@ -24,7 +24,9 @@ import json
 import os
 import re
 import sys
-import unicodedata
+import time
+import urllib.error
+import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -35,6 +37,11 @@ import psycopg2.extras
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+from chile_postcodes import lookup_commune_postcode, normalize_geo_text
+
 REPO_ROOT = BASE_DIR.parent
 LOGS_DIR = BASE_DIR / "logs"
 SCREENSHOTS_DIR = LOGS_DIR / "screenshots"
@@ -42,7 +49,13 @@ OUTPUT_PATH = BASE_DIR / "data_to_sync.json"
 SKIPPED_CSV_PATH = LOGS_DIR / "skipped_validation.csv"
 EXTRACT_LOG_PATH = LOGS_DIR / "extract_log.csv"
 LAST_HASHES_PATH = LOGS_DIR / "last_synced_hashes.json"
+POSTCODE_CACHE_PATH = LOGS_DIR / "postcode_cache.json"
 BASE_SQL_PATH = REPO_ROOT / "scripts" / "wsj_poland_bulk_export.sql"
+
+NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
+NOMINATIM_USER_AGENT = "cmt-wsj2027-web-sync/1.0 (administracioncontingente@guiasyscoutschile.cl)"
+NOMINATIM_MIN_INTERVAL_SEC = 1.05
+_last_nominatim_call_ts = 0.0
 
 # Cargar primero web_sync/.env (si existe) y luego .env del proyecto raíz
 load_dotenv(BASE_DIR / ".env")
@@ -69,46 +82,240 @@ REQUIRED_FIELDS: list[str] = [
 FIELDS_TO_SYNC: list[str] = []
 
 
-def _norm_text(value: Any) -> str:
-    """Normaliza texto para comparar direcciones/comunas sin tildes ni puntuación."""
+def _clean_postcode(value: Any) -> str:
     if value is None:
         return ""
-    text = unicodedata.normalize("NFKD", str(value))
-    text = "".join(ch for ch in text if not unicodedata.combining(ch))
-    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
-
-
-def _resolve_guardian_postcode(row: dict[str, Any]) -> str:
-    """Calcula 'Guardian - Postcode' on the fly sin modificar la BD."""
-    existing = str(row.get("Guardian - Postcode") or "").strip()
-    if existing and existing != "0":
-        return existing
-
-    pax_postcode = str(row.get("Postcode") or "").strip()
-    if not pax_postcode or pax_postcode == "0":
+    text = str(value).strip()
+    if not text or text == "0":
         return ""
-
-    guardian_addr = _norm_text(row.get("Guardian - Home address 1"))
-    pax_addr = _norm_text(row.get("Address 1"))
-    if guardian_addr and pax_addr and guardian_addr == pax_addr:
-        return pax_postcode
-
-    guardian_city = _norm_text(row.get("Guardian - City"))
-    pax_city = _norm_text(row.get("City"))
-    pax_state = _norm_text(row.get("State County"))
-    if guardian_city and guardian_city in {pax_city, pax_state}:
-        return pax_postcode
-
-    return ""
+    digits = re.sub(r"\D+", "", text)
+    return digits if digits and digits != "0" else ""
 
 
-def map_row_to_payload(row: dict[str, Any]) -> dict[str, Any]:
-    """Mapea una fila de la BD al payload que se enviará al formulario web."""
+def _load_postcode_cache() -> dict[str, dict[str, str]]:
+    if not POSTCODE_CACHE_PATH.exists():
+        return {}
+    try:
+        with POSTCODE_CACHE_PATH.open("r", encoding="utf-8") as fh:
+            data = json.load(fh)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_postcode_cache(cache: dict[str, dict[str, str]]) -> None:
+    tmp_path = POSTCODE_CACHE_PATH.with_suffix(".json.tmp")
+    with tmp_path.open("w", encoding="utf-8") as fh:
+        json.dump(cache, fh, ensure_ascii=False, indent=2, sort_keys=True)
+    tmp_path.replace(POSTCODE_CACHE_PATH)
+
+
+def _first_city_part(value: Any) -> str:
+    if value is None:
+        return ""
+    text = str(value).strip()
+    if not text:
+        return ""
+    parts = [p.strip() for p in re.split(r"\s+-\s+|,", text) if p.strip()]
+    return parts[0] if parts else text
+
+
+def _lookup_nominatim_postcode(
+    address: str,
+    city: str,
+    state: str,
+    cache: dict[str, dict[str, str]],
+    *,
+    allow_live: bool = True,
+) -> tuple[str, bool]:
+    """Consulta OpenStreetMap/Nominatim con caché local. Retorna (postcode, cache_dirty)."""
+    query_parts = [p.strip() for p in (address, city, state, "Chile") if p and p.strip()]
+    if len(query_parts) <= 1:
+        return "", False
+
+    query_text = ", ".join(query_parts)
+    cache_key = normalize_geo_text(query_text)
+    if cache_key in cache:
+        return _clean_postcode(cache[cache_key].get("postcode")), False
+
+    if not allow_live:
+        return "", False
+
+    global _last_nominatim_call_ts
+    elapsed = time.monotonic() - _last_nominatim_call_ts
+    if _last_nominatim_call_ts > 0 and elapsed < NOMINATIM_MIN_INTERVAL_SEC:
+        time.sleep(NOMINATIM_MIN_INTERVAL_SEC - elapsed)
+
+    params = urlencode(
+        {
+            "format": "json",
+            "addressdetails": 1,
+            "countrycodes": "cl",
+            "limit": 1,
+            "q": query_text,
+        }
+    )
+    req = urllib.request.Request(
+        f"{NOMINATIM_SEARCH_URL}?{params}",
+        headers={"User-Agent": NOMINATIM_USER_AGENT},
+        method="GET",
+    )
+
+    _last_nominatim_call_ts = time.monotonic()
+    try:
+        with urllib.request.urlopen(req, timeout=10) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        raw_pc = ""
+        if isinstance(payload, list) and payload:
+            addr_obj = payload[0].get("address") or {}
+            raw_pc = str(addr_obj.get("postcode") or "")
+        postcode = _clean_postcode(raw_pc)
+        cache[cache_key] = {
+            "postcode": postcode,
+            "source": "nominatim" if postcode else "none",
+            "query": query_text,
+        }
+        return postcode, True
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+        print(
+            f"[AVISO] Nominatim no respondió para '{query_text}': {type(exc).__name__}. "
+            "Se usará el código base de la comuna.",
+            file=sys.stderr,
+        )
+        return "", False
+
+
+def _resolve_postcode(
+    *,
+    existing_value: Any,
+    address: Any,
+    city: Any,
+    state: Any,
+    fallback_postcode: str,
+    fallback_addr: Any,
+    fallback_city: Any,
+    fallback_state: Any,
+    cache: dict[str, dict[str, str]],
+    allow_live: bool,
+    stats: dict[str, int],
+) -> tuple[str, bool]:
+    """Jerarquía: 1) BD existente 2) Postcode del participante si coincide 3) Nominatim 4) Base comuna."""
+    existing = _clean_postcode(existing_value)
+    if existing:
+        stats["db"] += 1
+        return existing, False
+
+    city_part = _first_city_part(city)
+    state_part = _first_city_part(state)
+    addr_str = str(address or "").strip()
+
+    if fallback_postcode:
+        norm_addr = normalize_geo_text(addr_str)
+        norm_fb_addr = normalize_geo_text(fallback_addr)
+        if norm_addr and norm_fb_addr and norm_addr == norm_fb_addr:
+            stats["participant_reuse"] += 1
+            return fallback_postcode, False
+
+        norm_city = normalize_geo_text(city_part)
+        fb_cities = {
+            normalize_geo_text(_first_city_part(fallback_city)),
+            normalize_geo_text(_first_city_part(fallback_state)),
+        } - {""}
+        if norm_city and norm_city in fb_cities:
+            stats["participant_reuse"] += 1
+            return fallback_postcode, False
+
+    nom_pc, dirty = _lookup_nominatim_postcode(
+        addr_str,
+        city_part,
+        state_part,
+        cache,
+        allow_live=allow_live,
+    )
+    if nom_pc:
+        stats["nominatim"] += 1
+        return nom_pc, dirty
+
+    commune_pc = lookup_commune_postcode(city, state)
+    if commune_pc:
+        stats["commune_fallback"] += 1
+        return commune_pc, dirty
+
+    stats["missing"] += 1
+    return "", dirty
+
+
+def map_row_to_payload(
+    row: dict[str, Any],
+    *,
+    postcode_cache: dict[str, dict[str, str]] | None = None,
+    allow_nominatim: bool = True,
+    postcode_stats: dict[str, int] | None = None,
+) -> tuple[dict[str, Any], bool]:
+    """Mapea una fila de la BD al payload enriqueciendo Postcode, Guardian y Emergency Contact."""
+    cache = postcode_cache if postcode_cache is not None else {}
+    stats = (
+        postcode_stats
+        if postcode_stats is not None
+        else {"db": 0, "participant_reuse": 0, "nominatim": 0, "commune_fallback": 0, "missing": 0}
+    )
     enriched = dict(row)
-    enriched["Guardian - Postcode"] = _resolve_guardian_postcode(enriched)
+    dirty_any = False
+
+    # 1. Postcode del participante
+    pax_pc, dirty = _resolve_postcode(
+        existing_value=enriched.get("Postcode"),
+        address=enriched.get("Address 1"),
+        city=enriched.get("City"),
+        state=enriched.get("State County"),
+        fallback_postcode="",
+        fallback_addr="",
+        fallback_city="",
+        fallback_state="",
+        cache=cache,
+        allow_live=allow_nominatim,
+        stats=stats,
+    )
+    enriched["Postcode"] = pax_pc
+    dirty_any = dirty_any or dirty
+
+    # 2. Guardian - Postcode
+    guardian_pc, dirty = _resolve_postcode(
+        existing_value=enriched.get("Guardian - Postcode"),
+        address=enriched.get("Guardian - Home address 1"),
+        city=enriched.get("Guardian - City"),
+        state=enriched.get("Guardian - State"),
+        fallback_postcode=pax_pc,
+        fallback_addr=enriched.get("Address 1"),
+        fallback_city=enriched.get("City"),
+        fallback_state=enriched.get("State County"),
+        cache=cache,
+        allow_live=allow_nominatim,
+        stats=stats,
+    )
+    enriched["Guardian - Postcode"] = guardian_pc
+    dirty_any = dirty_any or dirty
+
+    # 3. Emergency Contact - Postcode
+    ec_pc, dirty = _resolve_postcode(
+        existing_value=enriched.get("Emergency Contact - Postcode"),
+        address=enriched.get("Emergency Contact - Address 1"),
+        city=enriched.get("Emergency Contact - City"),
+        state=enriched.get("Emergency Contact - State"),
+        fallback_postcode=pax_pc,
+        fallback_addr=enriched.get("Address 1"),
+        fallback_city=enriched.get("City"),
+        fallback_state=enriched.get("State County"),
+        cache=cache,
+        allow_live=allow_nominatim,
+        stats=stats,
+    )
+    enriched["Emergency Contact - Postcode"] = ec_pc
+    dirty_any = dirty_any or dirty
+
     if FIELDS_TO_SYNC:
-        return {k: enriched.get(k) for k in FIELDS_TO_SYNC}
-    return enriched
+        return {k: enriched.get(k) for k in FIELDS_TO_SYNC}, dirty_any
+    return enriched, dirty_any
 
 
 def validate_row(
@@ -298,6 +505,11 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Omite la confirmación interactiva (usar solo tras validar el conteo).",
     )
+    parser.add_argument(
+        "--no-nominatim",
+        action="store_true",
+        help="Desactiva consultas en vivo a Nominatim (usa solo BD, caché y código base de comuna).",
+    )
     return parser.parse_args()
 
 
@@ -337,6 +549,15 @@ def main() -> int:
             raw_rows = [dict(r) for r in cur.fetchall()]
 
     last_hashes = _load_last_hashes()
+    postcode_cache = _load_postcode_cache()
+    postcode_cache_dirty = False
+    postcode_stats = {
+        "db": 0,
+        "participant_reuse": 0,
+        "nominatim": 0,
+        "commune_fallback": 0,
+        "missing": 0,
+    }
     run_ts = _utc_now_iso()
     seen_ids: set[str] = set()
     skipped_rows: list[tuple[str, str, str]] = []
@@ -351,7 +572,14 @@ def main() -> int:
             skipped_rows.append((record_id, "DUPLICATE_RECORD_ID", run_ts))
             continue
 
-        mapped = {k: _normalize_value(v) for k, v in map_row_to_payload(raw_row).items()}
+        raw_mapped, cache_changed = map_row_to_payload(
+            raw_row,
+            postcode_cache=postcode_cache,
+            allow_nominatim=not args.no_nominatim,
+            postcode_stats=postcode_stats,
+        )
+        postcode_cache_dirty = postcode_cache_dirty or cache_changed
+        mapped = {k: _normalize_value(v) for k, v in raw_mapped.items()}
         is_valid, reason = validate_row(record_id, mapped, raw_row)
         if not is_valid:
             skipped_rows.append((record_id or "<EMPTY>", reason, run_ts))
@@ -372,6 +600,9 @@ def main() -> int:
             }
         )
 
+    if postcode_cache_dirty:
+        _save_postcode_cache(postcode_cache)
+
     _append_skipped_rows(skipped_rows)
     _append_extract_log(
         user_where,
@@ -391,6 +622,12 @@ def main() -> int:
     print(f"Descartados por validación: {len(skipped_rows)}")
     print(f"Sin cambios por delta:      {skipped_unchanged}")
     print(f"Listos para sincronizar:    {len(to_sync)}")
+    print(
+        "Postcodes (BD/reuso/Nominatim/comuna/vacío): "
+        f"{postcode_stats['db']}/{postcode_stats['participant_reuse']}/"
+        f"{postcode_stats['nominatim']}/{postcode_stats['commune_fallback']}/"
+        f"{postcode_stats['missing']}"
+    )
     print(f"Salida generada:            {OUTPUT_PATH}")
     print(f"Log de extracción:          {EXTRACT_LOG_PATH}")
     if skipped_rows:
