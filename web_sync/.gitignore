@@ -1,0 +1,11 @@
+# Sesiones, credenciales y datos generados
+auth_state.json
+.env
+data_to_sync.json
+logs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
