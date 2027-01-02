@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
+import { computeAuditDiff, getRequestMeta, logAudit } from '@/lib/auditLog';
 import {
   calculateFinancialSummary,
   computeSheetSyncFields,
@@ -492,6 +493,28 @@ export async function PUT(
       return { finalParticipant: synced, sync: computed };
     });
 
+    const diff = computeAuditDiff(
+      existing as unknown as Record<string, unknown>,
+      finalParticipant as unknown as Record<string, unknown>,
+      new Set(['updatedAt', 'createdAt', 'rutClean', 'payments', 'plan', 'unit', 'patrol', 'medicalRecord', 'kitSizes', 'event', 'scoutZoneRef', 'scoutDistrictRef', 'scoutGroupRef', 'refundRequests', 'incidents', 'idCards', 'logistics'])
+    );
+    if (diff) {
+      const { ipAddress, userAgent } = getRequestMeta(req);
+      await logAudit({
+        eventId: finalParticipant.eventId ?? existing.eventId,
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        action: 'UPDATE',
+        entityType: 'Participant',
+        entityId: id,
+        source: 'UI',
+        changes: diff,
+        ipAddress,
+        userAgent,
+      });
+    }
+
     return NextResponse.json({
       participant: { ...finalParticipant, financial: sync.financial },
     });
@@ -643,6 +666,28 @@ export async function PATCH(
       return { finalParticipant: synced, sync: computed };
     });
 
+    const diff = computeAuditDiff(
+      existing as unknown as Record<string, unknown>,
+      finalParticipant as unknown as Record<string, unknown>,
+      new Set(['updatedAt', 'createdAt', 'rutClean', 'payments', 'plan', 'unit', 'patrol', 'medicalRecord', 'kitSizes', 'event', 'scoutZoneRef', 'scoutDistrictRef', 'scoutGroupRef', 'refundRequests', 'incidents', 'idCards', 'logistics'])
+    );
+    if (diff) {
+      const { ipAddress, userAgent } = getRequestMeta(req);
+      await logAudit({
+        eventId: finalParticipant.eventId ?? existing.eventId,
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        action: 'UPDATE',
+        entityType: 'Participant',
+        entityId: id,
+        source: 'UI',
+        changes: diff,
+        ipAddress,
+        userAgent,
+      });
+    }
+
     return NextResponse.json({
       participant: { ...finalParticipant, financial: sync.financial },
     });
@@ -652,7 +697,7 @@ export async function PATCH(
 }
 
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const user = await getCurrentUser();
@@ -665,7 +710,7 @@ export async function DELETE(
   try {
     const existing = await prisma.participant.findUnique({
       where: { id },
-      select: { id: true, eventId: true },
+      select: { id: true, eventId: true, rut: true, firstName: true, lastName: true, email: true, status: true },
     });
 
     if (!existing) {
@@ -690,6 +735,20 @@ export async function DELETE(
     }
 
     await prisma.participant.delete({ where: { id } });
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId: existing.eventId,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'DELETE',
+      entityType: 'Participant',
+      entityId: id,
+      source: 'UI',
+      changes: { before: existing, after: {} },
+      ipAddress,
+      userAgent,
+    });
     return NextResponse.json({ success: true, message: 'Participante eliminado' });
   } catch (error: unknown) {
     return apiErrorResponse(error, 'Error al eliminar participante', 500);

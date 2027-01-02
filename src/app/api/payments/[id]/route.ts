@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, getEventPermissions } from '@/lib/auth';
+import { computeAuditDiff, getRequestMeta, logAudit } from '@/lib/auditLog';
 import {
   apiErrorResponse,
   parseOptionalDate,
@@ -37,6 +38,9 @@ async function resolveAuthorizedPayment(id: string) {
     select: {
       id: true,
       participantId: true,
+      amount: true,
+      paymentDate: true,
+      paymentMethod: true,
       receiptUrl: true,
       verificationStatus: true,
       participant: {
@@ -134,6 +138,26 @@ export async function PATCH(
 
       await recalculateParticipantSync(tx, existing.participantId);
       return updated;
+    });
+
+    const diff = computeAuditDiff(
+      existing as unknown as Record<string, unknown>,
+      updatedPayment as unknown as Record<string, unknown>,
+      new Set(['updatedAt', 'createdAt', 'registeredBy', 'participant'])
+    );
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId: existing.participant.eventId ?? null,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'VERIFY',
+      entityType: 'Payment',
+      entityId: id,
+      source: 'UI',
+      changes: diff ?? { action },
+      ipAddress,
+      userAgent,
     });
 
     return NextResponse.json({
@@ -371,6 +395,28 @@ export async function PUT(
       return updated;
     });
 
+    const diff = computeAuditDiff(
+      existing as unknown as Record<string, unknown>,
+      updatedPayment as unknown as Record<string, unknown>,
+      new Set(['updatedAt', 'createdAt', 'registeredBy', 'participant'])
+    );
+    if (diff) {
+      const { ipAddress, userAgent } = getRequestMeta(req);
+      await logAudit({
+        eventId: existing.participant.eventId ?? null,
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        action: 'UPDATE',
+        entityType: 'Payment',
+        entityId: id,
+        source: 'UI',
+        changes: diff,
+        ipAddress,
+        userAgent,
+      });
+    }
+
     return NextResponse.json({
       success: true,
       payment: updatedPayment,
@@ -390,7 +436,7 @@ export async function PUT(
  * Deletes a payment record and recalculates the participant's financial balances.
  */
 export async function DELETE(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   const { id } = await params;
@@ -398,11 +444,35 @@ export async function DELETE(
   try {
     const auth = await resolveAuthorizedPayment(id);
     if ('errorResponse' in auth) return auth.errorResponse;
-    const { existing } = auth;
+    const { user, existing } = auth;
 
     await prisma.$transaction(async (tx) => {
       await tx.payment.delete({ where: { id } });
       await recalculateParticipantSync(tx, existing.participantId);
+    });
+
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId: existing.participant.eventId ?? null,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'DELETE',
+      entityType: 'Payment',
+      entityId: id,
+      source: 'UI',
+      changes: {
+        before: {
+          participantId: existing.participantId,
+          amount: existing.amount,
+          paymentDate: existing.paymentDate,
+          paymentMethod: existing.paymentMethod,
+          verificationStatus: existing.verificationStatus,
+        },
+        after: {},
+      },
+      ipAddress,
+      userAgent,
     });
 
     return NextResponse.json({

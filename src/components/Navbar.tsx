@@ -11,6 +11,7 @@ import {
   FolderTree,
   Heart,
   HeartPulse,
+  History,
   LayoutDashboard,
   LogOut,
   Mail,
@@ -229,6 +230,31 @@ export function Navbar({ user, activeEventId, onEventChange }: NavbarProps) {
                 </Link>
               );
             })}
+            {(user.role === 'SUPER_ADMIN' ||
+              Boolean(user.eventRoles?.some((er) => er.role === 'EVENT_ADMIN'))) && (
+              <Link
+                href="/auditlog"
+                aria-current={isRouteActive('/auditlog') ? 'page' : undefined}
+                className={`relative flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold whitespace-nowrap transition-colors shrink-0 ${
+                  isRouteActive('/auditlog')
+                    ? 'bg-[#EEF2FF] text-[#001558] border-[#001558]/25 shadow-xs'
+                    : 'bg-white md:bg-transparent text-slate-600 border-slate-200 md:border-transparent hover:text-[#001558] hover:bg-white'
+                }`}
+              >
+                <History
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    isRouteActive('/auditlog') ? 'text-[#FEB135]' : 'text-slate-400'
+                  }`}
+                />
+                <span>Auditoría</span>
+                {isRouteActive('/auditlog') && (
+                  <span
+                    aria-hidden="true"
+                    className="hidden md:block absolute inset-x-3 -bottom-[1px] h-0.5 rounded-full bg-[#FEB135]"
+                  />
+                )}
+              </Link>
+            )}
           </div>
         </nav>
       )}

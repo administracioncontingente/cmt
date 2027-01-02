@@ -1292,3 +1292,26 @@ model ScoutGroup {
   @@index([districtId])
   @@index([districtId, isActive, sortOrder])
 }
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  eventId    String?
+  userId     String?
+  userEmail  String?
+  userName   String?
+  action     String   // CREATE, UPDATE, DELETE, VERIFY, TRANSFER, BULK_RECALC, etc.
+  entityType String   // Participant, Payment, KitItem, Unit, Patrol, User, etc.
+  entityId   String?
+  source     String   @default("UI") // UI, PORTAL, API, CRON, WEBHOOK
+  changes    Json?    // { before: Record<string, unknown>, after: Record<string, unknown> }
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt(sort: Desc)])
+  @@index([eventId, createdAt(sort: Desc)])
+  @@index([entityType, entityId, createdAt(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([action])
+}
+

@@ -5,6 +5,7 @@ import {
   resolveAuthorizedEventId,
 } from '@/lib/auth';
 import { apiErrorResponse } from '@/lib/apiUtils';
+import { getRequestMeta, logAudit } from '@/lib/auditLog';
 import { recalculateAllParticipantsFinancialSync } from '@/lib/paymentService';
 
 export const maxDuration = 300;
@@ -41,6 +42,25 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await recalculateAllParticipantsFinancialSync();
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'BULK_RECALC',
+      entityType: 'PaymentSync',
+      entityId: eventId,
+      source: 'UI',
+      changes: {
+        checked: result.checked,
+        updated: result.updated,
+        skippedUnchanged: result.skippedUnchanged,
+        durationMs: result.durationMs,
+      },
+      ipAddress,
+      userAgent,
+    });
     console.log(
       JSON.stringify({
         event: 'finanzas.recalculate_manual.completed',
