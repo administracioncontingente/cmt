@@ -282,11 +282,11 @@ def _open_participant_form(
         url = VISITOR_REG_URL_TEMPLATE.format(registration_identifier=direct_id)
         page.goto(url, wait_until="domcontentloaded", timeout=ACTION_TIMEOUT_MS)
     else:
-        search_input = _resolve_locator(page, SELECTORS["search_input"])
-        already_on_team = "/Registration/Team" in page.url and search_input.is_visible()
+        already_on_team = "/registration/team" in page.url.lower()
         if not already_on_team:
-            page.goto(team_url, wait_until="domcontentloaded", timeout=ACTION_TIMEOUT_MS)
-        if "/Account" in page.url:
+            print(f"[DEBUG] Navegando al buscador: {team_url} (desde {page.url})")
+            page.goto(team_url, wait_until="domcontentloaded", referer=LOGIN_URL, timeout=ACTION_TIMEOUT_MS)
+        if "/account" in page.url.lower():
             raise RuntimeError(
                 "La sesión expiró y redirigió al login. "
                 "Vuelve a ejecutar: python web_sync/01_save_session.py"
@@ -532,9 +532,16 @@ def main() -> int:
             print("\nInicia sesión en Chromium y navega hasta ver el buscador de participantes:")
             print(f"  {TEAM_SEARCH_URL}")
             input(">>> Cuando ya veas la lista/buscador sin errores, presiona ENTER para continuar... ")
-            if "/Registration/Team" in page.url:
-                active_team_url = page.url
-                print(f"[INFO] Usando URL activa del buscador: {active_team_url}")
+            print("[DEBUG] Pestañas abiertas:", [pg.url for pg in context.pages])
+            for pg in reversed(context.pages):
+                if "/registration/team" in pg.url.lower():
+                    page = pg
+                    page.set_default_timeout(ACTION_TIMEOUT_MS)
+                    active_team_url = page.url
+                    print(f"[INFO] Reutilizando pestaña activa del buscador: {active_team_url}")
+                    break
+            else:
+                print(f"[DEBUG] URL activa al presionar ENTER: {page.url}")
             context.storage_state(path=str(AUTH_STATE_PATH))
         else:
             context = browser.new_context(storage_state=str(AUTH_STATE_PATH))
