@@ -5,6 +5,13 @@ Interfaces principales del portal:
   - Buscador (Team):      https://wsj2027.accredit-solutions.com/Registration/Team
   - Ficha (VisitorReg):   https://wsj2027.accredit-solutions.com/Registration/Home/VisitorReg?registrationIdentifier=<ID>&IsFromPrevReg=1
 
+Wizard de 5 pestañas en VisitorReg (0..4):
+  - Tab 0: Datos personales / GDPR / Dirección / Patrol ID
+  - Tab 1: Autoridad parental / Apoderado legal
+  - Tab 2: Email, Pasaporte y Viaje (llegada/salida)
+  - Tab 3: Contacto de emergencia, Salud, Adaptaciones y Adult Carer (AC)
+  - Tab 4: Preguntas de comodidad y botón final " Finish"
+
 Uso:
     python web_sync/03_sync_web.py --headed --limit 2 --dry-run
     python web_sync/03_sync_web.py --limit 10
@@ -36,7 +43,7 @@ SYNC_LOG_PATH = LOGS_DIR / "sync_log.csv"
 LAST_HASHES_PATH = LOGS_DIR / "last_synced_hashes.json"
 
 # =============================================================================
-# URLS DEL PORTAL DESTINO
+# URLS Y PARÁMETROS DEL PORTAL DESTINO
 # =============================================================================
 LOGIN_URL = "https://wsj2027.accredit-solutions.com/Registration/Account#"
 TEAM_SEARCH_URL = "https://wsj2027.accredit-solutions.com/Registration/Team"
@@ -45,45 +52,27 @@ VISITOR_REG_URL_TEMPLATE = (
     "?registrationIdentifier={registration_identifier}&IsFromPrevReg=1"
 )
 
-# Pausa entre registros (segundos) para mantener un ritmo controlado
+TOTAL_WIZARD_TABS = 5  # Tabs 0..4
 DELAY_BETWEEN_RECORDS_SEC = 1.5
 ACTION_TIMEOUT_MS = 15_000
 
 # =============================================================================
-# SELECTORES Y MAPEO (COMPLETAR TRAS EJECUTAR `playwright codegen`)
+# SELECTORES VERIFICADOS CON `playwright codegen`
 # =============================================================================
-# Comando para descubrir selectores en el buscador:
-#   playwright codegen --load-storage=web_sync/auth_state.json https://wsj2027.accredit-solutions.com/Registration/Team
-#
-# Priorizar selectores resilientes:
-#   {"by": "label", "value": "..."}
-#   {"by": "role", "role": "button", "name": "..."}
-#   {"by": "placeholder", "value": "..."}
-#   {"by": "testid", "value": "..."}
-#   {"by": "css", "value": "..."}
 SELECTORS: dict[str, dict[str, Any]] = {
-    # Buscador de participantes (/Registration/Team) - verificado con codegen
+    # Buscador de participantes (/Registration/Team)
     "search_input": {"by": "role", "role": "spinbutton", "name": "Registration Number"},
     "search_button": {"by": "role", "role": "button", "name": "Search"},
     "edit_row_button": {"by": "role", "role": "link", "name": "View/Edit"},
 
-    # Ficha del participante (/Registration/Home/VisitorReg) - verificado con codegen
+    # Ficha del participante (/Registration/Home/VisitorReg)
     "form_ready_marker": {"by": "testid", "value": "visitorreg-patrol id-textbox"},
     "next_button": {"by": "role", "role": "button", "name": "Next "},
-    "save_button": {},         # TODO: Botón final de guardado (Submit / Save) en el último paso del wizard
-    "success_indicator": {},   # TODO: Toast, alerta o mensaje de éxito tras guardar
+    "save_button": {"by": "role", "role": "button", "name": " Finish"},
+    # Opcional: si conoces un toast/mensaje específico tras " Finish", agrégalo aquí.
+    # Si queda vacío, se verifica que la URL salga de /VisitorReg tras guardar.
+    "success_indicator": {},
 }
-
-# Mapeo de campos: clave en payload (columna de wsj_poland_bulk_export.sql) -> config en UI
-# Tipos soportados: "text", "select", "checkbox"
-FIELD_MAPPINGS: list[dict[str, Any]] = [
-    {
-        "payload_key": "Patrol ID",
-        "type": "text",
-        "selector": {"by": "testid", "value": "visitorreg-patrol id-textbox"},
-    },
-    # TODO: Agregar aquí otros campos confirmados con sus data-testid / labels de VisitorReg
-]
 
 # Clave de búsqueda numérica en /Registration/Team (spinbutton "Registration Number")
 SEARCH_NUMBER_KEY = "Registration Number"
@@ -91,6 +80,75 @@ SEARCH_NUMBER_KEY = "Registration Number"
 # Clave opcional dentro de `payload` si el registro ya trae `registrationIdentifier`
 # para navegar directo a VISITOR_REG_URL_TEMPLATE sin pasar por el buscador.
 DIRECT_IDENTIFIER_KEY = "registrationIdentifier"
+
+# =============================================================================
+# MAPEO DE CAMPOS POR PESTAÑA (payload_key de wsj_poland_bulk_export.sql -> UI)
+# =============================================================================
+# Solo se tocan los campos cuya `payload_key` esté presente en el `payload` del
+# registro (así puedes controlar qué se actualiza usando FIELDS_TO_SYNC en 02_extract_data.py).
+# Nota: Los dropdowns Select2 dinámicos (país, fechas, idiomas, confort) no se incluyen
+# aquí todavía para evitar errores con IDs autogenerados.
+FIELD_MAPPINGS: list[dict[str, Any]] = [
+    # --- Tab 0: Datos personales / GDPR / Dirección / Patrol ID ---
+    {"tab": 0, "payload_key": "Please agree to the GDPR agreement", "type": "checkbox", "selector": {"by": "role", "role": "checkbox", "name": "Please agree to the GDPR"}},
+    {"tab": 0, "payload_key": "Patrol ID", "type": "text", "selector": {"by": "testid", "value": "visitorreg-patrol id-textbox"}},
+    {"tab": 0, "payload_key": "First Name", "type": "text", "selector": {"by": "testid", "value": "visitorreg-txtforename-textbox"}},
+    {"tab": 0, "payload_key": "Last Name", "type": "text", "selector": {"by": "testid", "value": "visitorreg-txtsurname-textbox"}},
+    {"tab": 0, "payload_key": "Surname at birth (former family name(s))", "type": "text", "selector": {"by": "testid", "value": "visitorreg-surname at birth (former family name(s))-textbox"}},
+    {"tab": 0, "payload_key": "Known as name", "type": "text", "selector": {"by": "testid", "value": "visitorreg-txtnameonpass-textbox"}},
+    {"tab": 0, "payload_key": "Religion(s)", "type": "text", "selector": {"by": "testid", "value": "visitorreg-religion(s)-textbox"}},
+    {"tab": 0, "payload_key": "National Identity Number", "type": "text", "selector": {"by": "testid", "value": "visitorreg-please state your national identity number (if applicable)-textbox"}},
+    {"tab": 0, "payload_key": "Address 1", "type": "text", "selector": {"by": "testid", "value": "visitorreg-txtaddress1-textbox"}},
+    {"tab": 0, "payload_key": "Address 2", "type": "text", "selector": {"by": "testid", "value": "visitorreg-txtaddress2-textbox"}},
+    {"tab": 0, "payload_key": "City", "type": "text", "selector": {"by": "testid", "value": "visitorreg-txtcity-textbox"}},
+    {"tab": 0, "payload_key": "State County", "type": "text", "selector": {"by": "testid", "value": "visitorreg-txtstatecounty-textbox"}},
+    {"tab": 0, "payload_key": "Postcode", "type": "text", "selector": {"by": "testid", "value": "visitorreg-txtpostcode-textbox"}},
+    {"tab": 0, "payload_key": "What is your native language?", "type": "text", "selector": {"by": "testid", "value": "visitorreg-what is your native language?-textbox"}},
+
+    # --- Tab 1: Autoridad parental / Apoderado legal ---
+    {"tab": 1, "payload_key": "Guardian - Given name", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian - given name-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - Surname", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian -  surname (as in legal document)-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - Nationality", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian -nationality-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - Email address", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian - email address-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - Phone number", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian - phone number-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - Language", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian - language-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - Home address 1", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian - home address 1-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - Home address 2", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian - home address 2-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - City", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian - city-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - State", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian - state-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - Postcode", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian - postcode-textbox"}},
+    {"tab": 1, "payload_key": "Guardian - Country", "type": "text", "selector": {"by": "testid", "value": "visitorreg-parental authority / legal guardian - country-textbox"}},
+
+    # --- Tab 2: Email, Pasaporte y Viaje ---
+    {"tab": 2, "payload_key": "Email Address / Adresse e-mail", "type": "text", "selector": {"by": "testid", "value": "visitorreg-txtemailaddress-textbox"}},
+    {"tab": 2, "payload_key": "Travel Document Number", "type": "text", "selector": {"by": "testid", "value": "visitorreg-travel document number-textbox"}},
+    {"tab": 2, "payload_key": "Arrival time", "type": "text", "selector": {"by": "testid", "value": "visitorreg-arrival time-textbox"}},
+    {"tab": 2, "payload_key": "Arrival Number", "type": "text", "selector": {"by": "testid", "value": "visitorreg-arrival number-textbox"}},
+    {"tab": 2, "payload_key": "Departure Time", "type": "text", "selector": {"by": "testid", "value": "visitorreg-departure time-textbox"}},
+    {"tab": 2, "payload_key": "Departure Number", "type": "text", "selector": {"by": "testid", "value": "visitorreg-departure number-textbox"}},
+
+    # --- Tab 3: Contacto de emergencia, Salud, Adaptaciones y AC ---
+    {"tab": 3, "payload_key": "Emergency Contact - First Name", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact - first (given) name-textbox"}},
+    {"tab": 3, "payload_key": "Emergency Contact - Surname", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact - surname-textbox"}},
+    {"tab": 3, "payload_key": "Emergency Contact - Nationality", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact - nationality-textbox"}},
+    {"tab": 3, "payload_key": "Emergency Contact Email Address", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact email address-textbox"}},
+    {"tab": 3, "payload_key": "Emergency Contact - Phone Number", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact - phone number-textbox"}},
+    {"tab": 3, "payload_key": "Emergency Contact - Address 1", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact - address 1-textbox"}},
+    {"tab": 3, "payload_key": "Emergency Contact - Address 2", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact - address 2-textbox"}},
+    {"tab": 3, "payload_key": "Emergency Contact - City", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact - city-textbox"}},
+    {"tab": 3, "payload_key": "Emergency Contact - State", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact - state-textbox"}},
+    {"tab": 3, "payload_key": "Emergency Contact - Postcode", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact - postcode-textbox"}},
+    {"tab": 3, "payload_key": "Emergency Contact - Country", "type": "text", "selector": {"by": "testid", "value": "visitorreg-emergency contact - country-textbox"}},
+    {"tab": 3, "payload_key": "Regular medicines & dosage", "type": "text", "selector": {"by": "testid", "value": "visitorreg-please specify all medicines you consume regularly, along with dosage (trade names of medications along with chemical names)-textarea"}},
+    {"tab": 3, "payload_key": "Religious beliefs influencing health?", "type": "text", "selector": {"by": "testid", "value": "visitorreg-do you have any religious or clerical beliefs that influence health decisions?-textarea"}},
+    {"tab": 3, "payload_key": "What is your blood type?", "type": "text", "selector": {"by": "testid", "value": "visitorreg-what is your blood type?-textbox"}},
+    {"tab": 3, "payload_key": "Other significant visual impairment?", "type": "text", "selector": {"by": "testid", "value": "visitorreg-do you have any other significant visual impairment?-textarea"}},
+    {"tab": 3, "payload_key": "Struggle with noises/lights/crowds?", "type": "text", "selector": {"by": "testid", "value": "visitorreg-do you struggle with any of the following: loud noises, bright lights, crowds?-textarea"}},
+    {"tab": 3, "payload_key": "Specify disability & adaptations needed", "type": "text", "selector": {"by": "testid", "value": "visitorreg-please specify the condition/disability and the medication/adaptations needed-textarea"}},
+    {"tab": 3, "payload_key": "AC - First name(s)", "type": "text", "selector": {"by": "testid", "value": "visitorreg-ac - first name(s)  (given name(s)) as in the travel document-textbox"}},
+    {"tab": 3, "payload_key": "AC - Surname", "type": "text", "selector": {"by": "testid", "value": "visitorreg-ac - surname (family name) - as in the travel document-textbox"}},
+    {"tab": 3, "payload_key": "AC - Email address", "type": "text", "selector": {"by": "testid", "value": "visitorreg-ac - email address-textbox"}},
+]
 
 
 # =============================================================================
@@ -260,24 +318,55 @@ def _sync_single_record(
     payload: dict[str, Any],
     dry_run: bool,
 ) -> tuple[str, str]:
-    """Procesa un registro en la UI. Retorna (status, detail)."""
+    """Recorre el wizard de 5 pestañas en VisitorReg y aplica los cambios. Retorna (status, detail)."""
     _open_participant_form(page, record_id, payload)
 
-    changes_applied = 0
+    mappings_by_tab: dict[int, list[dict[str, Any]]] = {}
     for mapping in FIELD_MAPPINGS:
-        key = mapping["payload_key"]
-        field_type = mapping.get("type", "text")
-        locator = _resolve_locator(page, mapping["selector"])
-        locator.wait_for(state="visible", timeout=ACTION_TIMEOUT_MS)
+        if mapping["payload_key"] in payload:
+            tab_idx = int(mapping.get("tab", 0))
+            mappings_by_tab.setdefault(tab_idx, []).append(mapping)
 
-        target_value = _normalize_target_value(payload.get(key), field_type)
-        current_value = _read_current_ui_value(locator, field_type)
+    if not mappings_by_tab:
+        return "SKIPPED_NO_DIFF", "Ninguno de los campos mapeados está presente en el payload"
 
-        if current_value == target_value:
-            continue
+    max_tab_to_visit = max(mappings_by_tab.keys())
+    next_btn_spec = SELECTORS["next_button"]
+    changes_applied = 0
+    changed_fields: list[str] = []
 
-        _apply_field_value(locator, field_type, target_value)
-        changes_applied += 1
+    for tab_idx in range(TOTAL_WIZARD_TABS):
+        tab_fields = mappings_by_tab.get(tab_idx, [])
+        for mapping in tab_fields:
+            key = mapping["payload_key"]
+            field_type = mapping.get("type", "text")
+            locator = _resolve_locator(page, mapping["selector"])
+            locator.wait_for(state="visible", timeout=ACTION_TIMEOUT_MS)
+
+            target_value = _normalize_target_value(payload.get(key), field_type)
+            current_value = _read_current_ui_value(locator, field_type)
+
+            if current_value == target_value:
+                continue
+
+            _apply_field_value(locator, field_type, target_value)
+            changes_applied += 1
+            changed_fields.append(key)
+
+        # Si ya revisamos la última pestaña con campos y no hubo diferencias, evitamos avanzar/guardar
+        if tab_idx >= max_tab_to_visit and changes_applied == 0:
+            return "SKIPPED_NO_DIFF", "Formulario ya refleja los valores esperados"
+
+        # En dry-run no hace falta seguir avanzando si ya completamos la última pestaña con campos
+        if dry_run and tab_idx >= max_tab_to_visit:
+            detail = f"{changes_applied} campo(s) completados sin guardar ({', '.join(changed_fields[:5])})"
+            return "DRY_RUN", detail
+
+        # Avanzar a la siguiente pestaña del wizard (0 -> 1 -> 2 -> 3 -> 4)
+        if tab_idx < TOTAL_WIZARD_TABS - 1:
+            next_btn = _resolve_locator(page, next_btn_spec)
+            next_btn.wait_for(state="visible", timeout=ACTION_TIMEOUT_MS)
+            next_btn.click()
 
     if changes_applied == 0:
         return "SKIPPED_NO_DIFF", "Formulario ya refleja los valores esperados"
@@ -289,9 +378,14 @@ def _sync_single_record(
     save_btn.wait_for(state="visible", timeout=ACTION_TIMEOUT_MS)
     save_btn.click()
 
-    success_el = _resolve_locator(page, SELECTORS["success_indicator"])
-    success_el.wait_for(state="visible", timeout=ACTION_TIMEOUT_MS)
-    return "SUCCESS", f"{changes_applied} campo(s) actualizados"
+    if SELECTORS.get("success_indicator"):
+        success_el = _resolve_locator(page, SELECTORS["success_indicator"])
+        success_el.wait_for(state="visible", timeout=ACTION_TIMEOUT_MS)
+    else:
+        # Señal de éxito por defecto: esperar que el wizard salga de VisitorReg tras " Finish"
+        page.wait_for_url(lambda url: "/VisitorReg" not in url, timeout=ACTION_TIMEOUT_MS)
+
+    return "SUCCESS", f"{changes_applied} campo(s) actualizados ({', '.join(changed_fields[:5])})"
 
 
 def _check_configuration(records: list[dict[str, Any]]) -> list[str]:
@@ -307,10 +401,10 @@ def _check_configuration(records: list[dict[str, Any]]) -> list[str]:
         if not SELECTORS.get("edit_row_button"):
             missing.append("SELECTORS['edit_row_button']")
 
+    if not SELECTORS.get("next_button"):
+        missing.append("SELECTORS['next_button']")
     if not SELECTORS.get("save_button"):
         missing.append("SELECTORS['save_button']")
-    if not SELECTORS.get("success_indicator"):
-        missing.append("SELECTORS['success_indicator']")
     if not FIELD_MAPPINGS:
         missing.append("FIELD_MAPPINGS")
     return missing
