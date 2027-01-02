@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, resolveAuthorizedEventId, getEventPermissions } from '@/lib/auth';
+import { getRequestMeta, logAudit } from '@/lib/auditLog';
 import { apiErrorResponse, parseOptionalDate, parseOptionalFloat } from '@/lib/apiUtils';
 import { cleanRut } from '@/lib/rut';
 import {
@@ -389,6 +390,34 @@ export async function POST(req: NextRequest) {
       source: mode === 'GROUP_SPLIT' ? 'MANUAL_GROUP' : 'MANUAL',
       registeredById: user.id,
       allocations,
+    });
+
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId: activeEventId,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'CREATE',
+      entityType: 'Payment',
+      entityId:
+        result && 'payment' in result && result.payment
+          ? (result.payment as { id?: string }).id || null
+          : null,
+      source: 'UI',
+      changes: {
+        before: {},
+        after: {
+          mode,
+          amount,
+          paymentDate,
+          paymentMethod,
+          transactionReference,
+          allocationsCount: Array.isArray(allocations) ? allocations.length : 1,
+        },
+      },
+      ipAddress,
+      userAgent,
     });
 
     return NextResponse.json(

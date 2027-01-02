@@ -6,6 +6,7 @@ import {
   resolveAuthorizedEventId,
 } from '@/lib/auth';
 import { apiErrorResponse } from '@/lib/apiUtils';
+import { getRequestMeta, logAudit } from '@/lib/auditLog';
 import { formatParticipantDisplayName } from '@/lib/participantName';
 
 function isAdultMember(p: {
@@ -360,6 +361,26 @@ export async function POST(req: NextRequest) {
     }
 
     const action = typeof body.action === 'string' ? body.action : '';
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    const logUnitAudit = (
+      auditAction: string,
+      entityType: string,
+      entityId: string | null,
+      changes: Record<string, unknown>
+    ) =>
+      logAudit({
+        eventId,
+        userId: user.id,
+        userEmail: user.email,
+        userName: user.name,
+        action: auditAction,
+        entityType,
+        entityId,
+        source: 'UI',
+        changes,
+        ipAddress,
+        userAgent,
+      });
 
     // 1. Set Unit Leader
     if (action === 'setUnitLeader') {
@@ -387,6 +408,7 @@ export async function POST(req: NextRequest) {
         }
       });
 
+      await logUnitAudit('UPDATE', 'EventUnit', typeof body.id === 'string' ? body.id : typeof body.participantId === 'string' ? body.participantId : null, { action: 'setUnitLeader', unitName: body.unitName ?? null, patrolName: body.patrolName ?? null, name: body.name ?? null });
       return NextResponse.json({ ok: true });
     }
 
@@ -419,6 +441,7 @@ export async function POST(req: NextRequest) {
         }
       });
 
+      await logUnitAudit('UPDATE', 'EventPatrol', typeof body.id === 'string' ? body.id : typeof body.participantId === 'string' ? body.participantId : null, { action: 'setPatrolLeaderAdult', unitName: body.unitName ?? null, patrolName: body.patrolName ?? null, name: body.name ?? null });
       return NextResponse.json({ ok: true });
     }
 
@@ -443,6 +466,7 @@ export async function POST(req: NextRequest) {
           notes: typeof body.notes === 'string' ? body.notes.trim() || null : null,
         },
       });
+      await logUnitAudit('CREATE', 'EventUnit', unit.id, { before: {}, after: { name: unit.name } });
       return NextResponse.json({ unit }, { status: 201 });
     }
 
@@ -488,6 +512,7 @@ export async function POST(req: NextRequest) {
         });
       });
 
+      await logUnitAudit('UPDATE', 'EventUnit', typeof body.id === 'string' ? body.id : typeof body.participantId === 'string' ? body.participantId : null, { action: 'updateUnit', unitName: body.unitName ?? null, patrolName: body.patrolName ?? null, name: body.name ?? null });
       return NextResponse.json({ ok: true });
     }
 
@@ -516,6 +541,7 @@ export async function POST(req: NextRequest) {
         }
       });
 
+      await logUnitAudit('DELETE', 'EventUnit', typeof body.id === 'string' ? body.id : typeof body.participantId === 'string' ? body.participantId : null, { action: 'deleteUnit', unitName: body.unitName ?? null, patrolName: body.patrolName ?? null, name: body.name ?? null });
       return NextResponse.json({ ok: true });
     }
 
@@ -545,6 +571,7 @@ export async function POST(req: NextRequest) {
           notes: typeof body.notes === 'string' ? body.notes.trim() || null : null,
         },
       });
+      await logUnitAudit('CREATE', 'EventPatrol', patrol.id, { before: {}, after: { name: patrol.name } });
       return NextResponse.json({ patrol }, { status: 201 });
     }
 
@@ -597,6 +624,7 @@ export async function POST(req: NextRequest) {
         });
       });
 
+      await logUnitAudit('UPDATE', 'EventPatrol', typeof body.id === 'string' ? body.id : typeof body.participantId === 'string' ? body.participantId : null, { action: 'updatePatrol', unitName: body.unitName ?? null, patrolName: body.patrolName ?? null, name: body.name ?? null });
       return NextResponse.json({ ok: true });
     }
 
@@ -630,6 +658,7 @@ export async function POST(req: NextRequest) {
         }
       });
 
+      await logUnitAudit('DELETE', 'EventPatrol', typeof body.id === 'string' ? body.id : typeof body.participantId === 'string' ? body.participantId : null, { action: 'deletePatrol', unitName: body.unitName ?? null, patrolName: body.patrolName ?? null, name: body.name ?? null });
       return NextResponse.json({ ok: true });
     }
 
@@ -683,6 +712,7 @@ export async function POST(req: NextRequest) {
         data: buildMoveData(unitName, patrolName, patrolCode),
       });
 
+      await logUnitAudit('UPDATE', 'Participant', typeof body.id === 'string' ? body.id : typeof body.participantId === 'string' ? body.participantId : null, { action: 'assignMember', unitName: body.unitName ?? null, patrolName: body.patrolName ?? null, name: body.name ?? null });
       return NextResponse.json({ ok: true });
     }
 
@@ -714,6 +744,7 @@ export async function POST(req: NextRequest) {
         data: buildMoveData(unitName, patrolName, patrolCode),
       });
 
+      await logUnitAudit('UPDATE', 'Participant', null, { action: 'assignMembers', movedCount: result.count, unitName: body.unitName ?? null, patrolName: body.patrolName ?? null });
       return NextResponse.json({ ok: true, movedCount: result.count });
     }
 
@@ -827,6 +858,7 @@ export async function POST(req: NextRequest) {
         );
       }
 
+      await logUnitAudit('SWAP', 'Participant', typeof body.id === 'string' ? body.id : typeof body.participantId === 'string' ? body.participantId : null, { action: 'swapMembers', unitName: body.unitName ?? null, patrolName: body.patrolName ?? null, name: body.name ?? null });
       return NextResponse.json({ ok: true });
     }
 

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import bcrypt from 'bcryptjs';
 import { getCurrentUser, getEventPermissions, isValidEventRole } from '@/lib/auth';
 import { apiErrorResponse } from '@/lib/apiUtils';
+import { getRequestMeta, logAudit } from '@/lib/auditLog';
 
 export async function GET(
   _req: NextRequest,
@@ -149,6 +150,29 @@ export async function POST(
       },
     });
 
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'CREATE',
+      entityType: 'EventMembership',
+      entityId: targetUser.id,
+      source: 'UI',
+      changes: {
+        before: {},
+        after: {
+          targetEmail: targetUser.email,
+          targetName: targetUser.name,
+          role: normalizedRole,
+          title: cleanTitle,
+        },
+      },
+      ipAddress,
+      userAgent,
+    });
+
     return NextResponse.json({
       message: 'Miembro asignado exitosamente',
       membership,
@@ -281,6 +305,27 @@ export async function PATCH(
       }
     });
 
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'UPDATE',
+      entityType: 'User',
+      entityId: targetUserId,
+      source: 'UI',
+      changes: {
+        before: {},
+        after: {
+          ...(normalizedEventRole !== undefined ? { eventRole: normalizedEventRole } : {}),
+          ...(cleanTitle !== undefined ? { title: cleanTitle } : {}),
+        },
+      },
+      ipAddress,
+      userAgent,
+    });
+
     return NextResponse.json({ message: 'Usuario actualizado exitosamente' });
   } catch (error: unknown) {
     return apiErrorResponse(error, 'Error al actualizar usuario del sistema', 500);
@@ -326,6 +371,21 @@ export async function DELETE(
         userId,
         eventId,
       },
+    });
+
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'DELETE',
+      entityType: 'EventMembership',
+      entityId: userId,
+      source: 'UI',
+      changes: { before: { userId, eventId }, after: {} },
+      ipAddress,
+      userAgent,
     });
 
     return NextResponse.json({ message: 'Miembro removido del evento exitosamente' });

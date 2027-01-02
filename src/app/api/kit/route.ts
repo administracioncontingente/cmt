@@ -10,6 +10,7 @@ import {
   parseEventKitItem,
 } from '@/lib/kitCatalog';
 import { apiErrorResponse } from '@/lib/apiUtils';
+import { computeAuditDiff, getRequestMeta, logAudit } from '@/lib/auditLog';
 import type {
   EventKitItemDTO,
   KitItemSummaryDTO,
@@ -512,6 +513,27 @@ export async function POST(req: NextRequest) {
         },
       });
 
+      const diff = computeAuditDiff(
+        existing as unknown as Record<string, unknown>,
+        saved as unknown as Record<string, unknown>
+      );
+      if (diff) {
+        const { ipAddress, userAgent } = getRequestMeta(req);
+        await logAudit({
+          eventId: activeEventId,
+          userId: user.id,
+          userEmail: user.email,
+          userName: user.name,
+          action: 'UPDATE',
+          entityType: 'KitItem',
+          entityId: saved.id,
+          source: 'UI',
+          changes: diff,
+          ipAddress,
+          userAgent,
+        });
+      }
+
       return NextResponse.json({
         success: true,
         item: parseEventKitItem(saved),
@@ -550,6 +572,24 @@ export async function POST(req: NextRequest) {
         isActive,
         sortOrder,
       },
+    });
+
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId: activeEventId,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'CREATE',
+      entityType: 'KitItem',
+      entityId: saved.id,
+      source: 'UI',
+      changes: {
+        before: {},
+        after: { code, name, category: rawCategory, includedQuantity, isRequired, isActive },
+      },
+      ipAddress,
+      userAgent,
     });
 
     return NextResponse.json(
@@ -641,6 +681,29 @@ export async function DELETE(req: NextRequest) {
 
     await prisma.eventKitItem.delete({
       where: { id },
+    });
+
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId: activeEventId,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'DELETE',
+      entityType: 'KitItem',
+      entityId: id,
+      source: 'UI',
+      changes: {
+        before: {
+          code: existing.code,
+          name: existing.name,
+          category: existing.category,
+          removedSelectionsCount: existing._count.selections,
+        },
+        after: {},
+      },
+      ipAddress,
+      userAgent,
     });
 
     return NextResponse.json({

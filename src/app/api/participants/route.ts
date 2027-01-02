@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { Prisma } from '@prisma/client';
 import { prisma } from '@/lib/prisma';
 import { getCurrentUser, resolveAuthorizedEventId, getEventPermissions } from '@/lib/auth';
+import { getRequestMeta, logAudit } from '@/lib/auditLog';
 import {
   calculateFinancialSummary,
   computeSheetSyncFields,
@@ -507,6 +508,31 @@ export async function POST(req: NextRequest) {
         },
         payments: true,
       },
+    });
+
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId: newParticipant.eventId,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'CREATE',
+      entityType: 'Participant',
+      entityId: newParticipant.id,
+      source: 'UI',
+      changes: {
+        before: {},
+        after: {
+          rut: newParticipant.rut,
+          firstName: newParticipant.firstName,
+          lastName: newParticipant.lastName,
+          email: newParticipant.email,
+          status: newParticipant.status,
+          contingentRole: newParticipant.contingentRole,
+        },
+      },
+      ipAddress,
+      userAgent,
     });
 
     return NextResponse.json(

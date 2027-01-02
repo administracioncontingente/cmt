@@ -4,6 +4,7 @@ import {
   getEventPermissions,
   resolveAuthorizedEventId,
 } from '@/lib/auth';
+import { getRequestMeta, logAudit } from '@/lib/auditLog';
 import {
   apiErrorResponse,
   parseOptionalDate,
@@ -94,6 +95,31 @@ export async function POST(req: NextRequest) {
         typeof transactionReference === 'string' ? transactionReference : null,
       notes: typeof notes === 'string' ? notes : null,
       registeredById: user.id,
+    });
+
+    const { ipAddress, userAgent } = getRequestMeta(req);
+    await logAudit({
+      eventId: activeEventId,
+      userId: user.id,
+      userEmail: user.email,
+      userName: user.name,
+      action: 'TRANSFER',
+      entityType: 'Payment',
+      entityId: fromParticipantId.trim(),
+      source: 'UI',
+      changes: {
+        before: { fromParticipantId: fromParticipantId.trim() },
+        after: {
+          toParticipantId: toParticipantId.trim(),
+          amount,
+          paymentDate: (parsedDate || new Date()).toISOString(),
+          transactionReference:
+            typeof transactionReference === 'string' ? transactionReference : null,
+          notes: typeof notes === 'string' ? notes : null,
+        },
+      },
+      ipAddress,
+      userAgent,
     });
 
     return NextResponse.json(result, { status: 201 });
