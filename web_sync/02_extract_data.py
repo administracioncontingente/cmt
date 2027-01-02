@@ -24,6 +24,7 @@ import json
 import os
 import re
 import sys
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -68,11 +69,46 @@ REQUIRED_FIELDS: list[str] = [
 FIELDS_TO_SYNC: list[str] = []
 
 
+def _norm_text(value: Any) -> str:
+    """Normaliza texto para comparar direcciones/comunas sin tildes ni puntuación."""
+    if value is None:
+        return ""
+    text = unicodedata.normalize("NFKD", str(value))
+    text = "".join(ch for ch in text if not unicodedata.combining(ch))
+    return re.sub(r"[^a-z0-9]+", " ", text.lower()).strip()
+
+
+def _resolve_guardian_postcode(row: dict[str, Any]) -> str:
+    """Calcula 'Guardian - Postcode' on the fly sin modificar la BD."""
+    existing = str(row.get("Guardian - Postcode") or "").strip()
+    if existing and existing != "0":
+        return existing
+
+    pax_postcode = str(row.get("Postcode") or "").strip()
+    if not pax_postcode or pax_postcode == "0":
+        return ""
+
+    guardian_addr = _norm_text(row.get("Guardian - Home address 1"))
+    pax_addr = _norm_text(row.get("Address 1"))
+    if guardian_addr and pax_addr and guardian_addr == pax_addr:
+        return pax_postcode
+
+    guardian_city = _norm_text(row.get("Guardian - City"))
+    pax_city = _norm_text(row.get("City"))
+    pax_state = _norm_text(row.get("State County"))
+    if guardian_city and guardian_city in {pax_city, pax_state}:
+        return pax_postcode
+
+    return ""
+
+
 def map_row_to_payload(row: dict[str, Any]) -> dict[str, Any]:
     """Mapea una fila de la BD al payload que se enviará al formulario web."""
+    enriched = dict(row)
+    enriched["Guardian - Postcode"] = _resolve_guardian_postcode(enriched)
     if FIELDS_TO_SYNC:
-        return {k: row.get(k) for k in FIELDS_TO_SYNC}
-    return dict(row)
+        return {k: enriched.get(k) for k in FIELDS_TO_SYNC}
+    return enriched
 
 
 def validate_row(
