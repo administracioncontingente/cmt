@@ -435,6 +435,11 @@ def _parse_args() -> argparse.Namespace:
         action="store_true",
         help="Omite la confirmación interactiva previa a ejecutar cambios en la web.",
     )
+    parser.add_argument(
+        "--interactive-login",
+        action="store_true",
+        help="Abre Chromium visible para iniciar sesión en vivo (conserva sessionStorage y evita errores de sesión ASP.NET).",
+    )
     return parser.parse_args()
 
 
@@ -443,10 +448,10 @@ def main() -> int:
     LOGS_DIR.mkdir(parents=True, exist_ok=True)
     SCREENSHOTS_DIR.mkdir(parents=True, exist_ok=True)
 
-    if not AUTH_STATE_PATH.exists():
+    if not args.interactive_login and not AUTH_STATE_PATH.exists():
         print(
             f"[ERROR] No se encontró {AUTH_STATE_PATH}.\n"
-            "Ejecuta primero: python web_sync/01_save_session.py",
+            "Ejecuta primero: python web_sync/01_save_session.py (o usa --interactive-login).",
             file=sys.stderr,
         )
         return 1
@@ -503,10 +508,21 @@ def main() -> int:
     counts = {"SUCCESS": 0, "SKIPPED_NO_DIFF": 0, "DRY_RUN": 0, "FAILED": 0}
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=not args.headed)
-        context = browser.new_context(storage_state=str(AUTH_STATE_PATH))
-        page = context.new_page()
-        page.set_default_timeout(ACTION_TIMEOUT_MS)
+        use_headed = args.headed or args.interactive_login
+        browser = p.chromium.launch(headless=not use_headed)
+        if args.interactive_login:
+            context = browser.new_context()
+            page = context.new_page()
+            page.set_default_timeout(ACTION_TIMEOUT_MS)
+            page.goto(LOGIN_URL, wait_until="domcontentloaded")
+            print("\nInicia sesión en Chromium y navega hasta ver el buscador de participantes:")
+            print(f"  {TEAM_SEARCH_URL}")
+            input(">>> Cuando ya veas la lista/buscador sin errores, presiona ENTER para continuar... ")
+            context.storage_state(path=str(AUTH_STATE_PATH))
+        else:
+            context = browser.new_context(storage_state=str(AUTH_STATE_PATH))
+            page = context.new_page()
+            page.set_default_timeout(ACTION_TIMEOUT_MS)
 
         try:
             for idx, item in enumerate(pending, start=1):
