@@ -49,8 +49,11 @@ load_dotenv(REPO_ROOT / ".env")
 # =============================================================================
 # CONFIGURACIÓN DE MAPEO Y VALIDACIÓN
 # =============================================================================
-# Clave única de negocio dentro de cada fila retornada por wsj_poland_bulk_export.sql
-RECORD_ID_FIELD = "National Identity Number"
+# Clave única de negocio dentro de cada fila (inyectada desde eventData->>'registrationNumber')
+RECORD_ID_FIELD = "Registration Number"
+
+# Rol obligatorio en BD (nota: en la BD se almacena en singular 'Participante')
+REQUIRED_CONTINGENT_ROLE = "Participante"
 
 # Campos obligatorios dentro del payload mapeado (ajustar según los campos a sincronizar)
 REQUIRED_FIELDS: list[str] = [
@@ -126,22 +129,42 @@ def _normalize_where_clause(raw_where: str) -> str:
 
 
 def _build_query_with_where(user_where: str) -> str:
-    """Carga scripts/wsj_poland_bulk_export.sql e inyecta el WHERE del usuario."""
+    """Carga scripts/wsj_poland_bulk_export.sql, proyecta Registration Number e inyecta filtros."""
     if not BASE_SQL_PATH.exists():
         raise FileNotFoundError(f"No se encontró {BASE_SQL_PATH}")
 
     base_sql = BASE_SQL_PATH.read_text(encoding="utf-8").strip().rstrip(";")
-    anchor = "AND p.\"status\" <> 'RETIRADO'"
-    if anchor not in base_sql:
+
+    # 1. Filtrar siempre por estado no retirado y rol 'Participante'
+    where_anchor = "AND p.\"status\" <> 'RETIRADO'"
+    if where_anchor not in base_sql:
         raise RuntimeError(
-            f"No se encontró el ancla '{anchor}' en {BASE_SQL_PATH}. "
+            f"No se encontró el ancla '{where_anchor}' en {BASE_SQL_PATH}. "
             "Verifica la estructura del archivo SQL base."
         )
 
+    extra_filters = [f"AND p.\"contingentRole\" = '{REQUIRED_CONTINGENT_ROLE}'"]
     where_expr = _normalize_where_clause(user_where)
     if where_expr:
-        injected = f"{anchor}\n    AND ({where_expr})"
-        return base_sql.replace(anchor, injected, 1)
+        extra_filters.append(f"AND ({where_expr})")
+
+    injected_where = where_anchor + "\n    " + "\n    ".join(extra_filters)
+    base_sql = base_sql.replace(where_anchor, injected_where, 1)
+
+    # 2. Proyectar "Registration Number" desde Participant."eventData" JSON
+    select_anchor = ")\nSELECT\n"
+    if select_anchor not in base_sql:
+        raise RuntimeError(
+            f"No se encontró el ancla del SELECT final en {BASE_SQL_PATH}."
+        )
+    reg_num_expr = (
+        "  CASE\n"
+        "    WHEN jsonb_typeof(b.\"eventData\") = 'object'\n"
+        "    THEN NULLIF(TRIM(COALESCE(b.\"eventData\" ->> 'registrationNumber', '')), '')\n"
+        "    ELSE NULL\n"
+        "  END AS \"Registration Number\",\n"
+    )
+    base_sql = base_sql.replace(select_anchor, f"){chr(10)}SELECT{chr(10)}{reg_num_expr}", 1)
     return base_sql
 
 
@@ -216,10 +239,10 @@ def _append_extract_log(
 
 def _prompt_where_clause() -> str:
     print("\n--- Filtro SQL (WHERE) ---")
-    print("La consulta base ya aplica: e.\"code\" = 'WSJ-2027' AND p.\"status\" <> 'RETIRADO'")
+    print("La consulta base ya aplica: e.\"code\" = 'WSJ-2027' AND p.\"status\" <> 'RETIRADO' AND p.\"contingentRole\" = 'Participante'")
     print("Alias disponibles: p = \"Participant\", m = \"MedicalRecord\", l = \"ParticipantLogistics\", e = \"Event\"")
-    print("Ejemplo: p.\"contingentRole\" = 'PAX' AND p.\"updatedAt\" >= '2026-12-01'")
-    print("Deja vacío y presiona ENTER para incluir todos los no retirados.\n")
+    print("Ejemplo: p.\"updatedAt\" >= '2026-12-01' AND NULLIF(TRIM(COALESCE(p.\"eventData\"->>'registrationNumber','')), '') IS NOT NULL")
+    print("Deja vacío y presiona ENTER para incluir todos los Participantes no retirados.\n")
     return input("WHERE adicional> ").strip()
 
 
