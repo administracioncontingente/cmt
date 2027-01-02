@@ -270,18 +270,30 @@ def _apply_field_value(locator: Locator, field_type: str, target_value: str) -> 
         locator.fill(target_value)
 
 
-def _open_participant_form(page: Page, record_id: str, payload: dict[str, Any]) -> None:
+def _open_participant_form(
+    page: Page,
+    record_id: str,
+    payload: dict[str, Any],
+    team_url: str = TEAM_SEARCH_URL,
+) -> None:
     """Abre la ficha VisitorReg directamente si hay registrationIdentifier, o vía /Registration/Team."""
     direct_id = str(payload.get(DIRECT_IDENTIFIER_KEY) or "").strip()
     if direct_id:
         url = VISITOR_REG_URL_TEMPLATE.format(registration_identifier=direct_id)
         page.goto(url, wait_until="domcontentloaded", timeout=ACTION_TIMEOUT_MS)
     else:
-        page.goto(TEAM_SEARCH_URL, wait_until="domcontentloaded", timeout=ACTION_TIMEOUT_MS)
+        search_input = _resolve_locator(page, SELECTORS["search_input"])
+        already_on_team = "/Registration/Team" in page.url and search_input.is_visible()
+        if not already_on_team:
+            page.goto(team_url, wait_until="domcontentloaded", timeout=ACTION_TIMEOUT_MS)
         if "/Account" in page.url:
             raise RuntimeError(
                 "La sesión expiró y redirigió al login. "
                 "Vuelve a ejecutar: python web_sync/01_save_session.py"
+            )
+        if "server error" in (page.title() or "").lower():
+            raise RuntimeError(
+                f"El servidor de Accredit Solutions devolvió Server Error en: {page.url}"
             )
 
         search_input = _resolve_locator(page, SELECTORS["search_input"])
@@ -317,9 +329,10 @@ def _sync_single_record(
     record_id: str,
     payload: dict[str, Any],
     dry_run: bool,
+    team_url: str = TEAM_SEARCH_URL,
 ) -> tuple[str, str]:
     """Recorre el wizard de 5 pestañas en VisitorReg y aplica los cambios. Retorna (status, detail)."""
-    _open_participant_form(page, record_id, payload)
+    _open_participant_form(page, record_id, payload, team_url=team_url)
 
     mappings_by_tab: dict[int, list[dict[str, Any]]] = {}
     for mapping in FIELD_MAPPINGS:
@@ -509,6 +522,7 @@ def main() -> int:
 
     with sync_playwright() as p:
         use_headed = args.headed or args.interactive_login
+        active_team_url = TEAM_SEARCH_URL
         browser = p.chromium.launch(headless=not use_headed)
         if args.interactive_login:
             context = browser.new_context()
@@ -518,6 +532,9 @@ def main() -> int:
             print("\nInicia sesión en Chromium y navega hasta ver el buscador de participantes:")
             print(f"  {TEAM_SEARCH_URL}")
             input(">>> Cuando ya veas la lista/buscador sin errores, presiona ENTER para continuar... ")
+            if "/Registration/Team" in page.url:
+                active_team_url = page.url
+                print(f"[INFO] Usando URL activa del buscador: {active_team_url}")
             context.storage_state(path=str(AUTH_STATE_PATH))
         else:
             context = browser.new_context(storage_state=str(AUTH_STATE_PATH))
@@ -532,7 +549,9 @@ def main() -> int:
 
                 print(f"[{idx}/{len(pending)}] Procesando {rid}...")
                 try:
-                    status, detail = _sync_single_record(page, rid, payload, args.dry_run)
+                    status, detail = _sync_single_record(
+                        page, rid, payload, args.dry_run, team_url=active_team_url
+                    )
                     counts[status] = counts.get(status, 0) + 1
 
                     if status in {"SUCCESS", "SKIPPED_NO_DIFF"}:
